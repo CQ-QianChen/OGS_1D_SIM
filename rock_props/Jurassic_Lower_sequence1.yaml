@@ -1,0 +1,112 @@
+density:
+- source: merged
+  type: scalar
+  value: 2529.9960976110992
+  value_min: 2011.0008369407872
+  value_max: 3140.5904509671145
+  value_std: 122.91437682484586
+  sample_size: 1000000
+  scipy_stats_rvs: truncnorm(-4.222412984364597, 4.967639824803554, loc=2529.9960976110992,
+    scale=122.91437682484586).rvs(size=1000000, random_state=21)
+  unit_str: kg/m^3
+  unit_base: [1, -3, 0, 0, 0, 0, 0]
+  description: A truncated normal distribution fitted from 2 combined datasets.
+  collected_id: 21ca4297-0572-57cb-b6b6-03b8e920693c,aa78543b-31d2-581c-8699-337501180cec
+electrical_resistivity:
+- source: merged
+  type: scalar
+  value: 119.98799689791464
+  value_min: 90.00001765399851
+  value_max: 149.99987713003728
+  value_std: 17.325424271500722
+  sample_size: 1000000
+  scipy_stats_rvs: truncnorm(-1.0664241391616187, 1.3654041705912965, loc=116.31172469569334,
+    scale=24.67283520268034).rvs(size=1000000, random_state=21)
+  unit_str: ohmm
+  unit_base: [1, 3, -3, 0, -2, 0, 0]
+  description: A truncated normal distribution fitted from 1 combined datasets.
+  collected_id: f12fb8c3-3669-56d0-940f-6d38cf423358
+intrinsic_permeability:
+- source: merged
+  type: scalar
+  value: 3.55191336045417e-21
+  value_min: 1.9385976705633163e-21
+  value_max: 7.014856980862504e-21
+  value_std: 9.1059649456712e-22
+  sample_size: 1000000
+  scipy_stats_rvs: truncnorm(-1.3253855321710017, 5.127077102888246, loc=3.3565070567188786e-21,
+    scale=1.0698090116006727e-21).rvs(size=1000000, random_state=21)
+  unit_str: m^2
+  unit_base: [0, 2, 0, 0, 0, 0, 0]
+  description: A truncated normal distribution fitted from 1 combined datasets.
+  collected_id: 68ff1319-d810-5de4-a19f-dcb6db1e946a
+p_wave_velocity:
+- source: merged
+  type: scalar
+  value: 5679.981232255209
+  value_min: 4070.79578355246
+  value_max: 7761.250574112547
+  value_std: 399.72670655097306
+  sample_size: 1000000
+  scipy_stats_rvs: truncnorm(-4.02470736461207, 5.205454505464823, loc=5679.976938635287,
+    scale=399.8256294492835).rvs(size=1000000, random_state=21)
+  unit_str: m/s
+  unit_base: [0, 1, -1, 0, 0, 0, 0]
+  description: A truncated normal distribution fitted from 1 combined datasets.
+  collected_id: 832c5632-5cad-5519-80c4-5d6f39346994
+porosity:
+- source: merged
+  type: scalar
+  value: 0.1259991554396098
+  value_min: 0.07844413531354895
+  value_max: 0.19589384683893982
+  value_std: 0.012591550779290958
+  sample_size: 1000000
+  scipy_stats_rvs: truncnorm(-3.7760607989255934, 5.551163599424863, loc=0.12599338570703023,
+    scale=0.012592289410202587).rvs(size=1000000, random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: A truncated normal distribution fitted from 1 combined datasets.
+  collected_id: e1e6d819-55a4-5835-b136-5c3c150ac1ae
+s_wave_velocity:
+- source: merged
+  type: scalar
+  value: 1986.8357014761286
+  value_min: 678.0708559829786
+  value_max: 4651.014637567738
+  value_std: 452.4354138765181
+  sample_size: 1000000
+  scipy_stats_rvs: truncnorm(-2.892710882818619, 5.8885287366535275, loc=1986.8357014761286,
+    scale=452.4354138765181).rvs(size=1000000, random_state=21)
+  unit_str: m/s
+  unit_base: [0, 1, -1, 0, 0, 0, 0]
+  description: A truncated normal distribution fitted from 2 combined datasets.
+  collected_id: 55e3e0df-0195-5792-83c0-348020ea5e1b,f83f4d77-a25e-59d4-be2c-6f8bf2ea2232
+specific_heat_capacity:
+- source: merged
+  type: scalar
+  value: 839.9943695973981
+  value_min: 522.9609020903259
+  value_max: 1305.9589789262645
+  value_std: 83.94367186193966
+  sample_size: 1000000
+  scipy_stats_rvs: truncnorm(-3.7760602486184824, 5.551151775683656, loc=839.9558735875878,
+    scale=83.94860005174584).rvs(size=1000000, random_state=21)
+  unit_str: J/kg/K
+  unit_base: [0, 2, -2, -1, 0, 0, 0]
+  description: A truncated normal distribution fitted from 1 combined datasets.
+  collected_id: ef08ca62-e088-5cd2-8213-49dc0e0faf4f
+thermal_conductivity:
+- source: merged
+  type: scalar
+  value: 2.3199990674734683
+  value_min: 2.053772764189616
+  value_max: 2.603651537236748
+  value_std: 0.05995723487524891
+  sample_size: 1000000
+  scipy_stats_rvs: truncnorm(-4.440269866310226, 4.730913130891817, loc=2.3199990674734683,
+    scale=0.05995723487524891).rvs(size=1000000, random_state=21)
+  unit_str: W/m/K
+  unit_base: [1, 1, -3, -1, 0, 0, 0]
+  description: A truncated normal distribution fitted from 2 combined datasets.
+  collected_id: 772ba0f4-5a5d-599b-81bd-1b206ca770d7,f9af61c4-d431-5ebf-865a-7b1120400c67

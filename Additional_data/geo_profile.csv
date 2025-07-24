@@ -1,0 +1,12 @@
+geological_unit_name;geological_unit_code;thickness;dry_bulk_density;nuclide_param_key_sorption;nuclide_param_key_diffusion;porosity;log_kf
+;;m;kg/m3;;;dimensionless;log m/s
+muschelkalk;m;146;2499,6331;m;m;0,08;-9,5
+keuper;k;166;2435,134852;k;k;0,18;-7
+unterjura;ju;35;2614,684966;ju;ju;0,1;-8,7
+posidionienschiefer;jupo;18;2296,101399;jupo;jupo;0,1062;-13
+teufelsloch;jmopt;79,1;2545,088133;jmopt;jmopt;0,109;-10,5
+zillhausen;jmopz;33,55;2333,593123;jmopz;jmopz;0,111;-12
+mitteljura;jm;73,35;2513,11808;jm;jm;0,15;-14,7
+oberjura;jo;435,8;2680,005927;jo;jo;0,04;-3,9
+tertiar;t;12,6;2535,302042;t;t;0,1;-12,3
+quartaer;q;9,6;2443,618776;q;q;0,125;-3,1
