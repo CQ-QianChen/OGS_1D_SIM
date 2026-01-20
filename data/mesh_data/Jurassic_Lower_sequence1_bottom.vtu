@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<VTKFile type="UnstructuredGrid" version="0.1" byte_order="LittleEndian" compressor="vtkZLibDataCompressor">
+<!--This file was created by meshio v5.3.5-->
+<UnstructuredGrid>
+<Piece NumberOfPoints="63" NumberOfCells="62">
+<Points>
+<DataArray type="Float64" Name="Points" NumberOfComponents="3" format="binary">
+AQAAAACAAADoBQAAbAEAAA==eJxt1E8og3EAxvE3hQslayWh5U+vcpE/ibdEcpB6ieWgFFsc1msztZWyeluKxYXTkhW1mIu2k4v0ai87uDgoq7f8abXTUi6IxPtzfZ73+Hm/7/vW09tPksh1FzQYz18EqA9tadQlF3U9aPD3F9LUdfcR7292ed8X5f3pKu/rvbzfmeb9zwjvAz28f27l/ZST99ly3ve+r9D+uEhdqnvgfSzH++9z3msp3j/GeT8R4/3VGu+7fLxPzvLeOc77TYX3nx289zXw3qri/f4X//8jFvqrqZbuD9DzsUR+LIJ+rZbMyzn0tEPJdA+iJ+wXpZrQt+0bjb9+8JBHDu89oXvlsKfSQJ8smer6IbqScShvOnp72CMvLaDX2g9Yw+j/32hGF7uZZehit/7CMrjY7SyLLnZrSaKL3eIb6GK36kV0sVt0FF3s9tGGLnbTKtDFbi9FPA/FbjM5dLHb7Qk/Vzv93F1u7jUDmvEHQ8u+/A==
+</DataArray>
+</Points>
+<Cells>
+<DataArray type="Int64" Name="connectivity" format="binary">
+AQAAAACAAADgAwAAeAAAAA==eJxdxbVhAgAAADCgSHF3p8Xdnf/PYoApWRIIfIQ5wlGO8S/HOcFJTnGaM5zlHOe5wEUucZkrXOUa17nBTW5xmzvc5R73ecBB/uN/HvKIxzzhKc94zgte8orXvOEt73jPBz7yic984Svf+M4hfvCTX/zz/Q2Xgw9A
+</DataArray>
+<DataArray type="Int64" Name="offsets" format="binary">
+AQAAAACAAADwAQAAfAAAAA==eJwtxUGKAQAAAEBJkiRJkiRJkiRJkiRJkrRtkiRJkiRJkiSPdzBzmWDgJ+SwI4465rgTTjrltDPOOue8Cy665LIrrrrmuhtuuuW2O+66574HHnrksSeeeuY//3vuhZdeee2Nt95574OPPvnsi6+++e6Hn3757Y+/LoYPQw==
+</DataArray>
+<DataArray type="Int64" Name="types" format="binary">
+AQAAAACAAADwAQAAEAAAAA==eJxjZoAA5lF6RNAAuQgAuw==
+</DataArray>
+</Cells>
+<PointData>
+<DataArray type="UInt64" Name="bulk_node_ids" format="binary">
+AQAAAACAAAD4AQAAcwAAAA==eJwtxTViAgEAADCYKDwOt2LFtYJT3OXZDJcsiYQCH4465ng4OOGkU04746xzzrvgoj9dctkVV13zl+tuuOmW2+646577Hnjokb/941//eeyJp5557oWXXvnfa2+89c57H3z0yWdffPXNdz/89MtvgzgZBw==
+</DataArray>
+</PointData>
+<CellData>
+<DataArray type="UInt64" Name="bulk_element_ids" format="binary">
+AQAAAACAAADwAQAAbwAAAA==eJwtxTWOAgAAADB4Ee7u7m4nuP1/JiHt0lAw8BV2xFHHHHfCSaecdsZZ55x3wUWXXHbFVddcd8NNt9x2x1333PfAQ4889sRTzzz3wkuvvPbGW++898E//vWf/330yWdffPXNdz/89MtvfwBNGhME
+</DataArray>
+</CellData>
+</Piece>
+</UnstructuredGrid>
+</VTKFile>

@@ -1,0 +1,131 @@
+density:
+- type: scalar
+  source: merged
+  value: 1699.88
+  value_min: 1400.0
+  value_max: 2000.0
+  value_std: 173.25
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.truncnorm(-1.73, 1.73, loc=1699.88, scale=173.25).rvs(size=1000000,
+      random_state=21)
+  unit_str: kg/m^3
+  unit_base: [1, -3, 0, 0, 0, 0, 0]
+  description: 'A truncated normal distribution fitted from 1 dataset with id: 07293c86-05de-5e66-a3fd-d7b9d059e2ff.'
+  tag:
+    ID: 9c9cea78-1d87-5e60-8e17-594512f595e6
+electrical_resistivity:
+- type: scalar
+  source: merged
+  value: 1703.88
+  value_min: 5.17
+  value_max: 11559.58
+  value_std: 1885.17
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.truncnorm(-0.9, 5.23, loc=1703.88, scale=1885.17).rvs(size=1000000,
+      random_state=21)
+  unit_str: ohmm
+  unit_base: [1, 3, -3, 0, -2, 0, 0]
+  description: 'A truncated normal distribution fitted from 1 dataset with id: 7c9a8ece-615b-5c37-8882-3d65c3857e5c.'
+  tag:
+    ID: 73800092-384c-5417-b449-e4a88a868bba
+intrinsic_permeability:
+- type: scalar
+  source: merged
+  value: 9.83e-11
+  value_min: 9.99e-15
+  value_max: 1.67e-09
+  value_std: 1.9e-10
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.truncnorm(-0.52, 8.27, loc=9.83e-11, scale=1.9e-10).rvs(size=1000000,
+      random_state=21)
+  unit_str: m^2
+  unit_base: [0, 2, 0, 0, 0, 0, 0]
+  description: 'A truncated normal distribution fitted from 1 dataset with id: 07651deb-8e9a-5d60-bced-88f25db4e28e.'
+  tag:
+    ID: 87fd8d4a-45ba-5b0e-b036-9dfb39f5998d
+p_wave_velocity:
+- type: scalar
+  source: merged
+  value: 2713.61
+  value_min: 986.36
+  value_max: 7174.51
+  value_std: 1338.49
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.truncnorm(-1.29, 3.33, loc=2713.61, scale=1338.49).rvs(size=1000000,
+      random_state=21)
+  unit_str: m/s
+  unit_base: [0, 1, -1, 0, 0, 0, 0]
+  description: 'A truncated normal distribution fitted from 2 combined datasets with
+    ids: 1bcc1455-012e-528c-b4aa-ffe37cb93be9,e4321f5a-d34d-5154-b773-a816f84ce1b7.'
+  tag:
+    ID: 48e7ba45-c7d4-5dc0-9cbb-0ead27825d06
+porosity:
+- type: scalar
+  source: merged
+  value: 0.12
+  value_min: 0.1
+  value_max: 0.15
+  value_std: 0.0144
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.truncnorm(-1.39, 2.08, loc=0.12, scale=0.0144).rvs(size=1000000,
+      random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: 'A truncated normal distribution fitted from 1 dataset with id: 524b92f5-11e0-57e7-b176-f0893d418452.'
+  tag:
+    ID: cd928680-43d7-5d11-b92c-acef4938d6c9
+s_wave_velocity:
+- type: scalar
+  source: merged
+  value: 1467.5
+  value_min: 456.87
+  value_max: 4279.85
+  value_std: 873.3
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.truncnorm(-1.16, 3.22, loc=1467.5, scale=873.3).rvs(size=1000000,
+      random_state=21)
+  unit_str: m/s
+  unit_base: [0, 1, -1, 0, 0, 0, 0]
+  description: 'A truncated normal distribution fitted from 2 combined datasets with
+    ids: 49b8f2c4-ab42-5763-935c-eba484b0f45c,f9048abf-b85c-570b-a27b-127b8f0f4ac0.'
+  tag:
+    ID: 1357b93e-5aee-50fc-966c-76c95bb65e72
+specific_heat_capacity:
+- type: scalar
+  source: merged
+  value: 1049.02
+  value_min: 772.45
+  value_max: 1327.72
+  value_std: 90.79
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.truncnorm(-3.05, 3.07, loc=1049.02, scale=90.79).rvs(size=1000000,
+      random_state=21)
+  unit_str: J/kg/K
+  unit_base: [0, 2, -2, -1, 0, 0, 0]
+  description: 'A truncated normal distribution fitted from 1 dataset with id: 0d2363a7-a749-545b-9b82-9a11699041af.'
+  tag:
+    ID: ac096a55-14bd-5787-958a-5c4d846b50b2
+thermal_conductivity:
+- type: scalar
+  source: merged
+  value: 1.83
+  value_min: 0.59
+  value_max: 3.22
+  value_std: 0.41
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.truncnorm(-3.02, 3.39, loc=1.83, scale=0.41).rvs(size=1000000,
+      random_state=21)
+  unit_str: W/m/K
+  unit_base: [1, 1, -3, -1, 0, 0, 0]
+  description: 'A truncated normal distribution fitted from 2 combined datasets with
+    ids: 7cb3a0db-5b81-5fbe-94f2-0ea353f7e55c,28497344-93e6-5bc6-a34e-1c5dafd986ad.'
+  tag:
+    ID: 734b9f87-6cba-50c7-a5b7-ef67a7e7265f

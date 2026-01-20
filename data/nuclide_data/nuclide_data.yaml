@@ -1,0 +1,1927 @@
+Be-10:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.0
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 0.6663300000000001
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.664335
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 0.8629483333333333
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 1.3111583333333332
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 1.1912366666666667
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 0.7629766666666666
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.0
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+C-14:
+  Muschelkalk:
+    effective_diffusion_coefficient: 4.994573688916764e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.0
+  Keuper:
+    effective_diffusion_coefficient: 4.6485960768530215e-12
+    accessible_porosity: 0.081
+    sorption_coefficient: 0.0
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 1.3153459484844372e-12
+    accessible_porosity: 0.045000000000000005
+    sorption_coefficient: 0.0
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 1.4566528587385752e-12
+    accessible_porosity: 0.04779
+    sorption_coefficient: 0.0
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 1.4921787247703811e-12
+    accessible_porosity: 0.04905
+    sorption_coefficient: 0.0
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 1.4984967443875663e-12
+    accessible_porosity: 0.04995
+    sorption_coefficient: 0.0
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 2.64284890984919e-12
+    accessible_porosity: 0.0675
+    sorption_coefficient: 0.0
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 8.477928387776909e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.0
+  Tertiary:
+    effective_diffusion_coefficient: 4.24284835094758e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 6.726131494818458e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Cl-36:
+  Muschelkalk:
+    effective_diffusion_coefficient: 7.790956148194606e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.0
+  Keuper:
+    effective_diffusion_coefficient: 7.207660128088368e-12
+    accessible_porosity: 0.081
+    sorption_coefficient: 0.0
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 1.892243247474062e-12
+    accessible_porosity: 0.045000000000000005
+    sorption_coefficient: 0.0
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 2.109154764564292e-12
+    accessible_porosity: 0.04779
+    sorption_coefficient: 0.0
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 2.1599645412839682e-12
+    accessible_porosity: 0.04905
+    sorption_coefficient: 0.0
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 2.1644945739792773e-12
+    accessible_porosity: 0.04995
+    sorption_coefficient: 0.0
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 3.9547481830819836e-12
+    accessible_porosity: 0.0675
+    sorption_coefficient: 0.0
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 1.1463213979628182e-12
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.0
+  Tertiary:
+    effective_diffusion_coefficient: 6.404747251579298e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 1.0376885824697428e-11
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Ca-41:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.8707106158253215e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 5.0e-05
+  Keuper:
+    effective_diffusion_coefficient: 2.4601795098281086e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 0.00031563
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 7.97468259054915e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.00032118500000000004
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 9.156495876891322e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 0.00041526499999999995
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 1.1924595786144994e-11
+    accessible_porosity: 0.109
+    sorption_coefficient: 0.0006275749999999999
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 1.0750089349591853e-11
+    accessible_porosity: 0.111
+    sorption_coefficient: 0.00057077
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 1.4964163099699066e-11
+    accessible_porosity: 0.15
+    sorption_coefficient: 0.00036791
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 8.711822042940297e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 5.0e-05
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Ni-59:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.0005
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 0.67134
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.669395
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 0.8695016666666666
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 1.3210816666666665
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 1.2002583333333334
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 0.7687783333333335
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.0005
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Ni-63:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.0005
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 0.67134
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.669395
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 0.8695016666666666
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 1.3210816666666665
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 1.2002583333333334
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 0.7687783333333335
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.0005
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Se-79:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.0
+  Keuper:
+    effective_diffusion_coefficient: 3.2091225480331376e-12
+    accessible_porosity: 0.081
+    sorption_coefficient: 0.0
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 9.908412178027733e-13
+    accessible_porosity: 0.045000000000000005
+    sorption_coefficient: 0.0
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 1.0896205367116095e-12
+    accessible_porosity: 0.04779
+    sorption_coefficient: 0.0
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 1.1165492029814882e-12
+    accessible_porosity: 0.04905
+    sorption_coefficient: 0.0
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 1.123872965242229e-12
+    accessible_porosity: 0.04995
+    sorption_coefficient: 0.0
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 1.9049055686557437e-12
+    accessible_porosity: 0.0675
+    sorption_coefficient: 0.0
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.0
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Rb-87:
+  Muschelkalk:
+    effective_diffusion_coefficient: 7.790956148194606e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.0
+  Keuper:
+    effective_diffusion_coefficient: 3.239280241207515e-09
+    accessible_porosity: 0.18
+    sorption_coefficient: 1.0220399999999998
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 1.478761362193182e-09
+    accessible_porosity: 0.1
+    sorption_coefficient: 1.01898
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 1.7854539170280449e-09
+    accessible_porosity: 0.1062
+    sorption_coefficient: 1.32362
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 2.991056076230546e-09
+    accessible_porosity: 0.109
+    sorption_coefficient: 2.0111
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 2.4469424158956194e-09
+    accessible_porosity: 0.111
+    sorption_coefficient: 1.82716
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 2.402881615888078e-09
+    accessible_porosity: 0.15
+    sorption_coefficient: 1.17028
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 1.1463213979628182e-12
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.0
+  Tertiary:
+    effective_diffusion_coefficient: 6.404747251579298e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 1.0376885824697428e-11
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Sr-90:
+  Muschelkalk:
+    effective_diffusion_coefficient: 4.437434644238995e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 5.0e-05
+  Keuper:
+    effective_diffusion_coefficient: 3.293904475881071e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 0.00031863599999999996
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 1.2207098912861438e-11
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.00032418199999999995
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 1.4207960488615057e-11
+    accessible_porosity: 0.1062
+    sorption_coefficient: 0.0004191579999999999
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 2.0367702557352014e-11
+    accessible_porosity: 0.109
+    sorption_coefficient: 0.0006334899999999999
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 1.767487679098016e-11
+    accessible_porosity: 0.111
+    sorption_coefficient: 0.0005761439999999999
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 2.1514241937551917e-11
+    accessible_porosity: 0.15
+    sorption_coefficient: 0.000371352
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 1.1125993243671862e-12
+    accessible_porosity: 0.04
+    sorption_coefficient: 5.0e-05
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Zr-93:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.00085
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 62.625
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 62.4376105
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 81.10427716666668
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 123.22927716666666
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 111.95844383333333
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 71.70844383333333
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.00085
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Nb-94:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.0
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 0.501
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.4995
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 0.6488333333333333
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 0.9858333333333332
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 0.8956666666666666
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 0.5736666666666667
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.0
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Mo-93:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.0
+  Keuper:
+    effective_diffusion_coefficient: 3.2091225480331376e-12
+    accessible_porosity: 0.081
+    sorption_coefficient: 0.0018937799999999999
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 9.908412178027733e-13
+    accessible_porosity: 0.045000000000000005
+    sorption_coefficient: 0.0018881100000000001
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 1.0896205367116095e-12
+    accessible_porosity: 0.04779
+    sorption_coefficient: 0.0024525899999999997
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 1.1165492029814882e-12
+    accessible_porosity: 0.04905
+    sorption_coefficient: 0.0037264499999999996
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 1.123872965242229e-12
+    accessible_porosity: 0.04995
+    sorption_coefficient: 0.0033856199999999998
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 1.9049055686557437e-12
+    accessible_porosity: 0.0675
+    sorption_coefficient: 0.0021684599999999997
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.0
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Tc-99:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.0
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 0.59619
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.594405
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 0.7721116666666665
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 1.1731416666666665
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 1.0658433333333333
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 0.6826633333333333
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.0
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Pd-107:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.042
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 16.182299999999998
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 16.13931
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 20.962776666666663
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 31.84787666666666
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 28.93549333333333
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 18.534893333333333
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.042
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Ag-108m:
+  Muschelkalk:
+    effective_diffusion_coefficient: 7.790956148194606e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.0
+  Keuper:
+    effective_diffusion_coefficient: 4.5282162192384114e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 0.0
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 1.0802311087487598e-11
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 1.214894160517684e-11
+    accessible_porosity: 0.1062
+    sorption_coefficient: 0.0
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 1.243663713063392e-11
+    accessible_porosity: 0.109
+    sorption_coefficient: 0.0
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 1.2426256672865639e-11
+    accessible_porosity: 0.111
+    sorption_coefficient: 0.0
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 2.3791046975257215e-11
+    accessible_porosity: 0.15
+    sorption_coefficient: 0.0
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 1.1463213979628182e-12
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.0
+  Tertiary:
+    effective_diffusion_coefficient: 6.404747251579298e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 1.0376885824697428e-11
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Sn-126:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.00038
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 51.603
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 51.4485494
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 66.82988273333332
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 101.54088273333332
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 92.25371606666666
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 59.08771606666667
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.00038
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+I-129:
+  Muschelkalk:
+    effective_diffusion_coefficient: 7.790956148194606e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.0
+  Keuper:
+    effective_diffusion_coefficient: 7.207660128088368e-12
+    accessible_porosity: 0.081
+    sorption_coefficient: 0.0
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 1.892243247474062e-12
+    accessible_porosity: 0.045000000000000005
+    sorption_coefficient: 0.0
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 2.109154764564292e-12
+    accessible_porosity: 0.04779
+    sorption_coefficient: 0.0
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 2.1599645412839682e-12
+    accessible_porosity: 0.04905
+    sorption_coefficient: 0.0
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 2.1644945739792773e-12
+    accessible_porosity: 0.04995
+    sorption_coefficient: 0.0
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 3.9547481830819836e-12
+    accessible_porosity: 0.0675
+    sorption_coefficient: 0.0
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 1.1463213979628182e-12
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.0
+  Tertiary:
+    effective_diffusion_coefficient: 6.404747251579298e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 1.0376885824697428e-11
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Cs-135:
+  Muschelkalk:
+    effective_diffusion_coefficient: 7.790956148194606e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.0
+  Keuper:
+    effective_diffusion_coefficient: 2.3942714346585285e-10
+    accessible_porosity: 0.18
+    sorption_coefficient: 1.0220399999999998
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 1.0003119458606903e-10
+    accessible_porosity: 0.1
+    sorption_coefficient: 1.01898
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 1.1993806756225312e-10
+    accessible_porosity: 0.1062
+    sorption_coefficient: 1.32362
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 1.934899755857266e-10
+    accessible_porosity: 0.109
+    sorption_coefficient: 2.0111
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 1.6040665066483691e-10
+    accessible_porosity: 0.111
+    sorption_coefficient: 1.82716
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 1.6840243449740906e-10
+    accessible_porosity: 0.15
+    sorption_coefficient: 1.17028
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 1.1463213979628182e-12
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.0
+  Tertiary:
+    effective_diffusion_coefficient: 6.404747251579298e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 1.0376885824697428e-11
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Cs-137:
+  Muschelkalk:
+    effective_diffusion_coefficient: 7.790956148194606e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.0
+  Keuper:
+    effective_diffusion_coefficient: 2.3942714346585285e-10
+    accessible_porosity: 0.18
+    sorption_coefficient: 1.0220399999999998
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 1.0003119458606903e-10
+    accessible_porosity: 0.1
+    sorption_coefficient: 1.01898
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 1.1993806756225312e-10
+    accessible_porosity: 0.1062
+    sorption_coefficient: 1.32362
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 1.934899755857266e-10
+    accessible_porosity: 0.109
+    sorption_coefficient: 2.0111
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 1.6040665066483691e-10
+    accessible_porosity: 0.111
+    sorption_coefficient: 1.82716
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 1.6840243449740906e-10
+    accessible_porosity: 0.15
+    sorption_coefficient: 1.17028
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 1.1463213979628182e-12
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.0
+  Tertiary:
+    effective_diffusion_coefficient: 6.404747251579298e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 1.0376885824697428e-11
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Sm-147:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.74
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 7.515
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 7.588699999999999
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 9.8287
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 14.883699999999997
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 13.5312
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 8.7012
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.74
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Sm-151:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.74
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 7.515
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 7.588699999999999
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 9.8287
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 14.883699999999997
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 13.5312
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 8.7012
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.74
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Ho-166m:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.0
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 5.2604999999999995
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 5.24475
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 6.812749999999999
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 10.351249999999999
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 9.4045
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 6.0235
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.0
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Cm-248:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.87
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 3.63225
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 3.734475
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 4.817141666666667
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 7.260391666666666
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 6.606683333333333
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 4.272183333333333
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.87
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Pu-244:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 2.0
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 3.6272399999999996
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 3.87638
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 4.957553333333333
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 7.397433333333333
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 6.744626666666666
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 4.4133466666666665
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 2.0
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Pu-240:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 2.0
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 3.6272399999999996
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 3.87638
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 4.957553333333333
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 7.397433333333333
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 6.744626666666666
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 4.4133466666666665
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 2.0
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+U-236:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.095
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 0.099198
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.11125100000000002
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 0.140819
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 0.20754499999999998
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 0.189692
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 0.125936
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.095
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Th-232:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.045
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 17.935799999999997
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 17.887949999999996
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 23.234083333333327
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 35.29868333333333
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 32.07071666666666
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 20.543116666666666
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.045
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+U-232:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.095
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 0.099198
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.11125100000000002
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 0.140819
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 0.20754499999999998
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 0.189692
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 0.125936
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.095
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Cm-245:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.87
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 3.63225
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 3.734475
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 4.817141666666667
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 7.260391666666666
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 6.606683333333333
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 4.272183333333333
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.87
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Am-241:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 1.0
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 3.63225
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 3.751375
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 4.834041666666667
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 7.277291666666666
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 6.6235833333333325
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 4.289083333333333
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 1.0
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Np-237:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.055
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 66.132
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 65.94115
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 85.65314999999998
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 130.13714999999996
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 118.23514999999999
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 75.73115
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.055
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+U-233:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.095
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 0.099198
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.11125100000000002
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 0.140819
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 0.20754499999999998
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 0.189692
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 0.125936
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.095
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Th-229:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.045
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 17.935799999999997
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 17.887949999999996
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 23.234083333333327
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 35.29868333333333
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 32.07071666666666
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 20.543116666666666
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.045
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Cm-246:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.87
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 3.63225
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 3.734475
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 4.817141666666667
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 7.260391666666666
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 6.606683333333333
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 4.272183333333333
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.87
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Pu-242:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 2.0
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 3.6272399999999996
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 3.87638
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 4.957553333333333
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 7.397433333333333
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 6.744626666666666
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 4.4133466666666665
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 2.0
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+U-238:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.095
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 0.099198
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.11125100000000002
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 0.140819
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 0.20754499999999998
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 0.189692
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 0.125936
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.095
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Am-242m:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 1.0
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 3.63225
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 3.751375
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 4.834041666666667
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 7.277291666666666
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 6.6235833333333325
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 4.289083333333333
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 1.0
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Pu-238:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 2.0
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 3.6272399999999996
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 3.87638
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 4.957553333333333
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 7.397433333333333
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 6.744626666666666
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 4.4133466666666665
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 2.0
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+U-234:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.095
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 0.099198
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.11125100000000002
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 0.140819
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 0.20754499999999998
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 0.189692
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 0.125936
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.095
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Th-230:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.045
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 17.935799999999997
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 17.887949999999996
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 23.234083333333327
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 35.29868333333333
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 32.07071666666666
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 20.543116666666666
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.045
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Ra-226:
+  Muschelkalk:
+    effective_diffusion_coefficient: 4.490899175221417e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 5.0e-05
+  Keuper:
+    effective_diffusion_coefficient: 2.895700148749768e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 0.000221442
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 1.0233793786124416e-11
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.000227279
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 1.1839753131819135e-11
+    accessible_porosity: 0.1062
+    sorption_coefficient: 0.0002932843333333333
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 1.6384285584447565e-11
+    accessible_porosity: 0.109
+    sorption_coefficient: 0.00044223833333333334
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 1.4411811162145043e-11
+    accessible_porosity: 0.111
+    sorption_coefficient: 0.0004023846666666667
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 1.8450885617116773e-11
+    accessible_porosity: 0.15
+    sorption_coefficient: 0.00026006066666666664
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 1.1353745243740876e-12
+    accessible_porosity: 0.04
+    sorption_coefficient: 5.0e-05
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Cm-247:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.87
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 3.63225
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 3.734475
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 4.817141666666667
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 7.260391666666666
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 6.606683333333333
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 4.272183333333333
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.87
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Am-243:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 1.0
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 3.63225
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 3.751375
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 4.834041666666667
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 7.277291666666666
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 6.6235833333333325
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 4.289083333333333
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 1.0
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Pu-239:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 2.0
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 3.6272399999999996
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 3.87638
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 4.957553333333333
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 7.397433333333333
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 6.744626666666666
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 4.4133466666666665
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 2.0
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+U-235:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.095
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 0.099198
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.11125100000000002
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 0.140819
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 0.20754499999999998
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 0.189692
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 0.125936
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.095
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Pa-231:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.0046
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 16.533
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 16.484098
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 21.412097999999997
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 32.53309799999999
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 29.557598
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 18.931598
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.0046
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
+Ac-227:
+  Muschelkalk:
+    effective_diffusion_coefficient: 3.4216085555729775e-12
+    accessible_porosity: 0.08
+    sorption_coefficient: 0.0
+  Keuper:
+    effective_diffusion_coefficient: 1.8105810822144043e-11
+    accessible_porosity: 0.18
+    sorption_coefficient: 3.63225
+  Jurassic_Lower:
+    effective_diffusion_coefficient: 4.6758666578078495e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 3.621375
+  Jurassic_Lower_Posidonienschiefer:
+    effective_diffusion_coefficient: 5.219603101941316e-12
+    accessible_porosity: 0.1062
+    sorption_coefficient: 4.704041666666667
+  Jurassic_Middle_Teufelsloch:
+    effective_diffusion_coefficient: 5.3449889239877196e-12
+    accessible_porosity: 0.109
+    sorption_coefficient: 7.147291666666666
+  Jurassic_Middle_Zillhausen:
+    effective_diffusion_coefficient: 5.353596252324614e-12
+    accessible_porosity: 0.111
+    sorption_coefficient: 6.493583333333333
+  Jurassic_Middle:
+    effective_diffusion_coefficient: 9.859142615721454e-12
+    accessible_porosity: 0.15
+    sorption_coefficient: 4.159083333333333
+  Jurassic_Upper:
+    effective_diffusion_coefficient: 6.798705242360567e-13
+    accessible_porosity: 0.04
+    sorption_coefficient: 0.0
+  Tertiary:
+    effective_diffusion_coefficient: 3.0267802193422368e-12
+    accessible_porosity: 0.1
+    sorption_coefficient: 0.0
+  Quaternary:
+    effective_diffusion_coefficient: 4.672582184261535e-12
+    accessible_porosity: 0.125
+    sorption_coefficient: 0.0
