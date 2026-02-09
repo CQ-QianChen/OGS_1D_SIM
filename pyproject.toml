@@ -1,0 +1,12 @@
+[project]
+name = "ogs-1d-sim"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "ogs>=6.5.7",
+    "ogstools>=0.7.1",
+    "radioactivedecay>=0.6.1",
+    "vtuinterface>=0.704",
+]
