@@ -9,15 +9,13 @@ import pandas as pd
 from scipy.optimize import root
 
 
-def parse_truncnorm(spec: str, n_samples=None, seed=None):
+def parse_truncnorm(spec: str):
     """
     Parses a string specification of a truncated normal distribution 
-    and returns samples from a scipy.stats.truncnorm object.
+
     Args:
         spec (str): String specifying the truncated normal distribution in the format:
             "truncnorm(a, b, loc=mean, scale=std).rvs(size=N, random_state=seed)"
-        n_samples (int, optional): Number of samples to generate. If None, uses the size from the spec.
-        seed (int, optional): Random seed for reproducibility. If None, uses the seed
     """
     pattern = (
         r"truncnorm\s*\(\s*([^,]+)\s*,\s*([^,]+)\s*,\s*loc\s*=\s*([^,]+)\s*,\s*scale\s*=\s*([^)]+)\s*\)"
@@ -30,6 +28,22 @@ def parse_truncnorm(spec: str, n_samples=None, seed=None):
     # Extract parameters
     a, b, loc, scale = map(float, match.groups()[:4])
     orig_size, orig_seed = map(int, match.groups()[4:])
+
+    return a, b, loc, scale, orig_size, orig_seed
+
+    
+def sample_scipy_trunc_normal(spec: str, n_samples=None, seed=None): 
+    """
+    Calls the parse_truncnorm function to extract trunc_norm parameters 
+    and returns samples from a scipy.stats.truncnorm object.
+
+    Args:
+        spec (str): String specifying the truncated normal distribution in the format:
+            "truncnorm(a, b, loc=mean, scale=std).rvs(size=N, random_state=seed)"
+        n_samples (int, optional): Number of samples to generate. If None, uses the size from the spec.
+        seed (int, optional): Random seed for reproducibility. If None, uses the seed from the spec.
+    """
+    a, b, loc, scale, orig_size, orig_seed = parse_truncnorm(spec)
 
     dist = truncnorm(a, b, loc=loc, scale=scale)
     if n_samples is not None:
@@ -44,6 +58,23 @@ def parse_truncnorm(spec: str, n_samples=None, seed=None):
     samples = dist.rvs(size=size, random_state=random_state)
 
     return samples
+
+def get_params_chaospy_truncnorm(spec: str):
+    """Extracts the parameters of a truncated normal distribution from a string specification 
+    and returns them in a format suitable for chaospy.
+    Args:
+        spec (str): String specifying the truncated normal distribution in the format:
+            "truncnorm(a, b, loc=mean, scale=std).rvs(size=N, random_state=seed)"
+    Returns:
+        tuple: A tuple containing (lower, upper, loc, scale) for chaospy.
+    """
+    a_scipy, b_scipy, loc, scale, orig_size, orig_seed = parse_truncnorm(spec)
+
+    lower_chaos = (a_scipy * scale) + loc
+    upper_chaos = (b_scipy * scale) + loc
+
+    return lower_chaos, upper_chaos, loc, scale
+
 
 def dict_to_array(param_dict):
     """
@@ -112,84 +143,3 @@ def read_constants(nuclide, folder_path):
     kd_dict = {i: float(kd_value[i]) for i in range(10)}
 
     return de_dict, kd_dict
-
-
-# Not used currently, but might be useful in the future
-# def fit_truncnorm_from_moments(xmin, xmax, mean, std):
-#     """Fits a truncated normal distribution to given moments (mean and std) and truncation limits (xmin, xmax).
-#     I created this function since I noticed that Qian's implementation (scipy_stats_rvs) was not consistent with the input data 
-#     (not for all, but only some cases).
-#     Args:
-#         xmin (float): Minimum truncation limit.
-#         xmax (float): Maximum truncation limit.
-#         mean (float): Desired mean of the distribution.
-#         std (float): Desired standard deviation of the distribution.
-#         Returns:
-#         tuple: A tuple containing the parameters (a, b, loc, scale) of the fitted truncated normal distribution.
-#         """
-#     def equations(p):
-#         loc, scale = p
-#         a = (xmin - loc) / scale
-#         b = (xmax - loc) / scale
-#         Z = norm.cdf(b) - norm.cdf(a)
-#         Δ = (norm.pdf(a) - norm.pdf(b)) / Z
-#         T = 1 + (a * norm.pdf(a) - b * norm.pdf(b)) / Z - Δ**2
-#         mean_model = loc + scale * Δ
-#         std_model = scale * np.sqrt(T)
-#         return [mean_model - mean, std_model - std]
-
-#     # Initial guesses
-#     loc0 = mean
-#     scale0 = std
-#     sol = root(equations, [loc0, scale0])
-#     loc, scale = sol.x
-#     a = (xmin - loc) / scale
-#     b = (xmax - loc) / scale
-#     return a, b, loc, scale
-  
-# def read_parameter_file(file_dict, use_dict=False, scipy_format=False):
-#     """Reads a parameter specification from a dictionary and returns the distribution name and parameters
-#     The format is to be read in BayesValidRox (ChaosPy)
-#     Args:
-#         file_dict (dict): Dictionary containing parameter specifications.
-#         use_dict (bool): If True, reads the inputs from the dictionary scipy_stats_rvs.
-#         scipy_format (bool): If True, returns the parameters in the format used by scipy.stats.
-#         Returns:
-#         tuple: A tuple containing the distribution name and its parameters.
-#     """
-#     dist_name = file_dict['scipy_stats_rvs'].split('(')[0]
-
-#     if dist_name == 'uniform':
-#         a = file_dict["value_min"]
-#         b = file_dict["value_max"]
-
-#         name_ = 'unif'
-#         params = [a, b]
-#     elif dist_name == 'norm':
-#         a = file_dict["value"]
-#         b = file_dict["value_Std"]
-
-#         name_ = 'norm'
-#         params = [a, b]
-#     elif dist_name == 'truncnorm':
-#         if use_dict: 
-#             pattern = r"truncnorm\(([^,]+), ([^,]+), loc=([^,]+), scale=([^\)]+)\)"
-#             a, b, loc, scale = map(float, re.search(pattern, file_dict["scipy_stats_rvs"]).groups())
-#         else: 
-#             a, b, loc, scale = fit_truncnorm_from_moments(file_dict["value_min"], 
-#                                                           file_dict["value_max"], 
-#                                                           file_dict["value"], 
-#                                                           file_dict["value_std"])
-
-#         if scipy_format: 
-#             params = [loc, scale, a, b]
-#         else: 
-#             min_val = file_dict["value_min"]
-#             max_val = file_dict["value_max"]
-#             params = [loc, scale, min_val, max_val]
-
-#         name_ = 'truncnorm'
-#     else: 
-#         raise ValueError(f"Unsupported distribution: {dist_name}")
-    
-#     return name_, params
