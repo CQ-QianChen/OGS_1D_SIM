@@ -17,7 +17,7 @@ from pathlib import Path
 
 
 from src.ogs_solver import generate_ogsprj, read_vtu_concentration
-from src.create_mesh import generate_1d_meshes, plot_units_and_source2
+from src.create_mesh import generate_1d_meshes
 
 from src.param_fun import parse_truncnorm
 from src_surr.prepare_data import change_output_format, get_output_at_t, get_output_at_z
@@ -33,7 +33,7 @@ seed = None
 results_folder = Path('Setup1')
 
 # Information for input files
-# input_file = results_folder / f'samples_200_seed21_random.npy'
+# input_file = results_folder / f'samples_{sample_size}_seed{seed}_random.npy'
 input_file = None
 
 # Information for output files
@@ -176,7 +176,7 @@ sim_setup = {
 
 # %%  PARAMETER SETUP -------------------------------------------------------------
 uncertain_params = ['intrinsic_permeability', 'porosity', 'density']
-if input_file is None: 
+if input_file is None or not input_file.exists(): 
     material_props_samples = {}
     for layer in rock_layers:
         rock_layer_props_file = f"data/rock_data/{layer}.yaml"
@@ -235,7 +235,7 @@ def run_ogs_for_samples():
 
     return nuclides_results
 
-if output_file is None:
+if output_file is None or not output_file.exists():
     nuclides_results = run_ogs_for_samples() 
 else: 
     nuclides_results = None
