@@ -79,13 +79,10 @@ def change_output_format(nuclides_results, save_name=None):
         # Alternatively, we save as a single object if preferred.
         save_dict = {
             't_values': t_values_array,
-            'z_values': z_values_array
+            'z_values': z_values_array, 
+            'results': final_output
         }
-        # Adding the nuclide data
-        for nuc_name, time_dict in final_output.items():
-            for t_val, arr in time_dict.items():
-                save_dict[f"{nuc_name}_t{t_val}"] = arr
-                
+
         np.savez_compressed(save_name, **save_dict)
     
     return final_output, z_values_array, t_values_array

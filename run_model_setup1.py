@@ -10,7 +10,6 @@ Constants:
 import numpy as np
 import yaml
 import re
-import scipy
 import matplotlib.pyplot as plt
 from matplotlib.patches import ConnectionPatch
 from pathlib import Path
@@ -19,7 +18,7 @@ from pathlib import Path
 from src.ogs_solver import generate_ogsprj, read_vtu_concentration
 from src.create_mesh import generate_1d_meshes
 
-from src.param_fun import parse_truncnorm
+from src.param_fun import sample_scipy_trunc_normal
 from src_surr.prepare_data import change_output_format, get_output_at_t, get_output_at_z
 
 
@@ -186,7 +185,7 @@ if input_file is None or not input_file.exists():
         material_props_samples[layer] = {}
         for key in uncertain_params:
             info_ = rock_layer_props[key][0]["probability_distribution"]["sampled_data"]
-            samples = parse_truncnorm(info_, n_samples=sample_size, seed=None)
+            samples = sample_scipy_trunc_normal(info_, n_samples=sample_size, seed=None)
             material_props_samples[layer][key] = samples
 else: 
     material_props_samples = np.load(input_file, allow_pickle=True).item()
@@ -199,6 +198,7 @@ print(f"Number of samples: {sample_size}")
 def run_ogs_for_samples():
     nuclides_results = {}
     for i in range(sample_size):
+        print(f"Running sample {i+1}/{sample_size}")
         material_props = {}
         for layer in rock_layers:
             # change material properties for each layer
@@ -244,7 +244,7 @@ else:
 if nuclides_results is not None:
     if seed is None:
         seed = 21
-    save_name = results_folder / f'samples_{sample_size}_seed{seed}_random.npz'
+    save_name = results_folder / f'output_{sample_size}_seed{seed}_random.npz'
     final_output, z_values_array, t_values_array = change_output_format(nuclides_results, save_name=save_name)
 else: 
     # load the saved results
@@ -390,4 +390,8 @@ for actual_z in z_plot:
     plt.tight_layout()
     plt.subplots_adjust(wspace=0.15) # Bring plots closer together
     plt.show()
+
+
+
+
 # %%
