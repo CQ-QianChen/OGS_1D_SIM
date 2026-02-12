@@ -26,18 +26,19 @@ from src_surr.prepare_data import change_output_format, get_output_at_t, get_out
 # %autoreload 2
 
 # %% User inputs ----------------------------------------------------------------------
-sample_size = 2
-seed = None
+sample_size = 200
+seed = 21
 
 results_folder = Path('Setup1')
 
 # Information for input files
-# input_file = results_folder / f'samples_{sample_size}_seed{seed}_random.npy'
-input_file = None
-
+input_file = results_folder / f'samples_{sample_size}_seed{seed}_random.npy'
 # Information for output files
-# output_file = results_folder / f'total_results_{sample_size}_seed{seed}_random.npz'
-output_file = None
+output_file = results_folder / f'output_{sample_size}_seed{seed}_random.npz'
+
+# Run model if output file doesn't exist, otherwise load the output file
+# input_file = None
+# output_file = None
 
 #  Suggested additional inputs: 
 # layers path: has the name of layers and their (bottom) depths
