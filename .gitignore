@@ -3,3 +3,9 @@ __pycache__/
 
 # ignore environment folder 
 .venv/
+
+# ignore BVR files (for now)
+src_surr/bayesvalidrox
+
+# log files 
+*.log
