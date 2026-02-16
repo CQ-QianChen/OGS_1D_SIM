@@ -1,0 +1,1789 @@
+effective_diffusion_coefficient:
+- nuclide: Be-10
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: C-14
+  source: merged
+  value: 4.24284835094758e-12
+  value_min: 8.477928387776909e-13
+  value_max: 6.726131494818458e-12
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.5865780168360516, scale=3.5722581815312526e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cl-36
+  source: merged
+  value: 6.404747251579298e-12
+  value_min: 1.1463213979628182e-12
+  value_max: 1.0376885824697428e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6077527233563036, scale=5.324707535012649e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ca-41
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 8.711822042940297e-13
+  value_max: 2.4601795098281086e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6469590113246212, scale=2.4552324460622104e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ni-59
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ni-63
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Se-79
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 4.672582184261535e-12
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.5609191987309974, scale=2.5861861121769873e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Rb-87
+  source: merged
+  value: 6.404747251579298e-12
+  value_min: 1.1463213979628182e-12
+  value_max: 3.239280241207515e-09
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.7560856258300699, scale=4.812452053546884e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Sr-90
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 1.1125993243671862e-12
+  value_max: 3.293904475881071e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6537110957904325, scale=2.4444748687840555e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Zr-93
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Nb-94
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Mo-93
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 4.672582184261535e-12
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.5609191987309974, scale=2.5861861121769873e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Tc-99
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pd-107
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ag-108m
+  source: merged
+  value: 6.404747251579298e-12
+  value_min: 1.1463213979628182e-12
+  value_max: 4.5282162192384114e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.7170136709728673, scale=4.952958977795599e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Sn-126
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: I-129
+  source: merged
+  value: 6.404747251579298e-12
+  value_min: 1.1463213979628182e-12
+  value_max: 1.0376885824697428e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6077527233563036, scale=5.324707535012649e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cs-135
+  source: merged
+  value: 6.404747251579298e-12
+  value_min: 1.1463213979628182e-12
+  value_max: 2.3942714346585285e-10
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.7321043742680032, scale=4.899097801627437e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cs-137
+  source: merged
+  value: 6.404747251579298e-12
+  value_min: 1.1463213979628182e-12
+  value_max: 2.3942714346585285e-10
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.7321043742680032, scale=4.899097801627437e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Sm-147
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Sm-151
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ho-166m
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cm-248
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pu-244
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pu-240
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: U-236
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Th-232
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: U-232
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cm-245
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Am-241
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Np-237
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: U-233
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Th-229
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cm-246
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pu-242
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: U-238
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Am-242m
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pu-238
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: U-234
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Th-230
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ra-226
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 1.1353745243740876e-12
+  value_max: 2.895700148749768e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6434304147066235, scale=2.46082847415831e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cm-247
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Am-243
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pu-239
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: U-235
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pa-231
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ac-227
+  source: merged
+  value: 3.0267802193422368e-12
+  value_min: 6.798705242360567e-13
+  value_max: 1.8105810822144043e-11
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.6748929095716735, scale=2.410319233949902e-12,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+accessible_porosity:
+- nuclide: Be-10
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: C-14
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.125
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.372493820622306, scale=0.0932975980162519,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cl-36
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.125
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.372493820622306, scale=0.0932975980162519,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ca-41
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ni-59
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ni-63
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Se-79
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.125
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.372493820622306, scale=0.0932975980162519,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Rb-87
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Sr-90
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Zr-93
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Nb-94
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Mo-93
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.125
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.372493820622306, scale=0.0932975980162519,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Tc-99
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pd-107
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ag-108m
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Sn-126
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: I-129
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.125
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.372493820622306, scale=0.0932975980162519,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cs-135
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cs-137
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Sm-147
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Sm-151
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ho-166m
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cm-248
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pu-244
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pu-240
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: U-236
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Th-232
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: U-232
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cm-245
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Am-241
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Np-237
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: U-233
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Th-229
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cm-246
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pu-242
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: U-238
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Am-242m
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pu-238
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: U-234
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Th-230
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ra-226
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cm-247
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Am-243
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pu-239
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: U-235
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pa-231
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ac-227
+  source: merged
+  value: 0.1
+  value_min: 0.04
+  value_max: 0.18
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.3160842001446425, scale=0.09512726010321752,
+      loc=0.0).rvs(size=1000000,random_state=21)
+  unit_str: null
+  unit_base: [0, 0, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+sorption_coefficient:
+- nuclide: Be-10
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 1.3111583333333332
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: C-14
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 0.0
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cl-36
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 0.0
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ca-41
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 0.0006275749999999999
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ni-59
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 1.3210816666666665
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ni-63
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 1.3210816666666665
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Se-79
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 0.0
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Rb-87
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 2.0111
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Sr-90
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 0.0006334899999999999
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Zr-93
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 123.22927716666666
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Nb-94
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 0.9858333333333332
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Mo-93
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 0.0037264499999999996
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Tc-99
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 1.1731416666666665
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pd-107
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 31.84787666666666
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ag-108m
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 0.0
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Sn-126
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 101.54088273333332
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: I-129
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 0.0
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cs-135
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 2.0111
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cs-137
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 2.0111
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Sm-147
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 14.883699999999997
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Sm-151
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 14.883699999999997
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ho-166m
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 10.351249999999999
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cm-248
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 7.260391666666666
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pu-244
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 7.397433333333333
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pu-240
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 7.397433333333333
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: U-236
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 0.20754499999999998
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Th-232
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 35.29868333333333
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: U-232
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 0.20754499999999998
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cm-245
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 7.260391666666666
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Am-241
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 7.277291666666666
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Np-237
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 130.13714999999996
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: U-233
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 0.20754499999999998
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Th-229
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 35.29868333333333
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cm-246
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 7.260391666666666
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pu-242
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 7.397433333333333
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: U-238
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 0.20754499999999998
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Am-242m
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 7.277291666666666
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pu-238
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 7.397433333333333
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: U-234
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 0.20754499999999998
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Th-230
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 35.29868333333333
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ra-226
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 0.00044223833333333334
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Cm-247
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 7.260391666666666
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Am-243
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 7.277291666666666
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pu-239
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 7.397433333333333
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: U-235
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 0.20754499999999998
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Pa-231
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 32.53309799999999
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
+- nuclide: Ac-227
+  source: merged
+  value: 0.0
+  value_min: 0.0
+  value_max: 7.147291666666666
+  probability_distribution:
+    sample_size: null
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: Value taken from literature; uncertainty modeled as a lognormal distribution
+    using the coefficient of variation derived from all rock layers for this nuclide.
