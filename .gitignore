@@ -9,3 +9,6 @@ src_surr/bayesvalidrox
 
 # log files 
 *.log
+
+# Model outputs 
+nuclide_sim_output/

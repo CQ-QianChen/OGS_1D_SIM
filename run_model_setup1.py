@@ -28,13 +28,14 @@ from src_surr.prepare_data import change_output_format, get_output_at_t, get_out
 # %% User inputs ----------------------------------------------------------------------
 sample_size = 200
 seed = 21
+sampling_method = "random" # options: "random", "lhs", "grid"
 
 results_folder = Path('Setup1')
 
 # Information for input files
-input_file = results_folder / f'samples_{sample_size}_seed{seed}_random.npy'
+input_file = results_folder / f'samples_{sample_size}_seed{seed}_{sampling_method}.npy'
 # Information for output files
-output_file = results_folder / f'output_{sample_size}_seed{seed}_random.npz'
+output_file = results_folder / f'output_{sample_size}_seed{seed}_{sampling_method}.npz'
 
 # Run model if output file doesn't exist, otherwise load the output file
 # input_file = None
@@ -189,6 +190,7 @@ if input_file is None or not input_file.exists():
             samples = sample_scipy_trunc_normal(info_, n_samples=sample_size, seed=None)
             material_props_samples[layer][key] = samples
 else: 
+    print(f"Loading material properties samples from {input_file}...")
     material_props_samples = np.load(input_file, allow_pickle=True).item()
     sample_size = len(next(iter(material_props_samples.values()))['intrinsic_permeability'])
 
@@ -245,7 +247,7 @@ else:
 if nuclides_results is not None:
     if seed is None:
         seed = 21
-    save_name = results_folder / f'output_{sample_size}_seed{seed}_random.npz'
+    save_name = results_folder / f'output_{sample_size}_seed{seed}_{sampling_method}.npz'
     final_output, z_values_array, t_values_array = change_output_format(nuclides_results, save_name=save_name)
 else: 
     # load the saved results
@@ -391,8 +393,5 @@ for actual_z in z_plot:
     plt.tight_layout()
     plt.subplots_adjust(wspace=0.15) # Bring plots closer together
     plt.show()
-
-
-
 
 # %%
