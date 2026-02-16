@@ -6,41 +6,52 @@ import numpy as np
 import radioactivedecay as rd
 import vtuIO
 import vtk
+from astropy import constants as const
 
 
 def generate_ogsprj(
-        output_dir: str = None,
-        project_name: str = None,
-        decay: bool = False,
-        diffusion: bool = False,
-        advection: bool = False,
-        sorption: bool = False,
-        meshes: dict = None,
-        nuclide_props: dict = None,
-        nuclide_setup: dict = None,
-        material_props: dict = None,
-        medium_props: dict = None,
-        sim_setup: dict = None,
-        pressure_setup: dict = None
+        output_dir,
+        project_file_dir,
+        project_name,
+        decay,
+        diffusion,
+        advection,
+        sorption,
+        meshes,
+        process_variables,
+        medium_ids,
+        medium_properties,
+        phase_properties,
+        nuclide_properties,
+        initial_condition,
+        boundary_condition,
+        sim_setup,
+        pressure_setup,
+        python_script = None,
 
 ):
     """
     Run the forward solver and the results are stored inside the output_dir folder in vtu and pvd format.
 
     Args:
-        output_dir (str, optional): save the results into the output_dir folder. Defaults to None.
-        project_name (str, optional): define a project name for OGS run. Defaults to None.
-        decay (bool, optional): consider the decay process. Defaults to False.
-        diffusion (bool, optional): consider the diffusion process. Defaults to False.
-        advection (bool, optional): consider the advection process. Defaults to False.
-        sorption (bool, optional): consider  the sorption process. Defaults to False.
-        meshes (dict): a dictionary of mesh names.
-        nuclide_props (dict): a dictionary of nuclides properties.
-        nuclide_setup (dict): a dictionary contains initial and boundary condition for nuclides.
-        material_props (dict): a dictionary of rock properties.
-        medium_props (dict): a dictionary of medium properties.
+        output_dir (str): save the results into the output_dir folder. 
+        project_file_dir (str): save the input project file into the project_file_dir folder. 
+        project_name (str): define a project name for OGS run. Defaults to None.
+        decay (bool): consider the decay process.
+        diffusion (bool): consider the diffusion process. 
+        advection (bool): consider the advection process. 
+        sorption (bool): consider  the sorption process.
+        meshes (dict): a dictionary contains vtu file path, dimension of vtu mesh, and names for domain, top, bottom, and reactive_domain vtu meshes.
+        process_variables (dict): a dictionary contains process variables.
+        medium_ids (dict): a dictionary contains medium_id for each rock unit.
+        medium_properties (dict): a dictionary contains medium properties for each rock unit, including longitudinal dispersivity, transversal dispersivity, permeability, porosity, and etc.
+        phase_properties (dict): a dictionary contains phase properties for each rock unit, including density, viscosity, and etc.
+        nuclide_properties (dict): a dictionary contains pore_diffusion, retardation_factor, and decay_rate for nuclides in different rock units.
+        initial_condition (dict): a dictionary contains initial condition for nuclides.
+        boundary_condition (dict): a dictionary contains boundary condition for nuclides.
         sim_setup (dict): a dictionary contains simulation setup.
-        pressure_setup (dict): a dictionary contains values for pressure.
+        pressure_setup (dict): a dictionary contains values for pressure setup.
+        python_script (dict, optinal): a dictionary contains name of the python script. Defaults to None.
 
     Returns:
         model : ogs6py executable 'model'.
@@ -48,32 +59,42 @@ def generate_ogsprj(
 
     prj_name = project_name
     out_dir = output_dir
-
+    # ---- create project ---- #
     model = Project(PROJECT_FILE=f"{prj_name}.prj", output_dir=out_dir)
 
+    # ---- add meshes ---- #
     mesh_file_path = meshes["file_path"]
     for mesh_k, mesh_v in meshes.items():
         if mesh_k != "file_path" and mesh_k != "dimension":
             model.mesh.add_mesh(filename=os.path.join(mesh_file_path, mesh_v+".vtu"))
 
+    # ---- add python script ---- #
+    if python_script:
+        model.python_script.set_pyscript(filename=python_script['filename'])
+
     # ---- add processes ---- #
+    body_force = " ".join(["0"] * (meshes["dimension"]))
+    if advection: 
+        body_force = " ".join(["0"] * (meshes["dimension"] - 1) + [f"-{const.g0.value}"])
     model.processes.set_process(
         name="hc",
         type="ComponentTransport",
         integration_order="2",
-        specific_body_force=" ".join(["0"] * (meshes["dimension"] - 1) + ["-1"]),
-        
-    )
-    model.processes.add_process_variable(
-        process_variable="pressure", process_variable_name="pressure"
+        specific_body_force=body_force 
     )
 
-    nuclides = list(nuclide_props.keys())
-    for nuclide in nuclides:
-        model.processes.add_process_variable(
-        process_variable="concentration", process_variable_name=nuclide
-    )
-        
+    for k, v in process_variables.items():
+        if isinstance(v, str):
+            model.processes.add_process_variable(
+                process_variable=k, process_variable_name=v
+            )
+        else:
+            for process_variable_name in v:
+                model.processes.add_process_variable(
+                    process_variable=k, process_variable_name=process_variable_name
+                )
+
+    nuclides =  process_variables["concentration"] 
     # ---- add numerical_stabilization ---- #
     model.add_block(
                 blocktag="numerical_stabilization",
@@ -83,78 +104,45 @@ def generate_ogsprj(
             )
 
     # ---- add media ---- #
-    for medium_id in medium_props.keys():
-        # ---- add water phase properties ---- #
-        # constant values
-        model.media.add_property(
-            medium_id=medium_id,
-            phase_type="AqueousLiquid",
-            name="density",
-            type="Constant",
-            value="1000.0",
-        )
-        model.media.add_property(
-            medium_id=medium_id,
-            phase_type="AqueousLiquid",
-            name="viscosity",
-            type="Constant",
-            value="0.001",
-        )
+    for medium_id in medium_ids.keys():
         # ---- add medium properties ---- #
-        # constant values
-        model.media.add_property(
+        for property in medium_properties[medium_ids[medium_id]].keys():
+    
+            model.media.add_property(
             medium_id=medium_id,
-            name="longitudinal_dispersivity",
-            type="Constant",
-            value="0",
-        )
-        model.media.add_property(
-            medium_id=medium_id,
-            name="transversal_dispersivity",
-            type="Constant",
-            value="0",
-        )
-        # parameter values can be changed
-        model.media.add_property(
-            medium_id=medium_id,
-            name="permeability",
-            type="Parameter",
-            parameter_name=medium_id + "kappa",
-        )
-        model.media.add_property(
-            medium_id=medium_id,
-            name="porosity",
-            type="Parameter",
-            parameter_name=medium_id + "porosity",
-        )
+            name=property,
+            type=medium_properties[medium_ids[medium_id]][property]['type'],
+            value=medium_properties[medium_ids[medium_id]][property]['value'],
+            )
+        # ---- add phase properties ---- #
+        for phase_type in phase_properties[medium_ids[medium_id]].keys():
+            for property in phase_properties[medium_ids[medium_id]][phase_type].keys():
+                model.media.add_property(
+                    medium_id=medium_id,
+                    phase_type=phase_type,
+                    name=property,
+                    type=phase_properties[medium_ids[medium_id]][phase_type][property]['type'],
+                    value=phase_properties[medium_ids[medium_id]][phase_type][property]['value'],
+                )
 
-    # ---- add components ---- #
-        for nuclide in nuclides:
-                model.media.add_property(
-                medium_id=medium_id,
-                phase_type="AqueousLiquid",
-                component_name=nuclide,
-                name="pore_diffusion",
-                type="Parameter",
-                parameter_name=medium_id+nuclide+"pore_diffusion",
-            )
-                model.media.add_property(
-                medium_id=medium_id,
-                phase_type="AqueousLiquid",
-                component_name=nuclide,
-                name="retardation_factor",
-                type="Parameter",
-                parameter_name=medium_id+nuclide+"retardation_factor",
-            )
-                model.media.add_property(
-                medium_id=medium_id,
-                phase_type="AqueousLiquid",
-                component_name=nuclide,
-                name="decay_rate",
-                type="Constant",
-                value=0.0,
-            )
-        
+        # ---- add components ---- #
+        for nuclide in nuclide_properties[medium_ids[medium_id]].keys():
+                for property in nuclide_properties[medium_ids[medium_id]][nuclide].keys():
+                    property_value = nuclide_properties[medium_ids[medium_id]][nuclide][property]['value']
+                    if property == 'pore_diffusion':
+                        if not diffusion:
+                            property_value = 0.0
+                    if property == 'retardation_factor':
+                        if not sorption:
+                            property_value = 1.0
+
+                    model.media.add_property(
+                    medium_id=medium_id,
+                    phase_type="AqueousLiquid", # TODO: do we need to add this to solid phase?
+                    component_name=nuclide,
+                    name=property,
+                    type=nuclide_properties[medium_ids[medium_id]][nuclide][property]['type'],
+                    value=property_value) 
     
     # ---- add timeloop ---- #
     sim_setup_timeloop_processes = sim_setup['timeloop']['processes']
@@ -177,6 +165,7 @@ def generate_ogsprj(
         time_discretization=time_discretization,
     )
     
+    # ---- add time stepping ---- #
     sim_setup_timeloop_processes_ts = sim_setup_timeloop_processes['time_stepping']
     time_stepping_type = sim_setup_timeloop_processes_ts['type']
 
@@ -190,10 +179,10 @@ def generate_ogsprj(
         # number of iteration,
         # it is not required that sum of duration of all time steps matches t_end,
         # a time step at t_end will be added.
-        if isinstance(sim_setup_timeloop_processes_ts['repeat'], str):
-            num_iter = int(sim_setup_timeloop_processes_ts['repeat'])
-        else:
+        if isinstance(sim_setup_timeloop_processes_ts['repeat'], list):
             num_iter = [int(iter) for iter in sim_setup_timeloop_processes_ts['repeat']]
+        else:
+            num_iter = int(sim_setup_timeloop_processes_ts['repeat'])
         model.time_loop.set_stepping(
             process="hc",
             type=time_stepping_type,
@@ -202,11 +191,33 @@ def generate_ogsprj(
             repeat=num_iter,
             delta_t=delta_t,
         )
+    elif time_stepping_type == "IterationNumberBasedTimeStepping":
+        # initial and end simulation time
+        t_initial = sim_setup_timeloop_processes_ts['t_initial']
+        t_end = sim_setup_timeloop_processes_ts['t_end']
+        initial_dt = sim_setup_timeloop_processes_ts['initial_dt']
+        minimum_dt= sim_setup_timeloop_processes_ts['minimum_dt']
+        maximum_dt = sim_setup_timeloop_processes_ts['maximum_dt']
+        number_iterations = sim_setup_timeloop_processes_ts['number_iterations']
+        multiplier = sim_setup_timeloop_processes_ts['multiplier']
+        model.time_loop.set_stepping(
+            process="hc",
+            type=time_stepping_type,
+            t_initial=t_initial,
+            initial_dt=initial_dt,
+            minimum_dt=minimum_dt,
+            maximum_dt=maximum_dt,
+            number_iterations = number_iterations,
+            multiplier = multiplier
+        )
+    else:
+        raise NotImplementedError(f"Time step '{time_stepping_type}' is not implemented yet.")
 
-    # write first output 1 time after 10dt, second output 1 time after 10dt+90dt,...
+    # ---- add output ----#
+    
     sim_setup_timeloop_output = sim_setup['timeloop']['output']
-    output_repeat = sim_setup_timeloop_output['repeat']  # output 3 times
-    output_each_steps = sim_setup_timeloop_output['each_steps']  # it means 10*dt, 90*dt, 900*dt
+    output_repeat = sim_setup_timeloop_output['repeat']  
+    output_each_steps = sim_setup_timeloop_output['each_steps']  
     
     model.time_loop.add_output(
         type="VTK",
@@ -260,66 +271,21 @@ def generate_ogsprj(
             )
 
     # ---- add parameters ---- #
-    for medium_id in medium_props.keys():
-        # parameters for medium
-        medium_kappa = material_props[medium_props[medium_id]['name']]['intrinsic_permeability']
-        medium_porosity = material_props[medium_props[medium_id]['name']]['porosity']
-        
-        model.parameters.add_parameter(
-            name=medium_id + "kappa",
-            type="Constant",
-            values=medium_kappa,
-        )
-        model.parameters.add_parameter(
-            name=medium_id + "porosity",
-            type="Constant",
-            value=medium_porosity,
-        )
-        # parameter for nuclide
-        for nuclide in nuclides:
-            # pore diffusion coefficient
-            if diffusion:
-                effective_diffusion_coefficients = nuclide_props[nuclide][medium_props[medium_id]['name']][
-                    "effective_diffusion_coefficient"
-                ]
-                # accessible_porosity = nuclide_props[nuclide][medium_props[medium_id]['name']][
-                #     "accessible_porosity"
-                # ]
-                # nuclide_pore_diffusion = effective_diffusion_coefficients/accessible_porosity
-                nuclide_pore_diffusion = effective_diffusion_coefficients/medium_porosity
-            else:
-                nuclide_pore_diffusion = 0.0
-
-            model.parameters.add_parameter(
-            name=medium_id+nuclide+"pore_diffusion",
-            type="Constant",
-            value=nuclide_pore_diffusion)
-
-            # retardation factor
-            if sorption:
-                sorption_coefficient = nuclide_props[nuclide][medium_props[medium_id]['name']]["sorption_coefficient"]
-                retardation_factor = 1 + sorption_coefficient * material_props[medium_props[medium_id]['name']]['density']/medium_porosity
-            else:
-                retardation_factor = 1.0
-
-            model.parameters.add_parameter(
-            name=medium_id+nuclide+"retardation_factor",
-            type="Constant",
-            value=retardation_factor)
-    # add initial and boundary conditions for nuclides
+    # add initial conditions for nuclides
     for nuclide in nuclides:
-        model.parameters.add_parameter(
-            name='c_init_'+nuclide, type="Function", expression=nuclide_setup[nuclide]["initial_condition"]
-        )
-        model.parameters.add_parameter(
-            name='c_bc_'+nuclide, type="Constant", value=nuclide_setup[nuclide]["boundary_condition"]
-        )
-
-    # add pressure gradient
-    model.parameters.add_parameter(name="p_init", type="Constant", value=pressure_setup["pressure_initial"])
-    model.parameters.add_parameter(name="p_top", type="Constant", value=pressure_setup["pressure_top"])
-    if advection:
-        model.parameters.add_parameter(name="p_bottom", type="Constant", value=pressure_setup["pressure_bottom"])
+        # add initial condition:
+        initial_condition_type = initial_condition[nuclide]['type']
+        initial_condition_value = initial_condition[nuclide]['value']
+        if initial_condition_type == "Function":
+            model.parameters.add_parameter(
+                name='c_init_'+nuclide, type=initial_condition_type, expression=initial_condition_value
+            )
+        elif initial_condition_type == 'Constant':
+            model.parameters.add_parameter(
+                name='c_init_'+nuclide, type=initial_condition_type, value=initial_condition_value
+            )
+        else:
+            raise NotImplementedError(f"Initial condition type '{initial_condition_type}' is not implemented yet.")
     
     # ---- add process variables ---- #
     # add process variables for pressure
@@ -329,9 +295,11 @@ def generate_ogsprj(
         order="1",
         initial_condition="p_init",
     )
-    
-
     if advection:
+        # add pressure gradient
+        model.parameters.add_parameter(name="p_init", type="Constant", value=pressure_setup["pressure_initial"])
+        model.parameters.add_parameter(name="p_top", type="Constant", value=pressure_setup["pressure_top"])
+        model.parameters.add_parameter(name="p_bottom", type="Constant", value=pressure_setup["pressure_bottom"])
         model.process_variables.add_bc(
             process_variable_name="pressure",
             mesh=meshes["top"],
@@ -344,21 +312,49 @@ def generate_ogsprj(
             type="Dirichlet",
             parameter="p_bottom",
         )
+    else: 
+        model.parameters.add_parameter(name="p_init", type="Constant", value=0.0)
+    
+
     # add process variables for nuclides
     for nuclide in nuclides:
+        # set initial conditions
         model.process_variables.set_ic(
             process_variable_name=nuclide,
             components="1",
             order="1",
             initial_condition='c_init_'+nuclide,
         )
-        model.process_variables.add_bc(
-            process_variable_name=nuclide,
-            mesh=meshes["top"],
-            type="Dirichlet",
-            parameter='c_bc_'+nuclide,
-        )
-    # model.write_input(prjfile_path=f"{prj_name}.prj")
+        # add boundary conditions
+        bc_condition_type = boundary_condition[nuclide]['type']
+        bc_condition_value = boundary_condition[nuclide]['value']
+        bc_condition_mesh= boundary_condition[nuclide]['mesh']
+        if bc_condition_type == 'Dirichlet' or bc_condition_type == 'Neumann':
+            if isinstance(bc_condition_value, str):
+                model.parameters.add_parameter(
+                        name='c_bc_'+nuclide, type="Function", value=bc_condition_value
+                        )
+            else:
+                model.parameters.add_parameter(
+                name='c_bc_'+nuclide, type="Constant", value=bc_condition_value
+                )
+            model.process_variables.add_bc(
+                process_variable_name=nuclide,
+                mesh=bc_condition_mesh,
+                type=bc_condition_type,
+                parameter='c_bc_'+nuclide,
+            )
+        elif bc_condition_type == 'Python':
+            model.process_variables.add_bc(
+                process_variable_name=nuclide,
+                mesh=bc_condition_mesh,
+                type=bc_condition_type,
+                bc_object=bc_condition_value,
+            )
+        else:
+            raise NotImplementedError(f"Boundary condition type '{bc_condition_type}' is not implemented yet.")
+
+    
     # ---- add linear and non-linear solvers ---- #
     sim_setup_non_linear_solver = sim_setup["non_linear_solver"]
     model_nonlinsolvers_name = sim_setup_non_linear_solver['name']
@@ -393,15 +389,19 @@ def generate_ogsprj(
             error_tolerance=linsolver_error_tolerance[i],
         )
 
-    model.write_input(prjfile_path=f"{prj_name}.prj")
+    model.write_input(prjfile_path=os.path.join(project_file_dir, f"{prj_name}.prj"))
     return model
 
-def get_points_vals(mesh, field_of_interest):
+
+def get_points_vals(mesh, field_of_interest, sort_data=False, sort_by_index=2):
     """Function to extract points coordinates and output variable values from a vtu file.
 
     Args:
-        mesh (vtu): vtu file that contains simulation results
-        field_of_interest (str): output variable name
+        mesh (vtu): vtu file that contains simulation results.
+        field_of_interest (str): output variable name.
+        sort_data (bool, optional): whether to sort the data by point coordinates. Defaults to False.
+        sort_by_index (int, optional): index of the coordinate to sort by. Defaults to 2 (z-coordinate).
+
 
     Returns:
         coords_vals (dict): dictionary with coordinates as keys and output variable values as values
@@ -420,21 +420,27 @@ def get_points_vals(mesh, field_of_interest):
     coords_vals = {
         tuple(points.GetPoint(pid)): field.GetTuple1(pid)
         for pid in range(output.GetNumberOfPoints())}
+    
+    if sort_data:
+        coords_vals_sorted = sorted(coords_vals.items(), key=lambda item: item[0][sort_by_index])
+        return dict(coords_vals_sorted)
+    
     return coords_vals
 
-def read_vtu_concentration(vtu_file_path, pvd_name, field_names):
+def read_vtu_concentration(vtu_file_path, pvd_name, field_names, sort_data=False, sort_by_index=2):
     """Read the concentration of nuclides from a vtu file.
 
     Args:
         vtu_file_path (str): path to the vtu file.
         pvd_name (str): pvd file name.
         field_names (list): names of the fields.
+        sort_data (bool, optional): whether to sort the data by point coordinates. Defaults to False.
+        sort_by_index (int, optional): index of the coordinate to sort by. Defaults to 2 (z-coordinate).
 
     Returns:
-        coords (np.ndarray): coordinates of the points.
-        timesteps_in_s (np.ndarray): time steps in seconds.
         vals(np.ndarray): values of fields at different time steps and points.
     """
+    original_dir = os.getcwd()
     os.chdir(vtu_file_path)
     results_pvd = vtuIO.PVDIO(pvd_name, dim=3)
     
@@ -443,13 +449,13 @@ def read_vtu_concentration(vtu_file_path, pvd_name, field_names):
     vals = {}
 
     for field in field_names:
-        vals[field] = {}
+        vals[field] = []
         for i in range(len(timesteps_in_s)):
-            coords_vals = get_points_vals(results_pvd.vtufilenames[i], field)
-            coords_time_vals = {coords + (timesteps_in_s[i],): val for coords, val in coords_vals.items()}
-            vals[field].update(coords_time_vals)
+            coords_vals = get_points_vals(results_pvd.vtufilenames[i], field, sort_data=sort_data, sort_by_index=sort_by_index)
+            for coords, val in coords_vals.items():
+                vals[field].append({"x": float(coords[0]), "y": float(coords[1]), "z": float(coords[2]), "t": float(timesteps_in_s[i]), "val": float(val)})
 
-    os.chdir('..')
+    os.chdir(original_dir)
     return vals
 
 
