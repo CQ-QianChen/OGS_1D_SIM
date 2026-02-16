@@ -41,7 +41,7 @@ def generate_ogsprj(
         diffusion (bool): consider the diffusion process. 
         advection (bool): consider the advection process. 
         sorption (bool): consider  the sorption process.
-        meshes (dict): a dictionary contains vtu file path, dimension of vtu mesh, and names for domain, top, bottom, and reactive_domain vtu meshes.
+        meshes (dict): a dictionary contains vtu file path with respect to the input project file, dimension of vtu mesh, and names for domain, top, bottom, and reactive_domain vtu meshes.
         process_variables (dict): a dictionary contains process variables.
         medium_ids (dict): a dictionary contains medium_id for each rock unit.
         medium_properties (dict): a dictionary contains medium properties for each rock unit, including longitudinal dispersivity, transversal dispersivity, permeability, porosity, and etc.
