@@ -5,6 +5,7 @@
         <mesh>mesh_top.vtu</mesh>
         <mesh>new_NewMesh_1mrepo_around420m_ghost.vtu</mesh>
     </meshes>
+    <geometry>repo.gml</geometry>
     <processes>
         <process>
             <name>hc</name>
@@ -746,11 +747,16 @@
             <value>0</value>
         </parameter>
         <parameter>
-            <name>c0_default</name>
-            <type>Function</type>
-            <!-- ### concentration is assumed to be in mol/L
+            <name>c0_Diri</name> 
+            <type>Constant</type>
+            <!-- ### concentration is assumed to be in mol/L; Former name c0_Default
             ###-->
-            <expression>if ((z &gt;= 419.499999) and (z &lt;= 420.500001)) 1.9980019980020451; else 0.0;</expression>
+            <value>0.0022</value>
+        </parameter>
+        <parameter>
+            <name>c0_ini</name>
+            <type>Constant</type>
+            <value>0</value>
         </parameter>
         <parameter>
             <name>c_bc_default</name>
@@ -776,12 +782,24 @@
         <name>nuclide</name>
         <components>1</components>
         <order>1</order>
-        <initial_condition>c0_default</initial_condition>
+        <initial_condition>c0_ini</initial_condition>
         <boundary_conditions>
             <boundary_condition>
                 <type>Dirichlet</type>
                 <mesh>mesh_top</mesh>
                 <parameter>c_bc_default</parameter>
+            </boundary_condition>
+            <boundary_condition>
+                <geometrical_set>repo_geo</geometrical_set>
+                <geometry>repo_top</geometry>
+                <type>Dirichlet</type>
+                <parameter>c0_Diri</parameter>
+            </boundary_condition>
+            <boundary_condition>
+                <geometrical_set>repo_geo</geometrical_set>
+                <geometry>repo_bottom</geometry>
+                <type>Dirichlet</type>
+                <parameter>c0_Diri</parameter>
             </boundary_condition>
         </boundary_conditions>
     </process_variable>
