@@ -16,7 +16,7 @@ import pickle
 
 sys.path.append(str(Path(__file__).parent / 'src_surr'))
 
-from src.param_fun import get_params_chaospy_truncnorm, dict_to_array
+from src.param_fun import get_params_chaospy, dict_to_array
 from src_surr.prepare_data import change_output_format, get_output_at_t, get_output_at_z
 from src_surr.bayesvalidrox import (
     PyLinkForwardModel,
@@ -96,12 +96,11 @@ for layer in rock_layers:
     material_props_samples[layer] = {}
     for key in uncertain_params:
          info_ = rock_layer_props[key][0]["probability_distribution"]["sampled_data"]
-         a, b, loc, scale = get_params_chaospy_truncnorm(info_)
+         a, b, c, d, dist_name = get_params_chaospy(info_)
          inputs.add_marginals(
               name=f"{layer}_{key}",
-              dist_type="truncnorm",
-              parameters=[a, b, loc, scale])
-
+              dist_type=dist_name,
+              parameters=[a, b, c, d])
 ExpDesign = ExpDesigns(input_object=inputs, 
                            sampling_method='user', 
                            n_init_samples=n_init, 
@@ -142,14 +141,20 @@ elif surr == 'gp':
 engine = Engine(MetaModelOpts, model, ExpDesign)
 engine.train_normal(parallel=False, verbose=True)
 
+y_pred, y_std = engine.eval_metamodel(valid_x)
+
+valid_dict = validation_error(true_y=valid_y,
+                            sim_y=y_pred, sim_std=y_std,
+                            std_metrics=True)
+
 with open(results_folder / f'engine_{surr}_Ntp{n_init}_T.pkl', 'wb') as f:
     pickle.dump(engine, f)
-# %% Read existing surrogate model
-# #read pickle file with trained engine
-# with open(results_folder / f'engine_{surr}_Ntp{n_init}_T.pkl', 'rb') as f:
-#     engine = pickle.load(f)
 
-# %% Validation 
+# %% Read existing surrogate model
+#read pickle file with trained engine
+with open(results_folder / f'engine_{surr}_Ntp{n_init}_T.pkl', 'rb') as f:
+    engine = pickle.load(f)
+
 y_pred, y_std = engine.eval_metamodel(valid_x)
 
 valid_dict = validation_error(true_y=valid_y,
@@ -185,12 +190,12 @@ layers_colors = {
 
 source = geometry['source']
 # %%
-z_plot = [-165.0]
+z_plot = x_of_interest
 
 for actual_z in z_plot:
     # --- Setup and Grid ---
     # Using width_ratios [1, 2.5] for a balanced thick column and wide plot
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 10), gridspec_kw={'width_ratios': [1, 3]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 8), gridspec_kw={'width_ratios': [1, 3]})
 
     # --- LEFT: Thick Stratigraphic Column ---
     units_sorted = sorted(units.items(), key=lambda x: x[1], reverse=True)
@@ -230,8 +235,9 @@ for actual_z in z_plot:
     ax1.axhline(actual_z, color='black', linestyle='--', linewidth=1, alpha=0.5)
     ax1.set_xlim(-1.5, 1.5)
     ax1.set_xticks([])
-    ax1.set_ylabel("Depth [m]")
-    ax1.set_title("Stratigraphy")
+    ax1.tick_params(axis='y', labelsize=18)
+    ax1.set_ylabel("Depth [m]", fontsize=20)
+    ax1.set_title("Stratigraphy", fontsize=20)
 
     # --- RIGHT: Time Series Plot ---
     # Statistics: mean_vals, p05, p95 from earlier
@@ -242,12 +248,14 @@ for actual_z in z_plot:
     # ax2.plot(t_yrs, mean_x_val, color='blue', lw=2, label='Mean Concentration (Validation)')
     # ax2.fill_between(t_yrs, p05_val, p95_val, color='blue', alpha=0.15, label='5-95% Uncertainty (Validation)')
 
-    ax2.set_xlabel("Time [years]")
-    ax2.set_ylabel("Concentration")
-    ax2.set_title(f"Concentration at Depth {actual_z:.1f} m")
-    ax2.legend(loc='upper right')
+    ax2.set_xlabel("Time [years]", fontsize=20)
+    ax2.set_ylabel("Concentration", fontsize=20)
+    ax2.set_title(f"Concentration at Depth {actual_z:.1f} m", fontsize=22)
+    ax2.legend(loc='upper right', fontsize=20)
     # ax2.set_xscale('log')
     ax2.set_xticks(np.arange(0, t_yrs.max()+1e5, 1e5))
+    ax2.tick_params(axis='both', labelsize=18)
+    ax2.ticklabel_format(style='sci', axis='x', scilimits=(0,0))
     ax2.grid(True, alpha=0.3)
 
     # --- THE "ZOOM" LINES (ConnectionPatches) ---
@@ -263,6 +271,91 @@ for actual_z in z_plot:
     fig.add_artist(con2)
 
     plt.tight_layout()
-    plt.subplots_adjust(wspace=0.15) # Bring plots closer together
+    plt.subplots_adjust(wspace=0.25) # Bring plots closer together
+    plt.show()
+# %%
+z_plot = x_of_interest
+
+for actual_z in z_plot:
+    # --- Setup and Grid ---
+    # Using width_ratios [1, 2.5] for a balanced thick column and wide plot
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 8), gridspec_kw={'width_ratios': [1, 3]})
+
+    # --- LEFT: Thick Stratigraphic Column ---
+    units_sorted = sorted(units.items(), key=lambda x: x[1], reverse=True)
+    unit_names = [u[0].replace("_bottom", "").replace("_top", "") for u in units_sorted]
+    unit_z = [u[1] for u in units_sorted]
+
+    # From surrogate
+    idx = 5
+    mean_x = y_pred[actual_z][idx, :]
+    std_x = y_std[actual_z][idx, :]
+    p05 = mean_x - 1.645 * std_x
+    p95 = mean_x + 1.645 * std_x
+
+    # # From model 
+    # mean_x_val = np.mean(valid_y[actual_z], axis=0)
+    # std_x_val = np.std(valid_y[actual_z], axis=0)
+    # p05_val = mean_x_val - 1.645 * std_x_val
+    # p95_val = mean_x_val + 1.645 * std_x_val
+
+    for i in range(len(unit_z)-1):
+        name = unit_names[i+1]
+        color = layers_colors.get(name, 'grey')
+        z_top, z_bot = unit_z[i], unit_z[i+1]
+        
+        # Draw thick bar
+        ax1.fill_betweenx(y=[z_top, z_bot], x1=-1, x2=1, color=color, alpha=0.6, edgecolor='black')
+        
+        # Add names inside the bars (only if height is enough to see)
+        if abs(z_top - z_bot) > 15:
+            ax1.text(0, (z_top + z_bot)/2, name, ha='center', va='center', fontsize=10, alpha=0.8)
+
+    # Plot Source
+    if source["type"] == "line":
+        ax1.plot([0, 0], [source["start_loc"], source["end_loc"]], lw=4, color="red", label='Source', alpha=0.5)
+
+    # Mark the selected Z point
+    # ax1.plot(0, actual_z, marker='o', color='black', markersize=6)
+    ax1.axhline(actual_z, color='black', linestyle='--', linewidth=1, alpha=0.5)
+    ax1.set_xlim(-1.5, 1.5)
+    ax1.set_xticks([])
+    ax1.tick_params(axis='y', labelsize=18)
+    ax1.set_ylabel("Depth [m]", fontsize=20)
+    ax1.set_title("Stratigraphy", fontsize=20)
+
+    # --- RIGHT: Time Series Plot ---
+    # Statistics: mean_vals, p05, p95 from earlier
+    t_yrs = t_values_array
+    ax2.plot(t_yrs, mean_x, color='black', lw=2, label='Mean Concentration-surrogate')
+    ax2.fill_between(t_yrs, p05, p95, color='black', alpha=0.15, label='5-95% Uncertainty')
+
+    # ax2.plot(t_yrs, mean_x_val, color='blue', lw=2, label='Mean Concentration (Validation)')
+    # ax2.fill_between(t_yrs, p05_val, p95_val, color='blue', alpha=0.15, label='5-95% Uncertainty (Validation)')
+
+    ax2.set_xlabel("Time [years]", fontsize=20)
+    ax2.set_ylabel("Concentration", fontsize=20)
+    ax2.set_title(f"Concentration at Depth {actual_z:.1f} m", fontsize=22)
+    ax2.legend(loc='upper right', fontsize=20)
+    # ax2.set_xscale('log')
+    ax2.set_xticks(np.arange(0, t_yrs.max()+1e5, 1e5))
+    ax2.tick_params(axis='both', labelsize=18)
+    ax2.ticklabel_format(style='sci', axis='x', scilimits=(0,0))
+    ax2.grid(True, alpha=0.3)
+
+    # --- THE "ZOOM" LINES (ConnectionPatches) ---
+    # Line 1: From selected point to top-left of the 2nd plot
+    con1 = ConnectionPatch(xyA=(1, actual_z), xyB=(0, 1), coordsA="data", coordsB="axes fraction",
+                        axesA=ax1, axesB=ax2, color="black", linestyle="--", alpha=0.5)
+
+    # Line 2: From selected point to bottom-left of the 2nd plot
+    con2 = ConnectionPatch(xyA=(1, actual_z), xyB=(0, 0), coordsA="data", coordsB="axes fraction",
+                        axesA=ax1, axesB=ax2, color="black", linestyle="--", alpha=0.5)
+
+    fig.add_artist(con1)
+    fig.add_artist(con2)
+
+    plt.tight_layout()
+    plt.subplots_adjust(wspace=0.25) # Bring plots closer together
     plt.show()
 # %%
