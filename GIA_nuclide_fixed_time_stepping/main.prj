@@ -12,8 +12,8 @@
             <type>ComponentTransport</type>
             <integration_order>2</integration_order>
             <!--<coupling_scheme>staggered</coupling_scheme>-->
-            <!--<linear>true</linear>
-            <linear_solver_compute_only_upon_timestep_change>true</linear_solver_compute_only_upon_timestep_change>-->
+            <linear>true</linear>
+            <linear_solver_compute_only_upon_timestep_change>true</linear_solver_compute_only_upon_timestep_change>
             <process_variables>
                 <!-- ### 1 radionuclide only ### -->
                 <concentration>nuclide</concentration>
@@ -25,9 +25,9 @@
                 <secondary_variable internal_name="nuclideFlux" output_name="nuclideFlux"/>
             </secondary_variables>
             <specific_body_force>0 0 0</specific_body_force>
-            <numerical_stabilization>
+            <!--<numerical_stabilization>
                 <type>FluxCorrectedTransport</type>
-            </numerical_stabilization>
+            </numerical_stabilization>-->
         </process>
     </processes>
     <media>
