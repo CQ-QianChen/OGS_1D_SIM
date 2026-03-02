@@ -816,13 +816,7 @@
             </boundary_condition>
             <boundary_condition>
                 <geometrical_set>repo_geo</geometrical_set>
-                <geometry>repo_top</geometry>
-                <type>Dirichlet</type>
-                <parameter>c0_Diri</parameter>
-            </boundary_condition>
-            <boundary_condition>
-                <geometrical_set>repo_geo</geometrical_set>
-                <geometry>repo_bottom</geometry>
+                <geometry>repo</geometry>
                 <type>Dirichlet</type>
                 <parameter>c0_Diri</parameter>
             </boundary_condition>
