@@ -1,10 +1,10 @@
 <?xml version='1.0' encoding='ISO-8859-1'?>
 <OpenGeoSysProject>
     <meshes>
-        <mesh>../../base_config/domain.vtu</mesh>
-        <mesh>../../base_config/point_top.vtu</mesh>
-        <mesh>../../base_config/point_bottom.vtu</mesh>
-        <mesh>../../base_config/reactive_domain.vtu</mesh>
+        <mesh>domain.vtu</mesh>
+        <mesh>point_top.vtu</mesh>
+        <mesh>point_bottom.vtu</mesh>
+        <mesh>reactive_domain.vtu</mesh>
     </meshes>
     <processes>
         <process>
@@ -16,6 +16,9 @@
                 <pressure>pressure</pressure>
                 <concentration>I-129</concentration>
             </process_variables>
+            <secondary_variables>
+                <secondary_variable internal_name="I-129Flux" output_name="I-129Flux"/>
+            </secondary_variables>
             <numerical_stabilization>
                 <type>FluxCorrectedTransport</type>
             </numerical_stabilization>

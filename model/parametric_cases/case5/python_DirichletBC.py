@@ -11,8 +11,8 @@ class BCConcentration(OpenGeoSys.BoundaryCondition):
         if z == 0.0:
             return (True, 0.0)
 
-        if z == -150.0 or z == -152.0:
-            # continuous release 0.0022 mol/L
+        if z == -162.5:
+            # continuous release
             return (True, 0.0022)
 
         # no Dirichlet BC

@@ -27,6 +27,7 @@ def generate_ogsprj(
         boundary_condition,
         sim_setup,
         pressure_setup,
+        secondary_variable = None,
         python_script = None,
 
 ):
@@ -51,6 +52,7 @@ def generate_ogsprj(
         boundary_condition (dict): a dictionary contains boundary condition for nuclides.
         sim_setup (dict): a dictionary contains simulation setup.
         pressure_setup (dict): a dictionary contains values for pressure setup.
+        secondary_variable (dict): {internal_name: output_name}, or {internal_name_1: output_name_1,..., internal_name_n: output_name_n]}. Defaults to None.
         python_script (dict, optinal): a dictionary contains name of the python script. Defaults to None.
 
     Returns:
@@ -69,7 +71,7 @@ def generate_ogsprj(
             model.mesh.add_mesh(filename=os.path.join(mesh_file_path, mesh_v+".vtu"))
 
     # ---- add python script ---- #
-    if python_script:
+    if python_script is not None:
         model.python_script.set_pyscript(filename=python_script['filename'])
 
     # ---- add processes ---- #
@@ -93,6 +95,13 @@ def generate_ogsprj(
                 model.processes.add_process_variable(
                     process_variable=k, process_variable_name=process_variable_name
                 )
+    # ---- add secondary variables ---- #
+    if secondary_variable is not None:
+        for k, v in secondary_variable.items():
+                model.processes.add_secondary_variable(
+                    internal_name=k, output_name=v
+                )
+
 
     nuclides =  process_variables["concentration"] 
     # ---- add numerical_stabilization ---- #
@@ -392,13 +401,59 @@ def generate_ogsprj(
     model.write_input(prjfile_path=os.path.join(project_file_dir, f"{prj_name}.prj"))
     return model
 
+def get_cell_vals(mesh, field_of_interest):
+    """Function to read a specific cell data field and store it alongside its corresponding cell geometry (points that define the cell) in a dictionary.
+
+    Args:
+        mesh (vtu): vtu file that contains simulation results.
+        field_of_interest (str): name of the cell data array to extract.
+
+    Returns:
+        dict: a dict keyed by cell index (int), and each value containing 'point_ids', 'point_coords', and 'value'.
+    """
+    reader = vtk.vtkXMLUnstructuredGridReader()
+    reader.SetFileName(mesh)
+    reader.Update()
+
+    output = reader.GetOutput()
+    n_cells = output.GetNumberOfCells()
+    points = output.GetPoints()
+
+    cell_data = output.GetCellData()
+    field = cell_data.GetArray(field_of_interest)
+    if field is None:
+        raise ValueError(
+            f"Field '{field_of_interest}' not found in CellData. "
+            "Please make sure the field name exists and that it is stored as CellData.")
+    
+    n_cells = output.GetNumberOfCells()
+    n_component = field.GetNumberOfComponents() # dimension of the field of interest
+
+    cell_dict = {}
+    for cell_i in range(n_cells):
+
+        cell = output.GetCell(cell_i)
+        point_ids = [cell.GetPointId(p) for p in range(cell.GetNumberOfPoints())]
+        point_coords = [points.GetPoint(id) for id in point_ids]
+
+        field_values = np.zeros(n_component)
+        for comp_j in range(n_component):
+            field_values[comp_j] = field.GetComponent(cell_i, comp_j)
+
+        cell_dict[cell_i] = {
+            "point_ids": point_ids,
+            "points": point_coords,
+            "value": field_values
+        }
+    
+    return cell_dict
 
 def get_points_vals(mesh, field_of_interest, sort_data=False, sort_by_index=2):
     """Function to extract points coordinates and output variable values from a vtu file.
 
     Args:
         mesh (vtu): vtu file that contains simulation results.
-        field_of_interest (str): output variable name.
+        field_of_interest (str): name of the point data array to extract.
         sort_data (bool, optional): whether to sort the data by point coordinates. Defaults to False.
         sort_by_index (int, optional): index of the coordinate to sort by. Defaults to 2 (z-coordinate).
 
@@ -417,6 +472,12 @@ def get_points_vals(mesh, field_of_interest, sort_data=False, sort_by_index=2):
     point_data = output.GetPointData()
     field = point_data.GetArray(field_of_interest)
 
+    if field is None:
+        raise ValueError(
+            f"Field '{field_of_interest}' not found in point data. "
+            "Please make sure the field name exists and that it is stored as PointData."
+        )
+
     coords_vals = {
         tuple(points.GetPoint(pid)): field.GetTuple1(pid)
         for pid in range(output.GetNumberOfPoints())}
@@ -426,7 +487,7 @@ def get_points_vals(mesh, field_of_interest, sort_data=False, sort_by_index=2):
         return dict(coords_vals_sorted)
     
     return coords_vals
-
+   
 def read_vtu_concentration(vtu_file_path, pvd_name, field_names, sort_data=False, sort_by_index=2):
     """Read the concentration of nuclides from a vtu file.
 

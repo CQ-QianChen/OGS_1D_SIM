@@ -1,0 +1,448 @@
+units:
+  Quaternary_top: 580
+  Quaternary_bottom: 515
+  Tertiary_bottom: 475
+  Jurassic_Upper_bottom: -25
+  Jurassic_Middle_sequence1_bottom: -40
+  Jurassic_Middle_sequence2_bottom: -100
+  Opalinus_Clay_bottom: -225
+  Jurassic_Lower_sequence1_bottom: -285
+  Jurassic_Lower_sequence2_bottom: -305
+  Keuper_sequence3_bottom: -480
+  Muschelkalk_Lower_bottom: -585
+source:
+  type: point
+  loc: -162.5
+meshes:
+  file_path: ''
+  dimension: 3
+  domain: domain
+  top: point_top
+  bottom: point_bottom
+  reactive_domain: reactive_domain
+process_variables:
+  pressure: pressure
+  concentration:
+  - I-129
+initial_condition:
+  I-129:
+    type: Constant
+    value: 0.0
+boundary_condition:
+  I-129:
+    type: Python
+    mesh: reactive_domain
+    value: bc_c
+phase_properties:
+  Quaternary:
+    AqueousLiquid:
+      density:
+        type: Constant
+        value: 1000
+      viscosity:
+        type: Constant
+        value: 0.001
+  Tertiary:
+    AqueousLiquid:
+      density:
+        type: Constant
+        value: 1000
+      viscosity:
+        type: Constant
+        value: 0.001
+  Jurassic_Upper:
+    AqueousLiquid:
+      density:
+        type: Constant
+        value: 1000
+      viscosity:
+        type: Constant
+        value: 0.001
+  Jurassic_Middle_sequence1:
+    AqueousLiquid:
+      density:
+        type: Constant
+        value: 1000
+      viscosity:
+        type: Constant
+        value: 0.001
+  Jurassic_Middle_sequence2:
+    AqueousLiquid:
+      density:
+        type: Constant
+        value: 1000
+      viscosity:
+        type: Constant
+        value: 0.001
+  Opalinus_Clay:
+    AqueousLiquid:
+      density:
+        type: Constant
+        value: 1000
+      viscosity:
+        type: Constant
+        value: 0.001
+  Jurassic_Lower_sequence1:
+    AqueousLiquid:
+      density:
+        type: Constant
+        value: 1000
+      viscosity:
+        type: Constant
+        value: 0.001
+  Jurassic_Lower_sequence2:
+    AqueousLiquid:
+      density:
+        type: Constant
+        value: 1000
+      viscosity:
+        type: Constant
+        value: 0.001
+  Keuper_sequence3:
+    AqueousLiquid:
+      density:
+        type: Constant
+        value: 1000
+      viscosity:
+        type: Constant
+        value: 0.001
+  Muschelkalk_Lower:
+    AqueousLiquid:
+      density:
+        type: Constant
+        value: 1000
+      viscosity:
+        type: Constant
+        value: 0.001
+medium_properties:
+  Quaternary:
+    longitudinal_dispersivity:
+      type: Constant
+      value: 0.0
+    transversal_dispersivity:
+      type: Constant
+      value: 0.0
+    permeability:
+      type: Constant
+      value: 9.83e-11
+    porosity:
+      type: Constant
+      value: 0.12
+  Tertiary:
+    longitudinal_dispersivity:
+      type: Constant
+      value: 0.0
+    transversal_dispersivity:
+      type: Constant
+      value: 0.0
+    permeability:
+      type: Constant
+      value: 1.35e-15
+    porosity:
+      type: Constant
+      value: 0.11
+  Jurassic_Upper:
+    longitudinal_dispersivity:
+      type: Constant
+      value: 0.0
+    transversal_dispersivity:
+      type: Constant
+      value: 0.0
+    permeability:
+      type: Constant
+      value: 1.97e-11
+    porosity:
+      type: Constant
+      value: 0.12
+  Jurassic_Middle_sequence1:
+    longitudinal_dispersivity:
+      type: Constant
+      value: 0.0
+    transversal_dispersivity:
+      type: Constant
+      value: 0.0
+    permeability:
+      type: Constant
+      value: 1.78e-20
+    porosity:
+      type: Constant
+      value: 0.11
+  Jurassic_Middle_sequence2:
+    longitudinal_dispersivity:
+      type: Constant
+      value: 0.0
+    transversal_dispersivity:
+      type: Constant
+      value: 0.0
+    permeability:
+      type: Constant
+      value: 8.61e-14
+    porosity:
+      type: Constant
+      value: 0.13
+  Opalinus_Clay:
+    longitudinal_dispersivity:
+      type: Constant
+      value: 0.0
+    transversal_dispersivity:
+      type: Constant
+      value: 0.0
+    permeability:
+      type: Constant
+      value: 4.37e-20
+    porosity:
+      type: Constant
+      value: 0.15
+  Jurassic_Lower_sequence1:
+    longitudinal_dispersivity:
+      type: Constant
+      value: 0.0
+    transversal_dispersivity:
+      type: Constant
+      value: 0.0
+    permeability:
+      type: Constant
+      value: 3.55e-21
+    porosity:
+      type: Constant
+      value: 0.12
+  Jurassic_Lower_sequence2:
+    longitudinal_dispersivity:
+      type: Constant
+      value: 0.0
+    transversal_dispersivity:
+      type: Constant
+      value: 0.0
+    permeability:
+      type: Constant
+      value: 2.96e-14
+    porosity:
+      type: Constant
+      value: 0.14
+  Keuper_sequence3:
+    longitudinal_dispersivity:
+      type: Constant
+      value: 0.0
+    transversal_dispersivity:
+      type: Constant
+      value: 0.0
+    permeability:
+      type: Constant
+      value: 1.03e-20
+    porosity:
+      type: Constant
+      value: 0.2
+  Muschelkalk_Lower:
+    longitudinal_dispersivity:
+      type: Constant
+      value: 0.0
+    transversal_dispersivity:
+      type: Constant
+      value: 0.0
+    permeability:
+      type: Constant
+      value: 1.05e-13
+    porosity:
+      type: Constant
+      value: 0.1
+nuclide_properties:
+  Quaternary:
+    I-129:
+      pore_diffusion:
+        type: Constant
+        value: 8.301508659757943e-11
+      retardation_factor:
+        type: Constant
+        value: 1.0
+      decay_rate:
+        type: Constant
+        value: 0.0
+  Tertiary:
+    I-129:
+      pore_diffusion:
+        type: Constant
+        value: 6.404747251579298e-11
+      retardation_factor:
+        type: Constant
+        value: 1.0
+      decay_rate:
+        type: Constant
+        value: 0.0
+  Jurassic_Upper:
+    I-129:
+      pore_diffusion:
+        type: Constant
+        value: 2.8658034949070455e-11
+      retardation_factor:
+        type: Constant
+        value: 1.0
+      decay_rate:
+        type: Constant
+        value: 0.0
+  Jurassic_Middle_sequence1:
+    I-129:
+      pore_diffusion:
+        type: Constant
+        value: 5.858886197158494e-11
+      retardation_factor:
+        type: Constant
+        value: 1.0
+      decay_rate:
+        type: Constant
+        value: 0.0
+  Jurassic_Middle_sequence2:
+    I-129:
+      pore_diffusion:
+        type: Constant
+        value: 4.3333224704289834e-11
+      retardation_factor:
+        type: Constant
+        value: 1.0
+      decay_rate:
+        type: Constant
+        value: 0.0
+  Opalinus_Clay:
+    I-129:
+      pore_diffusion:
+        type: Constant
+        value: 4.403597433810332e-11
+      retardation_factor:
+        type: Constant
+        value: 1.0
+      decay_rate:
+        type: Constant
+        value: 0.0
+  Jurassic_Lower_sequence1:
+    I-129:
+      pore_diffusion:
+        type: Constant
+        value: 4.4133809679102153e-11
+      retardation_factor:
+        type: Constant
+        value: 1.0
+      decay_rate:
+        type: Constant
+        value: 0.0
+  Jurassic_Lower_sequence2:
+    I-129:
+      pore_diffusion:
+        type: Constant
+        value: 4.2049849943868044e-11
+      retardation_factor:
+        type: Constant
+        value: 1.0
+      decay_rate:
+        type: Constant
+        value: 0.0
+  Keuper_sequence3:
+    I-129:
+      pore_diffusion:
+        type: Constant
+        value: 8.898345837146133e-11
+      retardation_factor:
+        type: Constant
+        value: 1.0
+      decay_rate:
+        type: Constant
+        value: 0.0
+  Muschelkalk_Lower:
+    I-129:
+      pore_diffusion:
+        type: Constant
+        value: 9.738695185243258e-11
+      retardation_factor:
+        type: Constant
+        value: 1.0
+      decay_rate:
+        type: Constant
+        value: 0.0
+medium_ids:
+  '9': Quaternary
+  '8': Tertiary
+  '7': Jurassic_Upper
+  '6': Jurassic_Middle_sequence1
+  '5': Jurassic_Middle_sequence2
+  '4': Opalinus_Clay
+  '3': Jurassic_Lower_sequence1
+  '2': Jurassic_Lower_sequence2
+  '1': Keuper_sequence3
+  '0': Muschelkalk_Lower
+pressure_setup:
+  pressure_initial: 100000.0
+  pressure_top: 100000.0
+  pressure_bottom: 1000000.0
+decay: true
+diffusion: true
+advection: true
+sorption: true
+solver_config:
+  timeloop:
+    processes:
+      nonlinear_solver_name: basic_picard
+      convergence_type: PerComponentDeltaX
+      norm_type: NORM2
+      relative_tol: 1e-16 1e-16
+      time_discretization: BackwardEuler
+      time_stepping:
+        type: FixedTimeStepping
+        t_initial: 0.0
+        t_end: 31557600000000.0
+        time_step:
+        - 31557600.0
+        - 315576000.0
+        - 3155760000.0
+        - 31557600000.0
+        - 315576000000.0
+        repeat:
+        - 100
+        - 90
+        - 90
+        - 90
+        - 90
+    output:
+      repeat:
+      - '10'
+      - '9'
+      - '9'
+      - '9'
+      - '9'
+      each_steps:
+      - '10'
+      - '10'
+      - '10'
+      - '10'
+      - '10'
+  non_linear_solver:
+    name: basic_picard
+    type: Picard
+    max_iter: '10'
+    linear_solver: general_linear_solver
+  linear_solver:
+    name:
+    - general_linear_solver
+    - general_linear_solver
+    - general_linear_solver
+    kind:
+    - lis
+    - eigen
+    - petsc
+    prefix:
+    - null
+    - null
+    - hc
+    solver_type:
+    - cg
+    - SparseLU
+    - bcgs
+    precon_type:
+    - jacobi
+    - ILUT
+    - bjacobi
+    max_iteration_step:
+    - '20000'
+    - '10000'
+    - '20000'
+    error_tolerance:
+    - 1e-16
+    - 1e-14
+    - 1e-8
