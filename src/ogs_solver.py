@@ -27,8 +27,7 @@ def generate_ogsprj(
         boundary_condition,
         sim_setup,
         pressure_setup,
-        secondary_variable = None,
-        python_script = None,
+        **kwargs
 
 ):
     """
@@ -52,8 +51,9 @@ def generate_ogsprj(
         boundary_condition (dict): a dictionary contains boundary condition for nuclides.
         sim_setup (dict): a dictionary contains simulation setup.
         pressure_setup (dict): a dictionary contains values for pressure setup.
-        secondary_variable (dict): {internal_name: output_name}, or {internal_name_1: output_name_1,..., internal_name_n: output_name_n]}. Defaults to None.
-        python_script (dict, optinal): a dictionary contains name of the python script. Defaults to None.
+        **kwargs (dict, optional): Additional optional keyword arguments. Supported keys include:
+            - secondary_variables (dict): {internal_name: output_name}, or {internal_name_1: output_name_1,..., internal_name_n: output_name_n]}.
+            - python_script (dict, optinal): a dictionary contains name of the python script.
 
     Returns:
         model : ogs6py executable 'model'.
@@ -71,8 +71,8 @@ def generate_ogsprj(
             model.mesh.add_mesh(filename=os.path.join(mesh_file_path, mesh_v+".vtu"))
 
     # ---- add python script ---- #
-    if python_script is not None:
-        model.python_script.set_pyscript(filename=python_script['filename'])
+    if kwargs.get("python_script") is not None:
+        model.python_script.set_pyscript(filename=kwargs["python_script"]['filename'])
 
     # ---- add processes ---- #
     body_force = " ".join(["0"] * (meshes["dimension"]))
@@ -96,8 +96,8 @@ def generate_ogsprj(
                     process_variable=k, process_variable_name=process_variable_name
                 )
     # ---- add secondary variables ---- #
-    if secondary_variable is not None:
-        for k, v in secondary_variable.items():
+    if kwargs.get("secondary_variables") is not None:
+        for k, v in kwargs["secondary_variables"].items():
                 model.processes.add_secondary_variable(
                     internal_name=k, output_name=v
                 )

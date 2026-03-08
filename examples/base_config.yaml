@@ -1,3 +1,6 @@
+output_dir: ../results/base_config
+project_file_dir: ../model/base_config
+project_name: base_config_single_run
 units:
   Quaternary_top: 580
   Quaternary_bottom: 515
@@ -25,6 +28,8 @@ process_variables:
   pressure: pressure
   concentration:
   - I-129
+secondary_variables:
+  I-129Flux: I-129Flux
 initial_condition:
   I-129:
     type: Function
@@ -376,7 +381,7 @@ decay: true
 diffusion: true
 advection: true
 sorption: true
-solver_config:
+sim_setup:
   timeloop:
     processes:
       nonlinear_solver_name: basic_picard
@@ -447,3 +452,4 @@ solver_config:
     - 1e-16
     - 1e-14
     - 1e-8
+python_script: null

@@ -16,6 +16,9 @@
                 <pressure>pressure</pressure>
                 <concentration>I-129</concentration>
             </process_variables>
+            <secondary_variables>
+                <secondary_variable internal_name="I-129Flux" output_name="I-129Flux"/>
+            </secondary_variables>
             <numerical_stabilization>
                 <type>FluxCorrectedTransport</type>
             </numerical_stabilization>

@@ -16,6 +16,9 @@
                 <pressure>pressure</pressure>
                 <concentration>Cs-135</concentration>
             </process_variables>
+            <secondary_variables>
+                <secondary_variable internal_name="Cs-135Flux" output_name="Cs-135Flux"/>
+            </secondary_variables>
             <numerical_stabilization>
                 <type>FluxCorrectedTransport</type>
             </numerical_stabilization>
