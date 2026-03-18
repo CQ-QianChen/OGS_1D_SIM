@@ -448,12 +448,13 @@ def get_cell_vals(mesh, field_of_interest):
     
     return cell_dict
 
-def get_points_vals(mesh, field_of_interest, sort_data=False, sort_by_index=2):
+def get_points_vals(mesh, field_of_interest, get_field_component_index=[2], sort_data=False, sort_by_index=2):
     """Function to extract points coordinates and output variable values from a vtu file.
 
     Args:
         mesh (vtu): vtu file that contains simulation results.
         field_of_interest (str): name of the point data array to extract.
+        get_field_component_index (list, optional): a list that specifies which components of the field to extract for each process variable. The index is the position of the component to extract. Defaults to [2].
         sort_data (bool, optional): whether to sort the data by point coordinates. Defaults to False.
         sort_by_index (int, optional): index of the coordinate to sort by. Defaults to 2 (z-coordinate).
 
@@ -478,9 +479,14 @@ def get_points_vals(mesh, field_of_interest, sort_data=False, sort_by_index=2):
             "Please make sure the field name exists and that it is stored as PointData."
         )
 
-    coords_vals = {
-        tuple(points.GetPoint(pid)): field.GetTuple1(pid)
-        for pid in range(output.GetNumberOfPoints())}
+    if field.GetNumberOfComponents() > 1:
+        coords_vals = {
+                        tuple(points.GetPoint(pid)): [field.GetTuple(pid)[i] for i in get_field_component_index] if len(get_field_component_index) > 1 else field.GetTuple(pid)[get_field_component_index[0]]
+                        for pid in range(output.GetNumberOfPoints())}
+    else:
+        coords_vals = {
+            tuple(points.GetPoint(pid)): float(field.GetTuple1(pid))
+            for pid in range(output.GetNumberOfPoints())}
     
     if sort_data:
         coords_vals_sorted = sorted(coords_vals.items(), key=lambda item: item[0][sort_by_index])
@@ -488,13 +494,14 @@ def get_points_vals(mesh, field_of_interest, sort_data=False, sort_by_index=2):
     
     return coords_vals
    
-def read_vtu_concentration(vtu_file_path, pvd_name, field_names, sort_data=False, sort_by_index=2):
+def read_vtu_concentration(vtu_file_path, pvd_name, field_names, get_field_component_index=[2], sort_data=False, sort_by_index=2):
     """Read the concentration of nuclides from a vtu file.
 
     Args:
         vtu_file_path (str): path to the vtu file.
         pvd_name (str): pvd file name.
         field_names (list): names of the fields.
+        get_field_component_index (list, optional): a list that specifies which components of the field to extract for each process variable. The index is the position of the component to extract. Defaults to [2].
         sort_data (bool, optional): whether to sort the data by point coordinates. Defaults to False.
         sort_by_index (int, optional): index of the coordinate to sort by. Defaults to 2 (z-coordinate).
 
@@ -512,9 +519,9 @@ def read_vtu_concentration(vtu_file_path, pvd_name, field_names, sort_data=False
     for field in field_names:
         vals[field] = []
         for i in range(len(timesteps_in_s)):
-            coords_vals = get_points_vals(results_pvd.vtufilenames[i], field, sort_data=sort_data, sort_by_index=sort_by_index)
+            coords_vals = get_points_vals(results_pvd.vtufilenames[i], field, get_field_component_index=get_field_component_index, sort_data=sort_data, sort_by_index=sort_by_index)
             for coords, val in coords_vals.items():
-                vals[field].append({"x": float(coords[0]), "y": float(coords[1]), "z": float(coords[2]), "t": float(timesteps_in_s[i]), "val": float(val)})
+                vals[field].append({"x": float(coords[0]), "y": float(coords[1]), "z": float(coords[2]), "t": float(timesteps_in_s[i]), "val": val})
 
     os.chdir(original_dir)
     return vals
