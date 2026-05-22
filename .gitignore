@@ -19,3 +19,6 @@ material_sampling_batch_runs/
 base_files/
 *.msh
 material_sampling_batch_runs.prj
+
+# test folder 
+tests/
