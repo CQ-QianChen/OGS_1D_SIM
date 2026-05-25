@@ -5,30 +5,23 @@ import os
 import ogstools as ot
 from pathlib import Path
 
+
 def get_source_location(source):
     """Function to get location of the source.
 
     Args:
-        source (dict): Either {"type": "point", "loc": z} or {"type": "line", "start_loc": z0, "end_loc": z1}.
+        source (dict): Either {"type": "point", "start_loc": z, "end_loc": z} or {"type": "line", "start_loc": z0, "end_loc": z1}.
 
     Returns:
         source_start, source_end: starting and ending locations for the source.
     """
-    if source["type"] == "point":
-        source_start = source["loc"]
-        source_end = source["loc"]
-    else:
-        source_start = source["start_loc"]
-        source_end = source["end_loc"]
+
+    source_start = source["start_loc"]
+    source_end = source["end_loc"]
     return source_start, source_end
 
-def generate_1d_grid(
-    units,
-    source,
-    dz_min=1.0,
-    dz_max=20.0,
-    growth_rate=1.08
-):
+
+def generate_1d_grid(units, source, dz_min=1.0, dz_max=20.0, growth_rate=1.08):
     """Generate a 1D graded grid with fine spacing near source.
 
     Args:
@@ -53,7 +46,7 @@ def generate_1d_grid(
     points_up = [source_start]
     while points_up[-1] < unit_top:
         # dz_n+1​=min(dz_n​⋅r,dz_max​)
-        dz = min(dz * growth_rate, dz_max) 
+        dz = min(dz * growth_rate, dz_max)
         points_new = points_up[-1] + dz
         if points_new > unit_top:
             points_new = unit_top
@@ -74,6 +67,7 @@ def generate_1d_grid(
 
     return np.sort(points)
 
+
 def find_unit(vmin, vmax, unit_bounds):
     """Find which unit the range [vmin, vmax] falls into.
 
@@ -90,7 +84,10 @@ def find_unit(vmin, vmax, unit_bounds):
             return unit_name
     return None
 
-def piecewise_linear_meshsize(loc, control_start, control_end, source_start, source_end, mz_min=0.005, mz_max=5):
+
+def piecewise_linear_meshsize(
+    loc, control_start, control_end, source_start, source_end, mz_min=0.005, mz_max=5
+):
     """Compute local piecewise-linear mesh size per point node.
 
     Args:
@@ -108,15 +105,31 @@ def piecewise_linear_meshsize(loc, control_start, control_end, source_start, sou
     if loc <= control_end:
         return mz_max
     elif loc <= source_end:
-        return (mz_min-mz_max)*loc/(source_end-control_end) + (mz_max*source_end - mz_min*control_end)/(source_end-control_end)
+        return (mz_min - mz_max) * loc / (source_end - control_end) + (
+            mz_max * source_end - mz_min * control_end
+        ) / (source_end - control_end)
     elif loc <= source_start:
         return mz_min
     elif loc <= control_start:
-        return (mz_max-mz_min)*loc/(control_start-source_start) + (mz_min*control_start-mz_max*source_start)/(control_start-source_start)
+        return (mz_max - mz_min) * loc / (control_start - source_start) + (
+            mz_min * control_start - mz_max * source_start
+        ) / (control_start - source_start)
     else:
         return mz_max
-    
-def generate_1d_meshes(units, source, output_msh_path, dz_min=1, dz_max=200, growth_rate=1.5, mz_min=0.01, mz_max=1, control_start2source=10, control_end2source=10):
+
+
+def generate_1d_meshes(
+    units,
+    source,
+    output_msh_path,
+    dz_min=1,
+    dz_max=200,
+    growth_rate=1.5,
+    mz_min=0.01,
+    mz_max=1,
+    control_start2source=10,
+    control_end2source=10,
+):
     """Create a 1D meshes to be used in a OGS simulation.
 
     Args:
@@ -135,13 +148,22 @@ def generate_1d_meshes(units, source, output_msh_path, dz_min=1, dz_max=200, gro
     units_sorted = sorted(units.items(), key=lambda kv: kv[1])
     unit_keynames = [u[0] for u in units_sorted]
     unit_depths = [u[1] for u in units_sorted]
-    unit_bounds = {unit_keynames[i]: (unit_depths[i], unit_depths[i+1]) for i in range(len(unit_depths) - 1)}
+    unit_bounds = {
+        unit_keynames[i]: (unit_depths[i], unit_depths[i + 1])
+        for i in range(len(unit_depths) - 1)
+    }
     unit_names = list(unit_bounds.keys())
 
     source_start, source_end = get_source_location(source)
     # create node locations
-    point_nodes = generate_1d_grid(units=units, source=source, dz_min=dz_min, dz_max=dz_max, growth_rate=growth_rate)
-    
+    point_nodes = generate_1d_grid(
+        units=units,
+        source=source,
+        dz_min=dz_min,
+        dz_max=dz_max,
+        growth_rate=growth_rate,
+    )
+
     # Gmsh setup
     gmsh.initialize()
     gmsh.model.add("mesh")
@@ -149,7 +171,15 @@ def generate_1d_meshes(units, source, output_msh_path, dz_min=1, dz_max=200, gro
     # Add points based on the coordinates
     point_tags = []
     for point in point_nodes:
-        mz = piecewise_linear_meshsize(point, control_start=source_start+control_start2source, control_end=source_end-control_end2source, source_start=source_start, source_end=source_end, mz_min=mz_min, mz_max=mz_max)
+        mz = piecewise_linear_meshsize(
+            point,
+            control_start=source_start + control_start2source,
+            control_end=source_end - control_end2source,
+            source_start=source_start,
+            source_end=source_end,
+            mz_min=mz_min,
+            mz_max=mz_max,
+        )
         point_tag = gmsh.model.geo.addPoint(0, 0, point, mz)
         point_tags.append(point_tag)
 
@@ -157,8 +187,11 @@ def generate_1d_meshes(units, source, output_msh_path, dz_min=1, dz_max=200, gro
     lines_in_units = {unit_name: [] for unit_name in unit_names}
     for i in range(len(point_tags) - 1):
         line_tag = gmsh.model.geo.addLine(point_tags[i], point_tags[i + 1])
-        lines_in_units[find_unit(vmin=point_nodes[i], vmax=point_nodes[i+1], unit_bounds=unit_bounds)].append(line_tag)
-
+        lines_in_units[
+            find_unit(
+                vmin=point_nodes[i], vmax=point_nodes[i + 1], unit_bounds=unit_bounds
+            )
+        ].append(line_tag)
 
     gmsh.model.geo.synchronize()
 
@@ -176,22 +209,25 @@ def generate_1d_meshes(units, source, output_msh_path, dz_min=1, dz_max=200, gro
 
     # finalize and mesh
     gmsh.model.mesh.generate(1)
-    gmsh.write(output_msh_path+"mesh_1d.msh")
+    gmsh.write(output_msh_path + "mesh_1d.msh")
     gmsh.finalize()
-    
-    meshes = ot.Meshes.from_gmsh(filename=output_msh_path+"mesh_1d.msh", dim=1, reindex=True, log=False)
+
+    meshes = ot.Meshes.from_gmsh(
+        filename=output_msh_path + "mesh_1d.msh", dim=1, reindex=True, log=False
+    )
     meshes.save(meshes_path=Path(output_msh_path), overwrite=True)
     original_dir = os.getcwd()
     os.chdir(output_msh_path)
     domain_vtu = "domain.vtu"
     output_prefix = "reactive_"
     os.system(
-                f"identifySubdomains -m {domain_vtu} -s 1e-6 -o {output_prefix} -- {domain_vtu}"
-            )
+        f"identifySubdomains -m {domain_vtu} -s 1e-6 -o {output_prefix} -- {domain_vtu}"
+    )
     os.chdir(original_dir)
 
+
 def plot_units_and_source(units, source):
-    """ Plot 1D unit boundary locations and source location(s).
+    """Plot 1D unit boundary locations and source location(s).
 
     Args:
         units (dict): {unit_top: location, unit_name1: location, unit_name2: location}
@@ -208,16 +244,18 @@ def plot_units_and_source(units, source):
 
     # Plot source
     if source["type"] == "point":
-        plt.scatter([0],[source["loc"]], marker="*", s=50, color = "red")
+        plt.scatter([0], [source["loc"]], marker="*", s=50, color="red")
         plt.text(-0.02, source["loc"], "Source", ha="center")
 
     elif source["type"] == "line":
-        plt.plot([0, 0], [source["start_loc"], source["end_loc"]], linewidth=2, color="red")
+        plt.plot(
+            [0, 0], [source["start_loc"], source["end_loc"]], linewidth=2, color="red"
+        )
         plt.text(
             -0.02,
             0.5 * (source["start_loc"] + source["end_loc"]),
             "Source",
-            ha="center"
+            ha="center",
         )
 
     plt.xticks([])
@@ -226,4 +264,3 @@ def plot_units_and_source(units, source):
     plt.grid(axis="y", linestyle="--", alpha=0.4)
     plt.tight_layout()
     plt.show()
-
