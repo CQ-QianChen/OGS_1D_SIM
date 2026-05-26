@@ -15,7 +15,8 @@ units:
   Muschelkalk_Lower_bottom: -585
 source:
   type: point
-  loc: -162.5
+  start_loc: -162.5
+  end_loc: -162.5
 meshes:
   file_path: ''
   dimension: 3
