@@ -1,0 +1,26 @@
+# Python Cache and Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Logs
+*.log
+
+# HDF5 and Document Files
+*.hdf5
+*.h5
+*.pdf
+
+# Virtual Environments
+.venv/
+venv/
+ENV/
+
+# Simulation Runs, Output, and Results directories
+*results*/
+*results/
+*model_runs*/
+
+# Model execution folders (whitelisting source folder ogs_model/)
+*model*/
+!ogs_model/
