@@ -28,8 +28,8 @@ config_path = script_dir / "inputs" / "config_python_bc.yaml"
 results_folder = script_dir / "Setup1"
 
 # Optional pre-sampled training and validation dataset files
-training_path = results_folder / 'ModelData' / 'samples_500_seed21_sobol.npz'
-validation_path = results_folder / 'ModelData' / 'samples_200_seed21_random.npz'
+training_path = results_folder / 'model_results' / 'samples_500_seed21_sobol.npz'
+validation_path = results_folder / 'model_results' / 'samples_200_seed21_random.npz'
 
 # %% 3. Define Metamodel Options
 meta_model_opts = lambda inputs: PCE(
@@ -46,10 +46,10 @@ meta_model_opts = lambda inputs: PCE(
 exp_design_opts = lambda inputs: ExpDesigns(
     input_object=inputs,
     sampling_method='user' if training_path is not None else 'sobol',
-    n_init_samples=500
+    n_init_samples=500,
     
-    # For sequential design (active learning), uncomment and configure options below:
-    # n_max_samples=1000,
+    # # For sequential design (active learning), uncomment and configure options below:
+    # n_max_samples=501,
     # tradeoff_scheme='exploit_only',
     # explore_method='random',
     # n_candidates=1000,
@@ -69,11 +69,10 @@ engine = train_surrogate(
     results_folder=results_folder,
     training_path=training_path,
     validation_path=validation_path,
-    output_qoi="I-129",
-    z_interest=[-225.0],
-    t_interest=[100000.0], # None
-    parallel=False,
-    cleanup=True,
+    output_qoi="I-129", # "I-129" or 'I-129Flux'
+    z_interest=[-225.0],  # [-40.0, -100.0, -151.0, -225.0, -285.0, -305]
+    t_interest=None, # [1000000.0], 
+    parallel=True,
     verbose=True
 )
 
@@ -82,3 +81,4 @@ print("Surrogate training template run completed successfully!")
 # TODO: Evaluate engine in validaton data, if available (in here or in another script)
 # TODO: evaluate engine in generated samples
 # TODO: Plots with validation results/generated samples. 
+# %%

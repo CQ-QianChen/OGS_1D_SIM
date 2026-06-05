@@ -5,6 +5,7 @@ import joblib
 import yaml
 import sys
 from pathlib import Path
+import warnings
 import numpy as np
 
 from src_surrogates import prepare_data
@@ -70,20 +71,29 @@ def train_surrogate(
         
     # 2. Load training and validation datasets if paths are provided and files exist
     X_train, train_output_at_x, t_values_array = None, None, None
-    if training_path is not None and Path(training_path).exists():
-        if load_and_extract_data is None:
-            raise ImportError("Could not import ogs_bvr_adapter. Please ensure its directory is in sys.path.")
-        X_train, train_output_at_x, param_names, t_values_array = load_and_extract_data(
-            training_path, output_qoi, z_interest, t_interest
-        )
+    if training_path is not None: 
+        if Path(training_path).exists():
+            if load_and_extract_data is None:
+                raise ImportError("Could not import ogs_bvr_adapter. Please ensure its directory is in sys.path.")
+            X_train, train_output_at_x, param_names, t_values_array = load_and_extract_data(
+                training_path, output_qoi, z_interest, t_interest
+            )
+        else: 
+            sys.exit("Training path does not exist. Provide valid input training data or modify sampling_method in exp_design_opts.")
         
     X_val, valid_y = None, None
-    if validation_path is not None and Path(validation_path).exists():
-        if load_and_extract_data is None:
-            raise ImportError("Could not import ogs_bvr_adapter. Please ensure its directory is in sys.path.")
-        X_val, valid_y, _, _ = load_and_extract_data(
-            validation_path, output_qoi, z_interest, t_interest
-        )
+    if validation_path is not None:
+        if Path(validation_path).exists():
+            if load_and_extract_data is None:
+                raise ImportError("Could not import ogs_bvr_adapter. Please ensure its directory is in sys.path.")
+            X_val, valid_y, _, _ = load_and_extract_data(
+                validation_path, output_qoi, z_interest, t_interest
+            )
+        else:
+            warnings.warn(
+                f"Validation data path {validation_path} does not exist. Running with no validation.",
+                UserWarning
+            )
 
     # 3. Setup the Forward Model Link
     model = PyLinkForwardModel()
@@ -148,6 +158,16 @@ def train_surrogate(
 
     # Populate loaded data
     if X_train is not None:
+        if hasattr(exp_design, 'n_init_samples') and exp_design.n_init_samples is not None:
+            n_init = exp_design.n_init_samples
+            
+        num_tp = X_train.shape[0]
+        if num_tp < n_init:
+            warnings.warn(
+                f"Number of training points provided ({num_tp}) is smaller than n_init ({n_init}). "
+                "Fewer training points will be used.",
+                UserWarning
+            )
         exp_design.x = X_train[0:n_init, :]
         exp_design.y = {}
         for key in model.output.names:
@@ -158,9 +178,20 @@ def train_surrogate(
         exp_design.x_valid = X_val
         exp_design.y_valid = valid_y
 
-    # 6. Train the Metamodel
+    # User message before training
+    init_n_samples = getattr(exp_design, 'n_init_samples', n_init)
+    n_max_samples = getattr(exp_design, 'n_max_samples', init_n_samples)
+    if n_max_samples is None:
+        n_max_samples = init_n_samples
+    n_itrs = n_max_samples - init_n_samples
+    if n_itrs > 0:
+        print(f"Sequential training will be done. Number of sequential steps: {n_itrs}")
+    else: 
+        print(f'Training surrogate with {n_init} points.')
+
+    # 6. Train the Metamodel 
     engine = Engine(meta_model_opts, model, exp_design)
-    engine.train_normal(parallel=parallel, verbose=verbose)
+    engine.train_sequential(parallel=parallel, verbose=verbose)
 
     # 7. Save the trained engine
     output_path = results_folder / 'surrogate_results'
@@ -168,6 +199,9 @@ def train_surrogate(
     engine_file = output_path / f"engine_{meta_model_opts.meta_model_type}_{output_qoi}_{n_init}TP.pkl"
     joblib.dump(engine, engine_file)
     
+    # TODO: read BVR validation criteria (if given)
+    # TODO: create a summary file 
+
     if verbose:
         print(f"Metamodel engine trained and saved to {engine_file}")
         
