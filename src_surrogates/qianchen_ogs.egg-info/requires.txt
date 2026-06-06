@@ -1,0 +1,16 @@
+chaospy>=4.3.21
+gpytorch>=1.15.2
+joblib>=1.5.3
+ogs>=6.5.7
+ogstools>=0.7.1
+radioactivedecay>=0.6.1
+scikit-learn>=1.8.0
+seaborn>=0.13.2
+torch>=2.11.0
+vtuinterface>=0.704
+gmsh>=4.14.1
+numpy>=2.0
+scipy>=1.17.0
+matplotlib>=3.10.0
+pyyaml>=6.0
+h5py>=3.0

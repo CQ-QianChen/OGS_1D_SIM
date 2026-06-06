@@ -1,0 +1,23 @@
+Metadata-Version: 2.4
+Name: qianchen-ogs
+Version: 0.1.0
+Summary: OGS 1D radionuclide transport surrogate workflow
+Requires-Python: >=3.11
+License-File: LICENSE
+Requires-Dist: chaospy>=4.3.21
+Requires-Dist: gpytorch>=1.15.2
+Requires-Dist: joblib>=1.5.3
+Requires-Dist: ogs>=6.5.7
+Requires-Dist: ogstools>=0.7.1
+Requires-Dist: radioactivedecay>=0.6.1
+Requires-Dist: scikit-learn>=1.8.0
+Requires-Dist: seaborn>=0.13.2
+Requires-Dist: torch>=2.11.0
+Requires-Dist: vtuinterface>=0.704
+Requires-Dist: gmsh>=4.14.1
+Requires-Dist: numpy>=2.0
+Requires-Dist: scipy>=1.17.0
+Requires-Dist: matplotlib>=3.10.0
+Requires-Dist: pyyaml>=6.0
+Requires-Dist: h5py>=3.0
+Dynamic: license-file
