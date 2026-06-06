@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 import warnings
 import numpy as np
+import time  # ADDED: measure wall-clock training duration
 
 from src_surrogates import prepare_data
 # Import adapter from sys.path (since ogs_bvr_adapter.py remains in Surrogate_tests)
@@ -18,6 +19,53 @@ except ImportError:
     load_and_extract_data = None
 
 from bayesvalidrox import (PyLinkForwardModel, ExpDesigns, Engine)
+
+
+# ADDED: returns base_path if it does not exist, else appends _v2, _v3, ... to avoid overwriting
+def _get_unique_path(base_path):
+    base_path = Path(base_path)
+    if not base_path.exists():
+        return base_path
+    stem = base_path.stem
+    suffix = base_path.suffix
+    parent = base_path.parent
+    counter = 2
+    while True:
+        candidate = parent / f"{stem}_v{counter}{suffix}"
+        if not candidate.exists():
+            return candidate
+        counter += 1
+
+
+# ADDED: builds a list of formatted summary strings from training metadata and optional validation metrics
+def _build_summary_lines(method, n_tp, t_elapsed, val_metrics, output_names):
+    lines = [
+        f"Method          : {method}",
+        f"Training points : {n_tp}",
+        f"Training time   : {t_elapsed:.1f} s",
+    ]
+    if val_metrics is None:
+        lines.append("\nNo validation data provided.")
+        return lines
+
+    lines.append("\nValidation metrics (mean over observation locations):")
+    header = f"{'Output':<20} {'R2':>8} {'RMSE':>12} {'Pearson-R':>12} {'NSE':>8} {'Mean Err':>12} {'Std Err':>10}"
+    lines.append(header)
+    lines.append("-" * len(header))
+    for out in output_names:
+        if out not in val_metrics.get('r2', {}):
+            continue
+        r2        = np.mean(val_metrics['r2'][out])
+        rmse      = np.mean(val_metrics['rmse'][out])
+        pearson_r = np.mean(val_metrics['pearson_r'][out])
+        nse       = np.mean(val_metrics['nse'][out])
+        mean_err  = np.mean(val_metrics['mean_error'][out])
+        std_err   = np.mean(val_metrics['std_error'][out])
+        lines.append(
+            f"{out:<20} {r2:>8.4f} {rmse:>12.4e} {pearson_r:>12.4f} {nse:>8.4f} {mean_err:>12.4e} {std_err:>10.4e}"
+        )
+    return lines
+
 
 def train_surrogate(
     meta_model_opts,
@@ -189,9 +237,11 @@ def train_surrogate(
     else: 
         print(f'Training surrogate with {n_init} points.')
 
-    # 6. Train the Metamodel 
+    # 6. Train the Metamodel
     engine = Engine(meta_model_opts, model, exp_design)
+    t_start = time.time()  # ADDED: start training timer
     engine.train_sequential(parallel=parallel, verbose=verbose)
+    t_elapsed = time.time() - t_start  # ADDED: compute elapsed training time
 
     # 7. Save the trained engine
     output_path = results_folder / 'surrogate_results'
@@ -199,8 +249,21 @@ def train_surrogate(
     engine_file = output_path / f"engine_{meta_model_opts.meta_model_type}_{output_qoi}_{n_init}TP.pkl"
     joblib.dump(engine, engine_file)
     
-    # TODO: read BVR validation criteria (if given)
-    # TODO: create a summary file 
+    # ADDED: evaluate surrogate on validation data and compute metrics (only when validation_path was given)
+    val_metrics = None
+    if X_val is not None:
+        from src_surrogates.validation import validation_error
+        y_pred, y_std = engine.eval_metamodel(X_val)
+        val_metrics = validation_error(true_y=valid_y, sim_y=y_pred, sim_std=y_std, std_metrics=True)
+
+    # ADDED: build, print, and save structured training summary; _get_unique_path prevents overwriting
+    method_str   = getattr(engine.MetaModel, 'meta_model_type', 'PCE')
+    n_tp         = engine.ExpDesign.X.shape[0]
+    lines        = _build_summary_lines(method_str, n_tp, t_elapsed, val_metrics, engine.out_names)
+    if verbose:
+        print("\n".join(lines))
+    summary_path = _get_unique_path(output_path / "training_summary.txt")
+    summary_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     if verbose:
         print(f"Metamodel engine trained and saved to {engine_file}")
