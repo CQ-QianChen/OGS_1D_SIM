@@ -166,6 +166,7 @@ def generate_1d_meshes(
 
     # Gmsh setup
     gmsh.initialize()
+    gmsh.option.setNumber("General.Verbosity", 0)  # ADDED: suppress per-curve meshing progress spam
     gmsh.model.add("mesh")
 
     # Add points based on the coordinates
@@ -215,7 +216,7 @@ def generate_1d_meshes(
     meshes = ot.Meshes.from_gmsh(
         filename=output_msh_path + "mesh_1d.msh", dim=1, reindex=True, log=False
     )
-    meshes.save(meshes_path=Path(output_msh_path), overwrite=True)
+    meshes.save(target=Path(output_msh_path), overwrite=True)  # ADDED: ogstools 0.8.1 uses 'target' not 'meshes_path'
     original_dir = os.getcwd()
     os.chdir(output_msh_path)
     domain_vtu = "domain.vtu"

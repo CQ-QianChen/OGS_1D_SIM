@@ -8,7 +8,7 @@ dependencies = [
     "gpytorch>=1.15.2",
     "joblib>=1.5.3",
     "ogs>=6.5.7",
-    "ogstools>=0.7.1",
+    "ogstools==0.8.1",
     "radioactivedecay>=0.6.1",
     "scikit-learn>=1.8.0",
     "seaborn>=0.13.2",

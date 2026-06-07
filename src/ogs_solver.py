@@ -1,5 +1,5 @@
 import os
-from ogstools.ogs6py import Project
+from ogstools.ogs6py.project import Project  # ADDED: direct module path — Project is not exported from __init__.py in ogstools 0.8.0
 from collections import deque
 
 import numpy as np
@@ -62,7 +62,7 @@ def generate_ogsprj(
     prj_name = project_name
     out_dir = output_dir
     # ---- create project ---- #
-    model = Project(PROJECT_FILE=f"{prj_name}.prj", output_dir=out_dir)
+    model = Project(output_file=os.path.join(project_file_dir, f"{prj_name}.prj"), output_dir=out_dir)  # ADDED: use output_file (not PROJECT_FILE kwarg) so prjfile property resolves to the correct path for run_model()
 
     # ---- add meshes ---- #
     mesh_file_path = meshes["file_path"]
