@@ -55,10 +55,15 @@ output_base_dir = script_dir.parent / "results" / "material_geometry_sampling_ba
 # Whether to clean up (delete) individual simulation files after reading them to save space.
 cleanup = True
 
-# Sampling settings
-sample_size = 200
-sampling_method = 'random'  # Options: 'random', 'sobol', or 'latin_hypercube'
+# Training set settings
+sample_size = 2000
+sampling_method = 'sobol'  # Options: 'random', 'sobol', or 'latin_hypercube'
 seed = 21
+
+# ADDED: validation set settings — set val_sample_size to None to skip validation set generation
+val_sample_size = 500       
+val_sampling_method = 'random'  
+val_seed = 21               
 
 # %% Load uncertain parameters configuration
 # Choose which setup parameters to load: 'setup_1_parameters.yaml' (without units) or 'setup_2_parameters.yaml' (with units)
@@ -137,6 +142,30 @@ save_file_npz = results_folder / f"samples_{sample_size}_seed{seed}_{sampling_me
 np.savez_compressed(save_file_npz, inputs=input_uncertain_parameters, outputs=output_model)
 print(f'Saved data to: {save_file_npz}')
 
+# ADDED: generate and save validation set after training set; skipped if val_sample_size is None
+if val_sample_size is not None:
+    print(f"\nGenerating {val_sample_size} validation samples using method: '{val_sampling_method}' (seed={val_seed})...")
+    val_uncertain_parameters = sample_parameters(  # ADDED
+        sample_size=val_sample_size,
+        uncertain_parameters=uncertain_parameters,
+        sampling_method=val_sampling_method,
+        seed=val_seed
+    )
+    val_output_model = run_model(  # ADDED
+        sampled_parameters=val_uncertain_parameters,
+        quantity_of_interests=["I-129", "I-129Flux"],
+        sample_size=val_sample_size,
+        final_config=copy.deepcopy(config),
+        uncertain_parameters=uncertain_parameters,
+        parallel=True,
+        model_base_dir=model_base_dir,
+        output_base_dir=output_base_dir,
+        cleanup=cleanup
+    )
+    val_file_npz = results_folder / f"samples_{val_sample_size}_seed{val_seed}_{val_sampling_method}.npz"  # ADDED
+    np.savez_compressed(val_file_npz, inputs=val_uncertain_parameters, outputs=val_output_model)  # ADDED
+    print(f'Saved validation data to: {val_file_npz}')  # ADDED
+
 # %% 
 from ogs_bvr_adapter import change_output_format, get_output_at_z
 x_of_interest = [-225.0]
@@ -169,6 +198,9 @@ layers_colors = {
 
 source =  config['source']
 # %% Mean values: normal surrogate
+import matplotlib  # ADDED: configure before importing pyplot
+matplotlib.use('Agg')  # ADDED: non-interactive backend — no display available on server
+matplotlib.rcParams['text.usetex'] = False  # ADDED: latex not installed on server
 import matplotlib.pyplot as plt
 from matplotlib.patches import ConnectionPatch
 
