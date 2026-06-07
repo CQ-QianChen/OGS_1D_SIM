@@ -43,7 +43,7 @@ for path in [str(project_root), str(surrogate_tests_dir)]:
     if path not in sys.path:
         sys.path.append(path)
 
-from ogs_model.model_fun import run_model
+# from ogs_model.model_fun import run_model  # original — moved to function body (see below)
 from ogs_model.sampling_fun import combine_sampled_material_parameters
 from src_surrogates import prepare_data
 
@@ -167,6 +167,8 @@ def ogs_bvr_adapter(xx, **kwargs):
     # 1. Convert xx to the nested dictionary expected by run_model
     sampled_parameters = array_to_dict(xx, param_names, uncertain_parameters)
     
+    # ADDED: deferred import — avoids loading gmsh at module level which requires libGLU.so.1 (missing on headless servers)
+    from ogs_model.model_fun import run_model
     # 2. Run the OGS model simulations
     raw_results = run_model(
         sampled_parameters=sampled_parameters,
