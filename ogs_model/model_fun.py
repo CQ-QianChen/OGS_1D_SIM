@@ -17,6 +17,7 @@ import copy
 import yaml
 import os
 from joblib import Parallel, delayed  # Added for parallel execution of OGS models
+from tqdm import tqdm  # ADDED: progress bar
 from pathlib import Path
 
 import sys, os
@@ -82,7 +83,7 @@ def _run_single_sample_worker(n_sample, sampled_parameters, quantity_of_interest
     
     # 6. Generate prj and run OGS model
     process_model = generate_ogsprj(**config_for_update)
-    process_model.run_model(write_logs = True)
+    process_model.run_model(write_logs=True)
 
     # 7. Extract point results from VTU/PVD output files
     field_results = read_vtu_concentration(
@@ -334,32 +335,38 @@ def run_model(sampled_parameters, quantity_of_interests, final_config, sample_si
     if parallel:
         # Run simulations in parallel using joblib
         # Note: Process-based parallelization is required due to os.chdir calls in create_mesh
-        results = Parallel(n_jobs=n_jobs)(
-            delayed(_run_single_sample_worker)(
-                n_sample, 
-                sampled_parameters, 
-                quantity_of_interests, 
-                final_config, 
-                uncertain_parameters, 
-                contributing_material_parameters, 
-                contains_material_properties,
-                model_base_dir=model_base_dir,
-                output_base_dir=output_base_dir,
-                cleanup=cleanup
-            )
-            for n_sample in range(sample_size)
-        )
+        # ADDED: return_as="generator" lets tqdm track completions rather than submissions
+        results = list(tqdm(
+            Parallel(n_jobs=n_jobs, return_as="generator")(
+                delayed(_run_single_sample_worker)(
+                    n_sample,
+                    sampled_parameters,
+                    quantity_of_interests,
+                    final_config,
+                    uncertain_parameters,
+                    contributing_material_parameters,
+                    contains_material_properties,
+                    model_base_dir=model_base_dir,
+                    output_base_dir=output_base_dir,
+                    cleanup=cleanup
+                )
+                for n_sample in range(sample_size)
+            ),
+            total=sample_size,
+            desc="OGS samples",  # ADDED
+            unit="sample",       # ADDED
+        ))
     else:
         # Run simulations sequentially in the main process/thread
         results = []
-        for n_sample in range(sample_size):
+        for n_sample in tqdm(range(sample_size), desc="OGS samples", unit="sample"):  # ADDED: tqdm for sequential
             res = _run_single_sample_worker(
-                n_sample, 
-                sampled_parameters, 
-                quantity_of_interests, 
-                final_config, 
-                uncertain_parameters, 
-                contributing_material_parameters, 
+                n_sample,
+                sampled_parameters,
+                quantity_of_interests,
+                final_config,
+                uncertain_parameters,
+                contributing_material_parameters,
                 contains_material_properties,
                 model_base_dir=model_base_dir,
                 output_base_dir=output_base_dir,
