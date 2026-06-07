@@ -59,8 +59,8 @@ def _build_summary_lines(method, n_tp, t_elapsed, val_metrics, output_names):
         rmse      = np.mean(val_metrics['rmse'][out])
         pearson_r = np.mean(val_metrics['pearson_r'][out])
         nse       = np.mean(val_metrics['nse'][out])
-        mean_err  = np.mean(val_metrics['mean_error'][out])
-        std_err   = np.mean(val_metrics['std_error'][out])
+        mean_err  = np.nanmean(val_metrics['mean_error'][out])  # ADDED: nanmean instead of mean — mean_error divides by mean(true) per time step, which is 0 at early steps where concentration hasn't arrived yet, producing nan; nanmean skips those and averages only meaningful time steps
+        std_err   = np.nanmean(val_metrics['std_error'][out])   # ADDED: same reason — std_error divides by std(true) per time step, also 0 at early zero-concentration steps
         lines.append(
             f"{out:<20} {r2:>8.4f} {rmse:>12.4e} {pearson_r:>12.4f} {nse:>8.4f} {mean_err:>12.4e} {std_err:>10.4e}"
         )
@@ -246,7 +246,7 @@ def train_surrogate(
     # 7. Save the trained engine
     output_path = results_folder / 'surrogate_results'
     output_path.mkdir(parents=True, exist_ok=True)
-    engine_file = output_path / f"engine_{meta_model_opts.meta_model_type}_{output_qoi}_{n_init}TP.pkl"
+    engine_file = output_path / f"engine_{meta_model_opts.meta_model_type}_{getattr(meta_model_opts, 'pce_reg_method', '')}_{output_qoi}_{n_init}TP.pkl"  # ADDED: include regression method in filename e.g. engine_aPCE_FastARDExtended_I-129_500TP.pkl
     joblib.dump(engine, engine_file)
     
     # ADDED: evaluate surrogate on validation data and compute metrics (only when validation_path was given)
@@ -257,8 +257,8 @@ def train_surrogate(
         val_metrics = validation_error(true_y=valid_y, sim_y=y_pred, sim_std=y_std, std_metrics=True)
 
     # ADDED: build, print, and save structured training summary; _get_unique_path prevents overwriting
-    method_str   = getattr(engine.MetaModel, 'meta_model_type', 'PCE')
-    n_tp         = engine.ExpDesign.X.shape[0]
+    method_str   = f"{getattr(engine.meta_model, 'meta_model_type', 'PCE')} / {getattr(engine.meta_model, 'pce_reg_method', '')}"  # ADDED: e.g. "aPCE / FastARDExtended"
+    n_tp         = engine.exp_design.x.shape[0]  # ADDED: engine.exp_design.x (not ExpDesign.X)
     lines        = _build_summary_lines(method_str, n_tp, t_elapsed, val_metrics, engine.out_names)
     if verbose:
         print("\n".join(lines))
