@@ -92,7 +92,7 @@ def plot_scatter(valid_y, y_pred, val_metrics, output_qoi, n_init, output_dir,
 
 
 def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
-                    output_qoi, n_init, output_dir, layers_colors=None):
+                    output_qoi, n_init, output_dir, layers_colors=None, t_start=None):
     """
     Stratigraphic column + concentration time series with uncertainty bands.
 
@@ -112,6 +112,8 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
         n_init         : int, number of training points (used in filename)
         output_dir     : Path, directory where PNG is saved
         layers_colors  : dict mapping layer name to colour (defaults to LAYERS_COLORS)
+        t_start        : float or None — if given, x-axis starts at this time value
+                         (early zero-concentration steps are not plotted)
 
     Returns:
         list of Path: saved file paths
@@ -122,20 +124,28 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
     source = base_config['source']
     saved = []
 
+    # apply t_start clip to the time axis and all output arrays
+    t_arr = np.asarray(t_values_array)
+    if t_start is not None:
+        t_mask = t_arr >= t_start
+        t_arr  = t_arr[t_mask]
+    else:
+        t_mask = np.ones(len(t_arr), dtype=bool)
+
     for z in z_interest:
         key = str(float(z))
         if key not in y_pred:
             print(f"  plot_timeseries: skipping z={z} — key not in y_pred.")
             continue
 
-        mean_surr = np.mean(y_pred[key], axis=0)
-        std_surr  = np.std(y_pred[key], axis=0)
+        mean_surr = np.mean(y_pred[key][:, t_mask], axis=0)
+        std_surr  = np.std(y_pred[key][:, t_mask], axis=0)
 
         # OGS reference lines are optional — not available after forward_uq()
         has_reference = valid_y is not None and key in valid_y
         if has_reference:
-            mean_ogs = np.mean(valid_y[key], axis=0)
-            std_ogs  = np.std(valid_y[key], axis=0)
+            mean_ogs = np.mean(valid_y[key][:, t_mask], axis=0)
+            std_ogs  = np.std(valid_y[key][:, t_mask], axis=0)
 
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 10),
                                         gridspec_kw={'width_ratios': [1, 3]})
@@ -166,18 +176,20 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
         ax1.set_title("Stratigraphy")
 
         # Right: time series
-        t_yrs = t_values_array
+        t_yrs = t_arr
         if has_reference:
-            ax2.plot(t_yrs, mean_ogs, color='blue', lw=2, label='OGS mean')
+            ax2.plot(t_yrs, mean_ogs, color='blue', lw=2, linestyle='--', label='OGS mean')
             ax2.fill_between(t_yrs, mean_ogs - std_ogs, mean_ogs + std_ogs,
-                             color='blue', alpha=0.15, label='OGS ±1σ')
-        ax2.plot(t_yrs, mean_surr, color='black', lw=2, linestyle='--', label='Surrogate mean')
+                             color='lightblue', alpha=0.5, label='OGS ±1σ')
+            ax2.plot(t_yrs, mean_ogs - std_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
+            ax2.plot(t_yrs, mean_ogs + std_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
+        ax2.plot(t_yrs, mean_surr, color='green', lw=2, linestyle='-', label='Surrogate mean')
         ax2.fill_between(t_yrs, mean_surr - std_surr, mean_surr + std_surr,
-                         color='black', alpha=0.10, label='Surrogate ±1σ')
+                         color='lightgreen', alpha=0.5, label='Surrogate ±1σ')
         ax2.set_xlabel("Time [years]")
         ax2.set_ylabel("Concentration")
-        ax2.set_title(f"Concentration at depth {float(z):.1f} m")
-        ax2.legend(loc='upper right', fontsize=11)
+        ax2.set_title(f"z = {float(z):.1f} m", fontsize=13)
+        ax2.legend(loc='upper left', fontsize=11)
         ax2.set_xticks(np.arange(0, t_yrs.max() + 1e5, 1e5))
         ax2.grid(True, alpha=0.3)
 
@@ -189,7 +201,8 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
         fig.add_artist(con1)
         fig.add_artist(con2)
 
-        plt.tight_layout(w_pad=2.0)
+        fig.suptitle(f"{output_qoi} concentration", fontsize=16, y=0.98)
+        plt.tight_layout(w_pad=2.0, rect=[0, 0, 1, 0.97])
         plt.subplots_adjust(wspace=0.35)
 
         path = output_dir / f"timeseries_{output_qoi}_z{key}_{n_init}TP.png"
@@ -199,8 +212,150 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
     return saved
 
 
+def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interest,
+                         output_qoi, n_init, output_dir, layers_colors=None, t_start=None):
+    """
+    Single figure with the stratigraphic column on the left and one time-series
+    panel per depth stacked as a column on the right.
+
+    Args:
+        valid_y        : dict keyed by str(z) — OGS validation outputs, shape (n_val, n_t);
+                         pass None for surrogate-only (forward UQ) mode
+        y_pred         : dict keyed by str(z) — surrogate predictions, shape (n_val, n_t)
+        t_values_array : 1D array of time values
+        base_config    : dict loaded from config_python_bc.yaml
+        z_interest     : list of float depths to plot (top to bottom order recommended)
+        output_qoi     : str, e.g. 'I-129'
+        n_init         : int, number of training points (used in filename)
+        output_dir     : Path, directory where PNG is saved
+        layers_colors  : dict mapping layer name to colour (defaults to LAYERS_COLORS)
+        t_start        : float or None — if given, x-axis starts at this time value
+
+    Returns:
+        list of Path: saved file paths (single element)
+    """
+    _reset_rcparams()
+    if layers_colors is None:
+        layers_colors = LAYERS_COLORS
+
+    source = base_config['source']
+
+    t_arr = np.asarray(t_values_array)
+    if t_start is not None:
+        t_mask = t_arr >= t_start
+        t_arr  = t_arr[t_mask]
+    else:
+        t_mask = np.ones(len(t_arr), dtype=bool)
+
+    # filter to depths that are actually in y_pred
+    z_available = [z for z in z_interest if str(float(z)) in y_pred]
+    if not z_available:
+        print("  plot_timeseries_grid: none of z_interest found in y_pred — skipping.")
+        return []
+
+    n_depths = len(z_available)
+    fig_height = max(4 * n_depths, 8)
+
+    # One shared stratigraphy column on the left spanning all rows,
+    # individual time-series axes stacked on the right.
+    from matplotlib.gridspec import GridSpec
+    fig = plt.figure(figsize=(16, fig_height))
+    gs  = GridSpec(n_depths, 2, figure=fig,
+                   width_ratios=[1, 3], wspace=0.35, hspace=0.25)
+
+    ax_strat = fig.add_subplot(gs[:, 0])   # spans all rows
+
+    # ── Left: single stratigraphic column with one marker per depth ──────────
+    units_sorted    = sorted(base_config['units'].items(), key=lambda x: x[1], reverse=True)
+    unit_names_list = [u[0].replace("_bottom", "").replace("_top", "") for u in units_sorted]
+    unit_z_list     = [u[1] for u in units_sorted]
+
+    for i in range(len(unit_z_list) - 1):
+        name  = unit_names_list[i + 1]
+        color = layers_colors.get(name, 'grey')
+        z_top, z_bot = unit_z_list[i], unit_z_list[i + 1]
+        ax_strat.fill_betweenx([z_top, z_bot], x1=-1, x2=1,
+                               color=color, alpha=0.6, edgecolor='black')
+        if abs(z_top - z_bot) > 15:
+            ax_strat.text(0, (z_top + z_bot) / 2, name,
+                          ha='center', va='center', fontsize=8, alpha=0.8)
+
+    if source['type'] in ('line', 'point'):
+        ax_strat.plot([0, 0], [source['start_loc'], source['end_loc']],
+                      lw=4, color='red', alpha=0.5, label='Source')
+
+    for z in z_available:
+        ax_strat.axhline(z, color='black', linestyle='--', linewidth=1.2, alpha=0.7)
+
+    ax_strat.set_xlim(-1.5, 1.5)
+    ax_strat.set_xticks([])
+    ax_strat.set_ylabel("Depth [m]")
+    ax_strat.set_title("Stratigraphy")
+
+    # ── Right: one time-series panel per depth ───────────────────────────────
+    ts_axes = [fig.add_subplot(gs[row, 1]) for row in range(n_depths)]
+
+    for row, z in enumerate(z_available):
+        ax_ts = ts_axes[row]
+        key   = str(float(z))
+
+        mean_surr = np.mean(y_pred[key][:, t_mask], axis=0)
+        std_surr  = np.std( y_pred[key][:, t_mask], axis=0)
+
+        has_reference = valid_y is not None and key in valid_y
+        if has_reference:
+            mean_ogs = np.mean(valid_y[key][:, t_mask], axis=0)
+            std_ogs  = np.std( valid_y[key][:, t_mask], axis=0)
+            ax_ts.plot(t_arr, mean_ogs, color='blue', lw=2, linestyle='--', label='OGS mean')
+            ax_ts.fill_between(t_arr, mean_ogs - std_ogs, mean_ogs + std_ogs,
+                               color='lightblue', alpha=0.5, label='OGS ±1σ')
+            ax_ts.plot(t_arr, mean_ogs - std_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
+            ax_ts.plot(t_arr, mean_ogs + std_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
+
+        ax_ts.plot(t_arr, mean_surr, color='green', lw=2, linestyle='-', label='Surrogate mean')
+        ax_ts.fill_between(t_arr, mean_surr - std_surr, mean_surr + std_surr,
+                           color='lightgreen', alpha=0.5, label='Surrogate ±1σ')
+
+        ax_ts.set_ylabel("Concentration")
+        ax_ts.set_title(f"z = {float(z):.1f} m")
+        ax_ts.legend(loc='upper left', fontsize=9)
+        ax_ts.set_xticks(np.arange(0, t_arr.max() + 1e5, 1e5))
+        ax_ts.grid(True, alpha=0.3)
+
+        if row == n_depths - 1:
+            ax_ts.set_xlabel("Time [years]")
+        else:
+            ax_ts.set_xticklabels([])
+
+        # connection lines: depth marker on the shared stratigraphy → panel edges
+        con_top = ConnectionPatch(
+            xyA=(1, z), xyB=(0, 1),
+            coordsA='data', coordsB='axes fraction',
+            axesA=ax_strat, axesB=ax_ts,
+            color='black', linestyle='--', alpha=0.35,
+        )
+        con_bot = ConnectionPatch(
+            xyA=(1, z), xyB=(0, 0),
+            coordsA='data', coordsB='axes fraction',
+            axesA=ax_strat, axesB=ax_ts,
+            color='black', linestyle='--', alpha=0.35,
+        )
+        fig.add_artist(con_top)
+        fig.add_artist(con_bot)
+
+    z_tag = "_".join(str(float(z)) for z in z_available)
+    fig.suptitle(f"{output_qoi} concentration", fontsize=16, y=0.98)
+    plt.tight_layout(w_pad=2.0, rect=[0, 0, 1, 0.97])
+    plt.subplots_adjust(wspace=0.35, hspace=0.25)
+
+    path = output_dir / f"timeseries_grid_{output_qoi}_z{z_tag}_{n_init}TP.png"
+    plt.savefig(path, dpi=150, bbox_inches='tight')
+    plt.close(fig)
+    return [path]
+
+
 def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
-                       index_types=('ST', 'S1'), min_sensitivity=0.01):
+                       index_types=('ST', 'S1'), min_sensitivity=0.1, t_start=None):
     """
     Sobol sensitivity index heatmap over time for each depth in z_interest.
 
@@ -212,6 +367,8 @@ def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
         output_dir      : Path, directory where PNG is saved
         index_types     : tuple of index types to plot, e.g. ('ST', 'S1')
         min_sensitivity : float, parameters with max index below this are dropped
+        t_start         : float or None — if given, time steps (columns) before this
+                          value are dropped from the heatmap
 
     Returns:
         list of Path: saved file paths
@@ -236,6 +393,16 @@ def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
             df      = pd.DataFrame(df_dict).T
             df_filt = df.dropna(how='all').fillna(0).clip(lower=0)
             df_filt = df_filt[df_filt.max(axis=1) > min_sensitivity]
+
+            # drop early time-step columns if t_start is set
+            if t_start is not None and len(df_filt.columns) > 0:
+                try:
+                    col_vals = pd.to_numeric(df_filt.columns, errors='coerce')
+                    keep_cols = col_vals >= t_start
+                    if keep_cols.any():
+                        df_filt = df_filt.loc[:, keep_cols]
+                except Exception:
+                    pass  # column labels aren't numeric — skip filtering silently
 
             fig, ax = plt.subplots(figsize=(14, max(6, len(df_filt) * 0.5 + 2)))
             sns.heatmap(df_filt, cmap='magma', ax=ax,
@@ -263,48 +430,202 @@ def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
 
 def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init, output_dir):
     """
-    Histogram of concentration values across all samples at a single (z, t) point.
-    Shows OGS output and surrogate prediction distributions side by side.
+    Histogram grid comparing OGS output and surrogate predictions.
+
+    When z and/or t are lists the function builds a subplot grid with one panel
+    per (z, t) combination: rows = depths, columns = time steps.  Scalar inputs
+    are promoted to one-element lists so the same code path is always used.
 
     Args:
         valid_y        : dict keyed by str(z) — OGS validation outputs, shape (n_val, n_t)
         y_pred         : dict keyed by str(z) — surrogate predictions, shape (n_val, n_t)
         t_values_array : 1D array of time values
-        z              : float, depth of interest
-        t              : float, time of interest (must exist in t_values_array)
+        z              : float or list of float — depth(s) of interest
+        t              : float or list of float — time(s) of interest (years)
         output_qoi     : str, e.g. 'I-129'
         n_init         : int, number of training points (used in filename)
         output_dir     : Path, directory where PNG is saved
 
     Returns:
-        Path: saved file path, or None if z/t not found
+        Path: saved file path, or None if no valid (z, t) panels were found
     """
     _reset_rcparams()
-    key = str(float(z))
-    if key not in y_pred:
-        print(f"  plot_distribution: skipping z={z} — key not in y_pred.")
+
+    z_list = [z] if not isinstance(z, (list, tuple, np.ndarray)) else list(z)
+    t_list = [t] if not isinstance(t, (list, tuple, np.ndarray)) else list(t)
+
+    n_rows = len(z_list)
+    n_cols = len(t_list)
+
+    fig, axes = plt.subplots(n_rows, n_cols,
+                             figsize=(5 * n_cols, 4 * n_rows),
+                             squeeze=False)
+
+    any_panel = False
+    for ri, z_val in enumerate(z_list):
+        key = str(float(z_val))
+        if key not in y_pred:
+            print(f"  plot_distribution: skipping z={z_val} — key not in y_pred.")
+            for ci in range(n_cols):
+                axes[ri][ci].set_visible(False)
+            continue
+        for ci, t_val in enumerate(t_list):
+            t_idx    = int(np.argmin(np.abs(t_values_array - t_val)))
+            t_actual = t_values_array[t_idx]
+            ax = axes[ri][ci]
+            if valid_y is not None and key in valid_y:
+                ax.hist(valid_y[key][:, t_idx], bins=30, alpha=0.6, color='blue',
+                        label='OGS output', density=True)
+            ax.hist(y_pred[key][:, t_idx], bins=30, alpha=0.6, color='steelblue',
+                    label='Surrogate prediction', density=True)
+            ax.set_xlabel("Concentration")
+            ax.set_ylabel("Density")
+            ax.set_title(f"z = {float(z_val):.1f} m,  t = {t_actual:.0f} yr")
+            ax.legend(fontsize=7)
+            any_panel = True
+
+    if not any_panel:
+        plt.close(fig)
         return None
 
-    # find the time index closest to the requested t
-    t_idx = int(np.argmin(np.abs(t_values_array - t)))
-    t_actual = t_values_array[t_idx]
-
-    ogs_vals  = valid_y[key][:, t_idx]
-    surr_vals = y_pred[key][:, t_idx]
-
-    fig, ax = plt.subplots(figsize=(8, 5))
-    ax.hist(ogs_vals,  bins=30, alpha=0.6, color='blue',  label='OGS output',          density=True)
-    ax.hist(surr_vals, bins=30, alpha=0.6, color='black', label='Surrogate prediction', density=True)
-    ax.set_xlabel("Concentration")
-    ax.set_ylabel("Density")
-    ax.set_title(f"Distribution at z={float(z):.1f} m,  t={t_actual:.0f} yr  ({output_qoi})")
-    ax.legend()
+    fig.suptitle(f"Distribution — {output_qoi}  ({n_init} TP)", fontsize=12)
     plt.tight_layout()
 
-    path = output_dir / f"distribution_{output_qoi}_z{key}_t{int(t_actual)}_{n_init}TP.png"
+    # build a compact filename that lists all z and t values
+    z_tag = "_".join(str(float(zv)) for zv in z_list)
+    t_tag = "_".join(str(int(tv)) for tv in t_list)
+    path = output_dir / f"distribution_{output_qoi}_z{z_tag}_t{t_tag}_{n_init}TP.png"
     plt.savefig(path, dpi=150, bbox_inches='tight')
     plt.close(fig)
     return path
+
+
+def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
+                       output_qoi, n_init, output_dir, t=None,
+                       layers_colors=None, t_start=None):
+    """
+    Concentration vs depth at a fixed time — the inverse of plot_timeseries.
+
+    For each requested time point, plots surrogate mean ± 1σ and (if available)
+    OGS mean ± 1σ as horizontal error bars, with the geological column overlaid
+    on the background so the reader can see which layer each depth sits in.
+
+    Args:
+        valid_y        : dict keyed by str(z) — OGS outputs, shape (n_val, n_t);
+                         pass None for surrogate-only (forward UQ) mode
+        y_pred         : dict keyed by str(z) — surrogate predictions, shape (n_val, n_t)
+        t_values_array : 1D array of time values (years)
+        base_config    : dict loaded from config_python_bc.yaml
+        z_interest     : list of float depths — must be a subset of the trained depths
+        output_qoi     : str, e.g. 'I-129'
+        n_init         : int, number of training points (used in filename)
+        output_dir     : Path, directory where PNG is saved
+        t              : float, list of float, or None — time(s) to plot;
+                         None = last time step; a list produces one file per time
+        layers_colors  : dict mapping layer name → colour (defaults to LAYERS_COLORS)
+        t_start        : float or None — passed for consistency; not used here because
+                         the plot is already at a fixed t (not a time range)
+
+    Returns:
+        list of Path: saved file paths
+    """
+    _reset_rcparams()
+    if layers_colors is None:
+        layers_colors = LAYERS_COLORS
+
+    t_arr = np.asarray(t_values_array)
+
+    # normalise t argument to a list of floats
+    if t is None:
+        t_list = [t_arr[-1]]
+    elif np.isscalar(t):
+        t_list = [float(t)]
+    else:
+        t_list = [float(v) for v in t]
+
+    # filter to depths that are in y_pred, sorted shallowest → deepest (most negative last)
+    z_available = sorted(
+        [z for z in z_interest if str(float(z)) in y_pred],
+        reverse=True   # shallowest (least negative) at top of plot
+    )
+    if not z_available:
+        print("  plot_depth_profile: none of z_interest found in y_pred — skipping.")
+        return []
+
+    # geological layer boundaries for background shading
+    source = base_config['source']
+    units_sorted    = sorted(base_config['units'].items(), key=lambda x: x[1], reverse=True)
+    unit_names_list = [u[0].replace("_bottom", "").replace("_top", "") for u in units_sorted]
+    unit_z_list     = [u[1] for u in units_sorted]
+
+    saved = []
+    for t_val in t_list:
+        t_idx    = int(np.argmin(np.abs(t_arr - t_val)))
+        t_actual = t_arr[t_idx]
+
+        # collect mean and std across samples for each depth
+        depths      = np.array(z_available, dtype=float)
+        mean_surr   = np.array([np.mean(y_pred[str(float(z))][:, t_idx]) for z in z_available])
+        std_surr    = np.array([np.std( y_pred[str(float(z))][:, t_idx]) for z in z_available])
+
+        has_reference = valid_y is not None and all(str(float(z)) in valid_y for z in z_available)
+        if has_reference:
+            mean_ogs = np.array([np.mean(valid_y[str(float(z))][:, t_idx]) for z in z_available])
+            std_ogs  = np.array([np.std( valid_y[str(float(z))][:, t_idx]) for z in z_available])
+
+        fig, ax = plt.subplots(figsize=(8, 10))
+
+        # geological layer background
+        for i in range(len(unit_z_list) - 1):
+            name  = unit_names_list[i + 1]
+            color = layers_colors.get(name, 'grey')
+            z_top, z_bot = unit_z_list[i], unit_z_list[i + 1]
+            ax.axhspan(z_bot, z_top, color=color, alpha=0.25, linewidth=0)
+            if abs(z_top - z_bot) > 15:
+                # x=0.98 in axes-fraction coords so the label always sits at the right edge
+                # regardless of when the data limits are finalised
+                ax.text(0.98, (z_top + z_bot) / 2, name,
+                        ha='right', va='center', fontsize=7, alpha=0.6,
+                        transform=ax.get_yaxis_transform())
+
+        # source zone indicator
+        if source['type'] in ('line', 'point'):
+            ax.axhspan(source['end_loc'], source['start_loc'],
+                       color='red', alpha=0.12, label='Source zone')
+
+        # depth marker lines for sampled depths
+        for z in z_available:
+            ax.axhline(z, color='grey', linewidth=0.4, linestyle=':', alpha=0.5)
+
+        # OGS reference band
+        if has_reference:
+            ax.errorbar(mean_ogs, depths, xerr=std_ogs,
+                        fmt='o-', color='blue', lw=2, capsize=4,
+                        elinewidth=1.5, label='OGS mean ± 1σ', zorder=4)
+
+        # surrogate band
+        ax.errorbar(mean_surr, depths, xerr=std_surr,
+                    fmt='s--', color='black', lw=2, capsize=4,
+                    elinewidth=1.5, label='Surrogate mean ± 1σ', zorder=5)
+
+        # fill between surrogate uncertainty
+        ax.fill_betweenx(depths, mean_surr - std_surr, mean_surr + std_surr,
+                         color='black', alpha=0.08)
+
+        ax.set_xlabel(f"{output_qoi} Concentration")
+        ax.set_ylabel("Depth [m]")
+        ax.set_title(f"Depth profile at t = {t_actual:.3g} yr  ({output_qoi})")
+        ax.legend(loc='lower right', fontsize=10)
+        ax.grid(True, alpha=0.3)
+        plt.tight_layout()
+
+        path = output_dir / f"depth_profile_{output_qoi}_t{int(t_actual)}_{n_init}TP.png"
+        plt.savefig(path, dpi=150, bbox_inches='tight')
+        plt.close(fig)
+        saved.append(path)
+        print(f"  plot_depth_profile: saved {path.name}")
+
+    return saved
 
 
 def plot_surrogate_uncertainty(x_single, engine, t_values_array, z_interest,
