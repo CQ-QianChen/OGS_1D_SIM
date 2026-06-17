@@ -43,6 +43,71 @@ class SurrogateReader:
     where to save).
     """
 
+    @staticmethod
+    def find_engines(search_dir):
+        """
+        Scan search_dir recursively for .pkl engine files and print a numbered
+        table of what is available.
+
+        Example
+        -------
+        SurrogateReader.find_engines("Setup1/surrogate_results/")
+
+        Output
+        ------
+        Available surrogates in Setup1/surrogate_results/:
+          1. engine_aPCE_FastARDExtended_I-129_500TP.pkl   [aPCE / FastARDExtended | I-129 | 500 TP]
+          2. engine_aPCE_FastARDExtended_I-129_2000TP.pkl  [aPCE / FastARDExtended | I-129 | 2000 TP]
+        """
+        search_path = Path(search_dir)
+        pkls = sorted(search_path.rglob("engine_*.pkl"))
+
+        if not pkls:
+            print(f"No engine_*.pkl files found under {search_path}")
+            return []
+
+        # regex: engine_{method}_{reg}_{qoi}_{n}TP  or  engine_{method}_{qoi}_{n}TP
+        _pat = re.compile(
+            r"^engine_"
+            r"(?P<method>[^_]+)"
+            r"(?:_(?P<reg>[^_]+(?:Extended)?))?"
+            r"_(?P<qoi>.+?)"
+            r"_(?P<n>\d+)TP$"
+        )
+
+        rows = []
+        for p in pkls:
+            stem = p.stem
+            m = re.match(
+                r"^engine_(?P<method>[A-Za-z]+)"       # e.g. aPCE
+                r"(?:_(?P<reg>[A-Za-z][A-Za-z0-9]*))*" # optional reg segments
+                r"_(?P<qoi>[A-Za-z0-9][A-Za-z0-9\-]*)" # QOI
+                r"_(?P<n>\d+)TP$",
+                stem
+            )
+            # Parse by splitting on _ and finding the trailing NTP token
+            parts = stem.split("_")  # ['engine', method, ..., qoi, 'NTP']
+            try:
+                # last part must be <digits>TP
+                assert parts[-1].endswith("TP") and parts[-2].isdigit() is False
+                n_tp   = int(parts[-1][:-2])
+                method = parts[1]
+                # collect middle segments: everything between method and last chunk
+                # the last part before NTP is qoi, middle parts are reg_method
+                qoi = parts[-2]
+                reg = "_".join(parts[2:-2]) if len(parts) > 4 else ""
+            except Exception:
+                method, reg, qoi, n_tp = stem, "", "", "?"
+            rows.append((p, method, reg, qoi, n_tp))
+
+        print(f"\nAvailable surrogates in {search_path}:")
+        for i, (p, method, reg, qoi, n_tp) in enumerate(rows, 1):
+            label_method = f"{method} / {reg}" if reg else method
+            label = f"[{label_method} | {qoi} | {n_tp} TP]"
+            print(f"  {i}. {p.name:<55} {label}")
+        print()
+        return [r[0] for r in rows]
+
     def __init__(self, engine_path, config_path=None):
         """
         Load the engine and read all metadata from it.
@@ -100,6 +165,8 @@ class SurrogateReader:
         self.y_pred  = None   # surrogate mean predictions
         self.y_std   = None   # surrogate predictive std
         self.metrics = None   # validation metrics dict (None after forward_uq)
+        self.t_mask  = None   # boolean mask over time axis (set by load_validation t_start)
+        self.t_start = None   # stored so plot methods can forward it
 
         self._print_summary()
 
@@ -117,8 +184,6 @@ class SurrogateReader:
         """
         stem = self.engine_path.stem   # without .pkl extension
 
-        # Build the known prefix from the metadata we already have.
-        # Handle the edge case where reg_method is empty (single underscore gap).
         if self.reg_method:
             prefix = f"engine_{self.meta_model_type}_{self.reg_method}_"
         else:
@@ -129,8 +194,6 @@ class SurrogateReader:
         if m:
             return m.group(1)
 
-        # Fallback: strip 'engine_' and the trailing '_{n_init}TP' and return
-        # whatever is left — best effort, warns the user if it looks wrong.
         fallback = re.sub(r'^engine_', '', stem)
         fallback = re.sub(r'_\d+TP$', '', fallback)
         print(f"  Warning: could not parse QOI reliably from '{stem}'. "
@@ -188,7 +251,7 @@ class SurrogateReader:
     #  Validation                                                          #
     # ------------------------------------------------------------------ #
 
-    def load_validation(self, validation_path=None):
+    def load_validation(self, validation_path=None, t_start=None):
         """
         Load validation data and evaluate the surrogate on it.
 
@@ -203,6 +266,10 @@ class SurrogateReader:
 
         Args:
             validation_path : str or Path or None
+            t_start         : float or None — if given, time steps before this value
+                              are excluded from metrics and plots. Useful for skipping
+                              early zero-concentration steps that cause metric explosion.
+                              Example: t_start=10000 skips the first ~10k years.
         """
         if _load_data is None:
             raise ImportError(
@@ -238,6 +305,19 @@ class SurrogateReader:
                 "  • Use forward_uq() for plots that don't need reference data"
             )
 
+        # build time mask — all steps kept if t_start is None
+        self.t_start = t_start
+        if t_start is not None and self.t_values is not None:
+            self.t_mask = self.t_values >= t_start
+            n_kept  = int(self.t_mask.sum())
+            n_total = len(self.t_values)
+            t_kept_max = self.t_values[self.t_mask][-1]
+            print(f"  t_start={t_start:.3g} yr — keeping {n_kept}/{n_total} time steps "
+                  f"(dropping {n_total - n_kept} early steps from metrics and plots).")
+            print(f"  Active time range : {t_start:.3g} – {t_kept_max:.3g} yr")
+        else:
+            self.t_mask = None
+
         print("Evaluating surrogate on validation data...")
         self.y_pred, self.y_std = self.engine.eval_metamodel(self.X_val)
 
@@ -249,21 +329,27 @@ class SurrogateReader:
         self._print_metrics()
 
     def _print_metrics(self):
-        """Print a formatted metrics table (nanmean over time steps)."""
-        print("\nValidation metrics (nanmean over time steps):")
+        """Print a formatted metrics table (nanmean over kept time steps)."""
+        mask_label = (f"t >= {self.t_start:.3g} yr" if self.t_start is not None
+                      else "all time steps")
+        print(f"\nValidation metrics (nanmean over {mask_label}):")
         header = (f"{'Output':<20} {'R2':>8} {'RMSE':>12} "
                   f"{'Pearson-R':>12} {'NSE':>8} {'Mean Err':>12} {'Std Err':>10}")
         print(header)
         print("-" * len(header))
         for key in self.y_pred:
-            # nanmean because early time steps with all-zero concentrations produce
-            # nan in mean_error / std_error (division by zero in the denominator)
-            r2        = np.nanmean(self.metrics['r2'][key])
-            rmse      = np.nanmean(self.metrics['rmse'][key])
-            nse       = np.nanmean(self.metrics['nse'][key])
-            pearson_r = np.nanmean(self.metrics['pearson_r'][key])
-            mean_err  = np.nanmean(self.metrics['mean_error'][key])
-            std_err   = np.nanmean(self.metrics['std_error'][key])
+            def _masked_mean(arr):
+                v = np.asarray(arr)
+                if self.t_mask is not None:
+                    v = v[self.t_mask]
+                return np.nanmean(v)
+
+            r2        = _masked_mean(self.metrics['r2'][key])
+            rmse      = _masked_mean(self.metrics['rmse'][key])
+            nse       = _masked_mean(self.metrics['nse'][key])
+            pearson_r = _masked_mean(self.metrics['pearson_r'][key])
+            mean_err  = _masked_mean(self.metrics['mean_error'][key])
+            std_err   = _masked_mean(self.metrics['std_error'][key])
             print(f"{key:<20} {r2:>8.4f} {rmse:>12.4e} {pearson_r:>12.4f} "
                   f"{nse:>8.4f} {mean_err:>12.4e} {std_err:>10.4e}")
         print()
@@ -284,18 +370,99 @@ class SurrogateReader:
         Args:
             n : int — number of prior samples to draw (default 10 000)
         """
-        print(f"Generating {n} prior samples for forward UQ...")
+        print("No validation data provided — scatter and distribution plots will be skipped.")
+        print(f"Running forward UQ: generating {n} prior samples from the prior and evaluating the surrogate...")
         X_sample = self.engine.exp_design.generate_samples(n_samples=n)
-        print("Evaluating surrogate on generated samples...")
         self.y_pred, self.y_std = self.engine.eval_metamodel(X_sample)
         self.X_val   = X_sample
         self.valid_y = None   # no OGS reference data
         self.metrics = None
-        print("Forward UQ complete. Use plot_timeseries() to visualise results.")
+        print("Forward UQ complete. Available plots: timeseries, Sobol heatmap, surrogate uncertainty.")
 
     # ------------------------------------------------------------------ #
     #  Plotting wrappers                                                   #
     # ------------------------------------------------------------------ #
+
+    def save_metrics(self, output_dir=None):
+        """
+        Save the current validation metrics (respecting t_start mask) to disk.
+
+        Two files are written to output_dir (defaults to the engine directory):
+          • validation_metrics.txt  — human-readable table (same format as the
+                                      terminal output from load_validation)
+          • validation_metrics.csv  — one row per output, importable in Excel/Python
+
+        Returns:
+            tuple(Path, Path) — (txt_path, csv_path)
+        """
+        self._require_validation()
+        d = self._resolve_output_dir(output_dir)
+
+        mask_label = (f"t >= {self.t_start:.3g} yr" if self.t_start is not None
+                      else "all time steps")
+
+        header = (f"{'Output':<20} {'R2':>8} {'RMSE':>12} "
+                  f"{'Pearson-R':>12} {'NSE':>8} {'Mean Err':>12} {'Std Err':>10}")
+        separator = "-" * len(header)
+
+        rows = []
+        for key in self.y_pred:
+            def _masked_mean(arr, _mask=self.t_mask):
+                v = np.asarray(arr)
+                if _mask is not None:
+                    v = v[_mask]
+                return np.nanmean(v)
+
+            r2        = _masked_mean(self.metrics['r2'][key])
+            rmse      = _masked_mean(self.metrics['rmse'][key])
+            nse       = _masked_mean(self.metrics['nse'][key])
+            pearson_r = _masked_mean(self.metrics['pearson_r'][key])
+            mean_err  = _masked_mean(self.metrics['mean_error'][key])
+            std_err   = _masked_mean(self.metrics['std_error'][key])
+            rows.append((key, r2, rmse, pearson_r, nse, mean_err, std_err))
+
+        # --- txt ---
+        depths_str = ', '.join(f"{z:.1f} m" for z in self.z_interest)
+        n_t     = len(self.t_values) if self.t_values is not None else '?'
+        t_range = (f"{self.t_values[0]:.3g} – {self.t_values[-1]:.3g} yr"
+                   if self.t_values is not None else 'unknown')
+        txt_lines = [
+            "=" * 60,
+            "  Surrogate summary",
+            "=" * 60,
+            f"  Method          : {self.meta_model_type} / {self.reg_method}",
+            f"  Output QOI      : {self.output_qoi}",
+            f"  Training points : {self.n_train}",
+            f"  Output depths   : {depths_str}",
+            f"  Time steps      : {n_t}  ({t_range})",
+            "=" * 60,
+            "",
+            f"Time filter    : {mask_label}",
+            "",
+            f"Validation metrics (nanmean over {mask_label}):",
+            header,
+            separator,
+        ]
+        for key, r2, rmse, pearson_r, nse, mean_err, std_err in rows:
+            txt_lines.append(
+                f"{key:<20} {r2:>8.4f} {rmse:>12.4e} {pearson_r:>12.4f} "
+                f"{nse:>8.4f} {mean_err:>12.4e} {std_err:>10.4e}"
+            )
+
+        txt_path = d / "validation_metrics.txt"
+        txt_path.write_text("\n".join(txt_lines) + "\n", encoding="utf-8")
+
+        # --- csv ---
+        csv_lines = ["output,r2,rmse,pearson_r,nse,mean_error,std_error"]
+        for key, r2, rmse, pearson_r, nse, mean_err, std_err in rows:
+            csv_lines.append(f"{key},{r2:.6f},{rmse:.6e},{pearson_r:.6f},"
+                             f"{nse:.6f},{mean_err:.6e},{std_err:.6e}")
+
+        csv_path = d / "validation_metrics.csv"
+        csv_path.write_text("\n".join(csv_lines) + "\n", encoding="utf-8")
+
+        print(f"Metrics saved to:\n  {txt_path}\n  {csv_path}")
+        return txt_path, csv_path
 
     def plot_scatter(self, output_dir=None, t=None):
         """
@@ -346,7 +513,35 @@ class SurrogateReader:
         # by drawing only the surrogate band (no OGS reference lines)
         return _plots.plot_timeseries(
             self.valid_y, self.y_pred, self.t_values,
-            self.base_config, z, self.output_qoi, self.n_train, d
+            self.base_config, z, self.output_qoi, self.n_train, d,
+            t_start=self.t_start
+        )
+
+    def plot_timeseries_grid(self, z_interest=None, output_dir=None):
+        """
+        Single figure: stratigraphy column on the left, one time-series panel
+        per depth stacked on the right. All depths in a single PNG.
+
+        Args:
+            z_interest : list of float or None — defaults to all trained depths.
+            output_dir : str or Path or None.
+
+        Returns:
+            list of Path — saved PNG file paths (single element).
+        """
+        self._check_plots_available()
+        self._require_prediction()
+        if self.base_config is None:
+            raise RuntimeError(
+                "base_config is not loaded. "
+                "Pass config_path when creating SurrogateReader."
+            )
+        z = z_interest if z_interest is not None else self.z_interest
+        d = self._resolve_output_dir(output_dir)
+        return _plots.plot_timeseries_grid(
+            self.valid_y, self.y_pred, self.t_values,
+            self.base_config, z, self.output_qoi, self.n_train, d,
+            t_start=self.t_start
         )
 
     def plot_sobol(self, z_interest=None, output_dir=None):
@@ -367,29 +562,67 @@ class SurrogateReader:
         indices = sobol.calc_indices(plot_type='line', save=False, plot=False)
         z = z_interest if z_interest is not None else self.z_interest
         d = self._resolve_output_dir(output_dir)
-        return _plots.plot_sobol_heatmap(indices, z, self.output_qoi, self.n_train, d)
+        return _plots.plot_sobol_heatmap(indices, z, self.output_qoi, self.n_train, d,
+                                         t_start=self.t_start)
 
     def plot_distribution(self, z, t=None, output_dir=None):
         """
-        Histogram comparing OGS output and surrogate predictions at a single (z, t).
-        Requires load_validation() to have been called first.
+        Subplot grid of histograms comparing OGS output and surrogate predictions.
+
+        Rows = depths (z), columns = time steps (t).  Scalar inputs are accepted
+        and promoted to one-element lists automatically.
 
         Args:
-            z          : float — depth of interest (must be one of the trained depths).
-            t          : float or None — time (years); None = last time step.
+            z          : float or list of float — depth(s) of interest.
+            t          : float, list of float, or None — time(s) in years.
+                         None picks 4 evenly-spaced steps across the available range.
             output_dir : str or Path or None.
 
         Returns:
             Path or None — saved PNG file path.
         """
         self._check_plots_available()
-        self._require_validation()
-        _t = t if t is not None else self.t_values[-1]
-        d  = self._resolve_output_dir(output_dir)
+        if t is None:
+            n_steps = len(self.t_values)
+            indices = [int(round(i)) for i in np.linspace(0, n_steps - 1, min(4, n_steps))]
+            _t = [self.t_values[i] for i in indices]
+        else:
+            _t = t
+        d = self._resolve_output_dir(output_dir)
         return _plots.plot_distribution(
             self.valid_y, self.y_pred, self.t_values,
             z=z, t=_t,
             output_qoi=self.output_qoi, n_init=self.n_train, output_dir=d
+        )
+
+    def plot_depth_profile(self, t=None, z_interest=None, output_dir=None):
+        """
+        Concentration vs depth at a fixed time (the inverse of plot_timeseries).
+        Plots surrogate mean ± 1σ across all trained depths at the chosen time point,
+        with OGS reference bands when validation data is available.
+
+        Args:
+            t          : float, list of float, or None — time(s) in years to plot;
+                         None = last time step. A list produces one file per time.
+            z_interest : list of float or None — defaults to all trained depths.
+            output_dir : str or Path or None.
+
+        Returns:
+            list of Path — saved PNG file paths.
+        """
+        self._check_plots_available()
+        self._require_prediction()
+        if self.base_config is None:
+            raise RuntimeError(
+                "base_config is not loaded. "
+                "Pass config_path when creating SurrogateReader."
+            )
+        z = z_interest if z_interest is not None else self.z_interest
+        d = self._resolve_output_dir(output_dir)
+        return _plots.plot_depth_profile(
+            self.valid_y, self.y_pred, self.t_values,
+            self.base_config, z, self.output_qoi, self.n_train, d,
+            t=t, t_start=self.t_start
         )
 
     def plot_surrogate_uncertainty(self, x_sample, z_interest=None, output_dir=None):
