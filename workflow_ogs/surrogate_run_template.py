@@ -25,15 +25,18 @@ from src_surrogates import train_surrogate
 # %% 2. Configure Setup Paths
 parameters_path = script_dir / "inputs" / "setup_1_parameters.yaml"
 config_path = script_dir / "inputs" / "config_python_bc.yaml"
-results_folder = script_dir / "Setup1"
+results_folder = script_dir / "Setup1"          # 2-node surrogate (original)
+# results_folder = script_dir / "Setup1_allnodes"  # dense-node surrogate — uncomment to train
 
 # ADDED: training/validation dataset settings — must match what was used in run_sampling.py
 train_size, train_method, train_seed = 2000, 'sobol', 21
 val_size,   val_method,   val_seed   = 500, 'random', 21
 
 # Auto-builds .npz filename; override manually if your file uses a different extension (e.g. .npy)
-training_path   = results_folder / 'model_results' / f'samples_{train_size}_seed{train_seed}_{train_method}.npz'  # ADDED
-validation_path = results_folder / 'model_results' / f'samples_{val_size}_seed{val_seed}_{val_method}.npz'  # ADDED
+# training_path and validation_path always point to Setup1/model_results — the npz data is shared,
+# only the surrogate output goes into results_folder / 'surrogate_results'
+training_path   = script_dir / "Setup1" / 'model_results' / f'samples_{train_size}_seed{train_seed}_{train_method}.npz'
+validation_path = script_dir / "Setup1" / 'model_results' / f'samples_{val_size}_seed{val_seed}_{val_method}.npz'
 
 
 # %% 3. Define Metamodel Options
@@ -75,7 +78,13 @@ engine = train_surrogate(
     training_path=training_path,
     validation_path=validation_path,
     output_qoi="I-129", # "I-129" or 'I-129Flux'
-    z_interest=[-225.0],  # [-40.0, -100.0, -151.0, -225.0, -285.0, -305]
+    z_interest=[-100.0, -225.0],          # 2 nodes — original Setup1
+    # z_interest=[                        # dense nodes — use with Setup1_allnodes
+    #     -25.0,  -50.0,  -75.0, -100.0, -125.0,
+    #    -151.0, -175.0, -200.0, -225.0, -250.0,
+    #    -285.0, -305.0, -350.0, -400.0, -450.0,
+    #    -500.0, -550.0, -585.0,
+    # ],
     t_interest=None, # [1000000.0], 
     parallel=True,
     verbose=True
