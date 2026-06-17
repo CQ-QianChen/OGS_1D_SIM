@@ -244,11 +244,13 @@ def train_surrogate(
     t_elapsed = time.time() - t_start  # ADDED: compute elapsed training time
 
     # 7. Save the trained engine
-    output_path = results_folder / 'surrogate_results'
+    reg_method   = getattr(meta_model_opts, 'pce_reg_method', '')
+    run_name     = f"{meta_model_opts.meta_model_type}{'_' + reg_method if reg_method else ''}_{output_qoi}_{n_init}TP"
+    output_path  = results_folder / 'surrogate_results' / run_name
     output_path.mkdir(parents=True, exist_ok=True)
-    engine_file = output_path / f"engine_{meta_model_opts.meta_model_type}_{getattr(meta_model_opts, 'pce_reg_method', '')}_{output_qoi}_{n_init}TP.pkl"  # ADDED: include regression method in filename e.g. engine_aPCE_FastARDExtended_I-129_500TP.pkl
+    engine_file  = output_path / f"engine_{run_name}.pkl"
     joblib.dump(engine, engine_file)
-    
+
     # ADDED: evaluate surrogate on validation data and compute metrics (only when validation_path was given)
     val_metrics = None
     if X_val is not None:
@@ -257,8 +259,8 @@ def train_surrogate(
         val_metrics = validation_error(true_y=valid_y, sim_y=y_pred, sim_std=y_std, std_metrics=True)
 
     # ADDED: build, print, and save structured training summary; _get_unique_path prevents overwriting
-    method_str   = f"{getattr(engine.meta_model, 'meta_model_type', 'PCE')} / {getattr(engine.meta_model, 'pce_reg_method', '')}"  # ADDED: e.g. "aPCE / FastARDExtended"
-    n_tp         = engine.exp_design.x.shape[0]  # ADDED: engine.exp_design.x (not ExpDesign.X)
+    method_str   = f"{getattr(engine.meta_model, 'meta_model_type', 'PCE')} / {getattr(engine.meta_model, 'pce_reg_method', '')}"
+    n_tp         = engine.exp_design.x.shape[0]
     lines        = _build_summary_lines(method_str, n_tp, t_elapsed, val_metrics, engine.out_names)
     if verbose:
         print("\n".join(lines))
