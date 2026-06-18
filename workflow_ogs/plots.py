@@ -138,14 +138,16 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
             print(f"  plot_timeseries: skipping z={z} — key not in y_pred.")
             continue
 
-        mean_surr = np.mean(y_pred[key][:, t_mask], axis=0)
-        std_surr  = np.std(y_pred[key][:, t_mask], axis=0)
+        median_surr = np.median(y_pred[key][:, t_mask], axis=0)
+        p05_surr    = np.percentile(y_pred[key][:, t_mask], 5,  axis=0)
+        p95_surr    = np.percentile(y_pred[key][:, t_mask], 95, axis=0)
 
         # OGS reference lines are optional — not available after forward_uq()
         has_reference = valid_y is not None and key in valid_y
         if has_reference:
-            mean_ogs = np.mean(valid_y[key][:, t_mask], axis=0)
-            std_ogs  = np.std(valid_y[key][:, t_mask], axis=0)
+            median_ogs = np.median(valid_y[key][:, t_mask], axis=0)
+            p05_ogs    = np.percentile(valid_y[key][:, t_mask], 5,  axis=0)
+            p95_ogs    = np.percentile(valid_y[key][:, t_mask], 95, axis=0)
 
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 10),
                                         gridspec_kw={'width_ratios': [1, 3]})
@@ -159,7 +161,7 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
             name  = unit_names_list[i + 1]
             color = layers_colors.get(name, 'grey')
             z_top, z_bot = unit_z_list[i], unit_z_list[i + 1]
-            ax1.fill_betweenx([z_top, z_bot], x1=-1, x2=1,
+            ax1.fill_betweenx([z_top, z_bot], x1=-1, x2=1,  
                               color=color, alpha=0.6, edgecolor='black')
             if abs(z_top - z_bot) > 15:
                 ax1.text(0, (z_top + z_bot) / 2, name,
@@ -178,14 +180,14 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
         # Right: time series
         t_yrs = t_arr
         if has_reference:
-            ax2.plot(t_yrs, mean_ogs, color='blue', lw=2, linestyle='--', label='OGS mean')
-            ax2.fill_between(t_yrs, mean_ogs - std_ogs, mean_ogs + std_ogs,
-                             color='lightblue', alpha=0.5, label='OGS ±1σ')
-            ax2.plot(t_yrs, mean_ogs - std_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
-            ax2.plot(t_yrs, mean_ogs + std_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
-        ax2.plot(t_yrs, mean_surr, color='green', lw=2, linestyle='-', label='Surrogate mean')
-        ax2.fill_between(t_yrs, mean_surr - std_surr, mean_surr + std_surr,
-                         color='lightgreen', alpha=0.5, label='Surrogate ±1σ')
+            ax2.plot(t_yrs, median_ogs, color='blue', lw=2, linestyle='--', label='OGS median')
+            ax2.fill_between(t_yrs, p05_ogs, p95_ogs,
+                             color='lightblue', alpha=0.5, label='OGS [5%–95%]')
+            ax2.plot(t_yrs, p05_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
+            ax2.plot(t_yrs, p95_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
+        ax2.plot(t_yrs, median_surr, color='green', lw=2, linestyle='-', label='Surrogate median')
+        ax2.fill_between(t_yrs, p05_surr, p95_surr,
+                         color='lightgreen', alpha=0.5, label='Surrogate [5%–95%]')
         ax2.set_xlabel("Time [years]")
         ax2.set_ylabel("Concentration")
         ax2.set_title(f"z = {float(z):.1f} m", fontsize=13)
@@ -299,22 +301,24 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
         ax_ts = ts_axes[row]
         key   = str(float(z))
 
-        mean_surr = np.mean(y_pred[key][:, t_mask], axis=0)
-        std_surr  = np.std( y_pred[key][:, t_mask], axis=0)
+        median_surr = np.median(y_pred[key][:, t_mask], axis=0)
+        p05_surr    = np.percentile(y_pred[key][:, t_mask], 5,  axis=0)
+        p95_surr    = np.percentile(y_pred[key][:, t_mask], 95, axis=0)
 
         has_reference = valid_y is not None and key in valid_y
         if has_reference:
-            mean_ogs = np.mean(valid_y[key][:, t_mask], axis=0)
-            std_ogs  = np.std( valid_y[key][:, t_mask], axis=0)
-            ax_ts.plot(t_arr, mean_ogs, color='blue', lw=2, linestyle='--', label='OGS mean')
-            ax_ts.fill_between(t_arr, mean_ogs - std_ogs, mean_ogs + std_ogs,
-                               color='lightblue', alpha=0.5, label='OGS ±1σ')
-            ax_ts.plot(t_arr, mean_ogs - std_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
-            ax_ts.plot(t_arr, mean_ogs + std_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
+            median_ogs = np.median(valid_y[key][:, t_mask], axis=0)
+            p05_ogs    = np.percentile(valid_y[key][:, t_mask], 5,  axis=0)
+            p95_ogs    = np.percentile(valid_y[key][:, t_mask], 95, axis=0)
+            ax_ts.plot(t_arr, median_ogs, color='blue', lw=2, linestyle='--', label='OGS median')
+            ax_ts.fill_between(t_arr, p05_ogs, p95_ogs,
+                               color='lightblue', alpha=0.5, label='OGS [5%–95%]')
+            ax_ts.plot(t_arr, p05_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
+            ax_ts.plot(t_arr, p95_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
 
-        ax_ts.plot(t_arr, mean_surr, color='green', lw=2, linestyle='-', label='Surrogate mean')
-        ax_ts.fill_between(t_arr, mean_surr - std_surr, mean_surr + std_surr,
-                           color='lightgreen', alpha=0.5, label='Surrogate ±1σ')
+        ax_ts.plot(t_arr, median_surr, color='green', lw=2, linestyle='-', label='Surrogate median')
+        ax_ts.fill_between(t_arr, p05_surr, p95_surr,
+                           color='lightgreen', alpha=0.5, label='Surrogate [5%–95%]')
 
         ax_ts.set_ylabel("Concentration")
         ax_ts.set_title(f"z = {float(z):.1f} m")
@@ -411,6 +415,13 @@ def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
             ax.set_title(f'Temporal evolution of {idx_type} Sobol indices  [z={key} m]', fontsize=14)
             ax.set_xlabel('Time step')
             ax.set_ylabel('Input parameter')
+
+            # show every Nth x-tick so labels don't crowd each other
+            n_cols = len(df_filt.columns)
+            step = max(1, n_cols // 10)
+            ax.set_xticks(np.arange(0, n_cols, step) + 0.5)
+            ax.set_xticklabels(df_filt.columns[::step], rotation=45, ha='right', fontsize=9)
+
             plt.tight_layout()
 
             path = output_dir / f"sobol_{idx_type}_{output_qoi}_z{key}_{n_init}TP.png"
@@ -478,6 +489,9 @@ def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init,
                         label='OGS output', density=True)
             ax.hist(y_pred[key][:, t_idx], bins=30, alpha=0.6, color='steelblue',
                     label='Surrogate prediction', density=True)
+            ax.set_xlim(left=0)
+            ax.xaxis.set_major_locator(plt.MaxNLocator(6))
+            ax.ticklabel_format(axis='x', style='sci', scilimits=(0, 0))
             ax.set_xlabel("Concentration")
             ax.set_ylabel("Density")
             ax.set_title(f"z = {float(z_val):.1f} m,  t = {t_actual:.0f} yr")
@@ -563,15 +577,17 @@ def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
         t_idx    = int(np.argmin(np.abs(t_arr - t_val)))
         t_actual = t_arr[t_idx]
 
-        # collect mean and std across samples for each depth
-        depths      = np.array(z_available, dtype=float)
-        mean_surr   = np.array([np.mean(y_pred[str(float(z))][:, t_idx]) for z in z_available])
-        std_surr    = np.array([np.std( y_pred[str(float(z))][:, t_idx]) for z in z_available])
+        # collect median and percentiles across samples for each depth
+        depths       = np.array(z_available, dtype=float)
+        median_surr  = np.array([np.median(y_pred[str(float(z))][:, t_idx]) for z in z_available])
+        p05_surr     = np.array([np.percentile(y_pred[str(float(z))][:, t_idx], 5)  for z in z_available])
+        p95_surr     = np.array([np.percentile(y_pred[str(float(z))][:, t_idx], 95) for z in z_available])
 
         has_reference = valid_y is not None and all(str(float(z)) in valid_y for z in z_available)
         if has_reference:
-            mean_ogs = np.array([np.mean(valid_y[str(float(z))][:, t_idx]) for z in z_available])
-            std_ogs  = np.array([np.std( valid_y[str(float(z))][:, t_idx]) for z in z_available])
+            median_ogs = np.array([np.median(valid_y[str(float(z))][:, t_idx]) for z in z_available])
+            p05_ogs    = np.array([np.percentile(valid_y[str(float(z))][:, t_idx], 5)  for z in z_available])
+            p95_ogs    = np.array([np.percentile(valid_y[str(float(z))][:, t_idx], 95) for z in z_available])
 
         fig, ax = plt.subplots(figsize=(8, 10))
 
@@ -599,17 +615,19 @@ def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
 
         # OGS reference band
         if has_reference:
-            ax.errorbar(mean_ogs, depths, xerr=std_ogs,
+            ax.errorbar(median_ogs, depths,
+                        xerr=[median_ogs - p05_ogs, p95_ogs - median_ogs],
                         fmt='o-', color='blue', lw=2, capsize=4,
-                        elinewidth=1.5, label='OGS mean ± 1σ', zorder=4)
+                        elinewidth=1.5, label='OGS median [5%–95%]', zorder=4)
 
         # surrogate band
-        ax.errorbar(mean_surr, depths, xerr=std_surr,
+        ax.errorbar(median_surr, depths,
+                    xerr=[median_surr - p05_surr, p95_surr - median_surr],
                     fmt='s--', color='black', lw=2, capsize=4,
-                    elinewidth=1.5, label='Surrogate mean ± 1σ', zorder=5)
+                    elinewidth=1.5, label='Surrogate median [5%–95%]', zorder=5)
 
         # fill between surrogate uncertainty
-        ax.fill_betweenx(depths, mean_surr - std_surr, mean_surr + std_surr,
+        ax.fill_betweenx(depths, p05_surr, p95_surr,
                          color='black', alpha=0.08)
 
         ax.set_xlabel(f"{output_qoi} Concentration")

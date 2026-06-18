@@ -1,12 +1,4 @@
-# Uncertain parameters for Setup 2 (Geometry units and material properties)
-units:
-  Jurassic_Middle_sequence2_bottom:
-    - -100
-    - -75
-  Opalinus_Clay_bottom:
-    - -225
-    - -200
-
+# Uncertain parameters for Setup 1 (Material properties only)
 medium_properties:
   Quaternary:
     - intrinsic_permeability
