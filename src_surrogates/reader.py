@@ -21,6 +21,7 @@ import numpy as np
 from pathlib import Path
 
 from src_surrogates import validation as _validation
+from src_surrogates.scaling import descale_data, descale_std
 
 # plots and ogs_bvr_adapter live in workflow_ogs/ — the calling script is expected
 # to add that directory to sys.path before importing this module.
@@ -145,7 +146,12 @@ class SurrogateReader:
         # out_names is the list of output keys — for z-based surrogates these are
         # string representations of the depth, e.g. ['-225.0', '-250.0']
         self.out_names       = self.engine.out_names
-        self.z_interest      = [float(k) for k in self.out_names]
+        self.z_interest      = []
+        for k in self.out_names:
+            try:
+                self.z_interest.append(float(k))
+            except ValueError:
+                self.z_interest.append(k)
 
         # output_qoi (e.g. 'I-129') is not stored on the engine; parse from filename
         self.output_qoi = self._parse_qoi_from_filename()
@@ -159,6 +165,20 @@ class SurrogateReader:
             with open(config_path) as f:
                 self.base_config = yaml.safe_load(f)
 
+        # Target scaling configuration stored on the engine
+        self.scaling_config = getattr(self.engine, 'scaling_config', None)
+        if self.scaling_config is not None and self.scaling_config.get('type') == 'none':
+            self.scaling_config = None
+            
+        if self.scaling_config is None:
+            # Fallback for backward compatibility if y_scaling_factor was used
+            y_scaling_factor = getattr(self.engine, 'y_scaling_factor', 1.0)
+            if y_scaling_factor != 1.0:
+                self.scaling_config = {
+                    'type': 'div_by_max',
+                    'max_val': 1.0 / y_scaling_factor
+                }
+
         # validation state — populated by load_validation() or forward_uq()
         self.X_val   = None   # input samples used for evaluation
         self.valid_y = None   # reference OGS outputs (None after forward_uq)
@@ -169,6 +189,24 @@ class SurrogateReader:
         self.t_start = None   # stored so plot methods can forward it
 
         self._print_summary()
+
+    def evaluate(self, X):
+        """
+        Evaluate surrogate and return un-scaled/de-scaled mean and std predictions in original physical units.
+        
+        Args:
+            X (np.ndarray): 2D input samples array.
+            
+        Returns:
+            tuple: (y_pred, y_std)
+                - y_pred (dict): Dictionary of descaled mean predictions.
+                - y_std (dict): Dictionary of descaled prediction standard deviations.
+        """
+        y_pred, y_std = self.engine.eval_metamodel(X)
+        if self.scaling_config is not None:
+            y_pred = descale_data(y_pred, self.scaling_config)
+            y_std = descale_std(y_std, self.scaling_config)
+        return y_pred, y_std
 
     # ------------------------------------------------------------------ #
     #  Private helpers                                                     #
@@ -202,7 +240,7 @@ class SurrogateReader:
 
     def _print_summary(self):
         """Print a concise summary of the loaded surrogate so the user can verify."""
-        depths_str = ', '.join(f"{z:.1f} m" for z in self.z_interest)
+        depths_str = ', '.join(f"{z:.1f} m" if isinstance(z, (int, float)) else str(z) for z in self.z_interest)
         n_t     = len(self.t_values) if self.t_values is not None else '?'
         t_range = (f"{self.t_values[0]:.3g} – {self.t_values[-1]:.3g} yr"
                    if self.t_values is not None else 'unknown')
@@ -292,7 +330,11 @@ class SurrogateReader:
             # Validation data was passed at training time and saved in the engine
             print("No validation path given — using validation data stored in the engine.")
             self.X_val   = self.engine.exp_design.x_valid
-            self.valid_y = self.engine.exp_design.y_valid
+            # Descale validation data stored in the engine to original physical units
+            if self.scaling_config is not None:
+                self.valid_y = descale_data(self.engine.exp_design.y_valid, self.scaling_config)
+            else:
+                self.valid_y = self.engine.exp_design.y_valid
             print(f"  {self.X_val.shape[0]} validation samples loaded from engine.")
 
         else:
@@ -319,7 +361,7 @@ class SurrogateReader:
             self.t_mask = None
 
         print("Evaluating surrogate on validation data...")
-        self.y_pred, self.y_std = self.engine.eval_metamodel(self.X_val)
+        self.y_pred, self.y_std = self.evaluate(self.X_val)
 
         print("Computing validation metrics...")
         self.metrics = _validation.validation_error(
@@ -373,7 +415,7 @@ class SurrogateReader:
         print("No validation data provided — scatter and distribution plots will be skipped.")
         print(f"Running forward UQ: generating {n} prior samples from the prior and evaluating the surrogate...")
         X_sample = self.engine.exp_design.generate_samples(n_samples=n)
-        self.y_pred, self.y_std = self.engine.eval_metamodel(X_sample)
+        self.y_pred, self.y_std = self.evaluate(X_sample)
         self.X_val   = X_sample
         self.valid_y = None   # no OGS reference data
         self.metrics = None
@@ -422,7 +464,7 @@ class SurrogateReader:
             rows.append((key, r2, rmse, pearson_r, nse, mean_err, std_err))
 
         # --- txt ---
-        depths_str = ', '.join(f"{z:.1f} m" for z in self.z_interest)
+        depths_str = ', '.join(f"{z:.1f} m" if isinstance(z, (int, float)) else str(z) for z in self.z_interest)
         n_t     = len(self.t_values) if self.t_values is not None else '?'
         t_range = (f"{self.t_values[0]:.3g} – {self.t_values[-1]:.3g} yr"
                    if self.t_values is not None else 'unknown')
@@ -641,7 +683,10 @@ class SurrogateReader:
         self._check_plots_available()
         z = z_interest if z_interest is not None else self.z_interest
         d = self._resolve_output_dir(output_dir)
+
+        x_2d = np.atleast_2d(x_sample)
+        y_mean, y_std = self.evaluate(x_2d)
         return _plots.plot_surrogate_uncertainty(
-            x_sample, self.engine, self.t_values,
+            y_mean, y_std, self.t_values,
             z, self.output_qoi, self.n_train, d
         )

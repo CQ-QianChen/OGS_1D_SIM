@@ -23,20 +23,21 @@ from bayesvalidrox import PCE, GPEGPy, ExpDesigns
 from src_surrogates import train_surrogate
 
 # %% 2. Configure Setup Paths
-parameters_path = script_dir / "inputs" / "setup_1_parameters.yaml"
+setup = 2
+parameters_path = script_dir / "inputs" / f"setup_{setup}_parameters.yaml"
 config_path = script_dir / "inputs" / "config_python_bc.yaml"
-results_folder = script_dir / "Setup1"          # 2-node surrogate (original)
+results_folder = script_dir / f"Setup{setup}"          # 2-node surrogate (original)
 # results_folder = script_dir / "Setup1_allnodes"  # dense-node surrogate — uncomment to train
 
 # ADDED: training/validation dataset settings — must match what was used in run_sampling.py
-train_size, train_method, train_seed = 2000, 'sobol', 21
+train_size, train_method, train_seed = 1000, 'sobol', 21
 val_size,   val_method,   val_seed   = 500, 'random', 21
 
 # Auto-builds .npz filename; override manually if your file uses a different extension (e.g. .npy)
 # training_path and validation_path always point to Setup1/model_results — the npz data is shared,
 # only the surrogate output goes into results_folder / 'surrogate_results'
-training_path   = script_dir / "Setup1" / 'model_results' / f'samples_{train_size}_seed{train_seed}_{train_method}.npz'
-validation_path = script_dir / "Setup1" / 'model_results' / f'samples_{val_size}_seed{val_seed}_{val_method}.npz'
+training_path   = script_dir / f"Setup{setup}" / 'model_results' / f'samples_{train_size}_seed{train_seed}_{train_method}.npz'
+validation_path = script_dir / f"Setup{setup}" / 'model_results' / f'samples_{val_size}_seed{val_seed}_{val_method}.npz'
 
 
 # %% 3. Define Metamodel Options
@@ -87,7 +88,8 @@ engine = train_surrogate(
     # ],
     t_interest=None, # [1000000.0], 
     parallel=True,
-    verbose=True
+    verbose=True, 
+    transform=None    # "div_by_max", "standardize", "minmax"
 )
 
 print("Surrogate training template run completed successfully!")
