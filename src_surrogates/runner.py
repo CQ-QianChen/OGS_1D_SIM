@@ -10,6 +10,9 @@ import numpy as np
 import time  # ADDED: measure wall-clock training duration
 
 from src_surrogates import prepare_data
+from src_surrogates.scaling import fit_scaling, scale_data, descale_data, descale_std
+from src_surrogates.validation import validation_error
+
 # Import adapter from sys.path (since ogs_bvr_adapter.py remains in Surrogate_tests)
 try:
     from ogs_bvr_adapter import load_and_extract_data
@@ -55,10 +58,10 @@ def _build_summary_lines(method, n_tp, t_elapsed, val_metrics, output_names):
     for out in output_names:
         if out not in val_metrics.get('r2', {}):
             continue
-        r2        = np.mean(val_metrics['r2'][out])
-        rmse      = np.mean(val_metrics['rmse'][out])
-        pearson_r = np.mean(val_metrics['pearson_r'][out])
-        nse       = np.mean(val_metrics['nse'][out])
+        r2        = np.nanmean(val_metrics['r2'][out])
+        rmse      = np.nanmean(val_metrics['rmse'][out])
+        pearson_r = np.nanmean(val_metrics['pearson_r'][out])
+        nse       = np.nanmean(val_metrics['nse'][out])
         mean_err  = np.nanmean(val_metrics['mean_error'][out])  # ADDED: nanmean instead of mean — mean_error divides by mean(true) per time step, which is 0 at early steps where concentration hasn't arrived yet, producing nan; nanmean skips those and averages only meaningful time steps
         std_err   = np.nanmean(val_metrics['std_error'][out])   # ADDED: same reason — std_error divides by std(true) per time step, also 0 at early zero-concentration steps
         lines.append(
@@ -84,7 +87,8 @@ def train_surrogate(
     sampling_method=None,  # e.g., 'user' or 'sobol' (defaults to 'user' if training_path exists)
     parallel=False,
     cleanup=True,
-    verbose=True
+    verbose=True,
+    transform=None
 ):
     """
     High-level API to load data, configure parameter spaces, 
@@ -129,6 +133,13 @@ def train_surrogate(
         else: 
             sys.exit("Training path does not exist. Provide valid input training data or modify sampling_method in exp_design_opts.")
         
+    # Fit target scaling/transformation if scaling is requested
+    scaling_config = None
+    if transform is not None and transform != 'none':
+        scaling_config = fit_scaling(train_output_at_x, scale_type=transform)
+        if train_output_at_x is not None:
+            train_output_at_x = scale_data(train_output_at_x, scaling_config)
+        
     X_val, valid_y = None, None
     if validation_path is not None:
         if Path(validation_path).exists():
@@ -137,6 +148,8 @@ def train_surrogate(
             X_val, valid_y, _, _ = load_and_extract_data(
                 validation_path, output_qoi, z_interest, t_interest
             )
+            if valid_y is not None and scaling_config is not None:
+                valid_y = scale_data(valid_y, scaling_config)
         else:
             warnings.warn(
                 f"Validation data path {validation_path} does not exist. Running with no validation.",
@@ -168,7 +181,8 @@ def train_surrogate(
         "t_interest": t_interest,
         "default_qoi": output_qoi,
         "parallel": parallel,
-        "cleanup": cleanup
+        "cleanup": cleanup,
+        "transform_config": scaling_config
     }
 
     # 4. Create the Input parameter space (marginal distributions)
@@ -239,6 +253,7 @@ def train_surrogate(
 
     # 6. Train the Metamodel
     engine = Engine(meta_model_opts, model, exp_design)
+    engine.scaling_config = scaling_config
     t_start = time.time()  # ADDED: start training timer
     engine.train_sequential(parallel=parallel, verbose=verbose)
     t_elapsed = time.time() - t_start  # ADDED: compute elapsed training time
@@ -254,9 +269,18 @@ def train_surrogate(
     # ADDED: evaluate surrogate on validation data and compute metrics (only when validation_path was given)
     val_metrics = None
     if X_val is not None:
-        from src_surrogates.validation import validation_error
         y_pred, y_std = engine.eval_metamodel(X_val)
-        val_metrics = validation_error(true_y=valid_y, sim_y=y_pred, sim_std=y_std, std_metrics=True)
+        # De-scale data if scaling is active
+        if scaling_config is not None:
+            y_pred_phys = descale_data(y_pred, scaling_config)
+            y_std_phys = descale_std(y_std, scaling_config)
+            valid_y_phys = descale_data(valid_y, scaling_config)
+        else:
+            y_pred_phys = y_pred
+            y_std_phys = y_std
+            valid_y_phys = valid_y
+        # Compute metrics
+        val_metrics = validation_error(true_y=valid_y_phys, sim_y=y_pred_phys, sim_std=y_std_phys, std_metrics=True)
 
     # ADDED: build, print, and save structured training summary; _get_unique_path prevents overwriting
     method_str   = f"{getattr(engine.meta_model, 'meta_model_type', 'PCE')} / {getattr(engine.meta_model, 'pce_reg_method', '')}"
