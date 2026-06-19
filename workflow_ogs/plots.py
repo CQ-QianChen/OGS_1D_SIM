@@ -646,15 +646,14 @@ def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
     return saved
 
 
-def plot_surrogate_uncertainty(x_single, engine, t_values_array, z_interest,
+def plot_surrogate_uncertainty(y_mean, y_std, t_values_array, z_interest,
                                output_qoi, n_init, output_dir):
     """
-    Evaluates the surrogate on a single input sample and plots the predicted
-    mean concentration ± std (epistemic uncertainty from PCE) over time.
+    Plots the predicted mean concentration ± std (epistemic uncertainty from PCE) over time.
 
     Args:
-        x_single       : 1D or 2D array of shape (n_params,) or (1, n_params)
-        engine         : trained BayesValidRox Engine object
+        y_mean         : dict, predicted mean values
+        y_std          : dict, predicted standard deviations
         t_values_array : 1D array of time values
         z_interest     : list of float depths to plot
         output_qoi     : str, e.g. 'I-129'
@@ -664,15 +663,16 @@ def plot_surrogate_uncertainty(x_single, engine, t_values_array, z_interest,
     Returns:
         list of Path: saved file paths
     """
-    _reset_rcparams()
-    x = np.atleast_2d(x_single)
-    y_mean, y_std = engine.eval_metamodel(x)
-
     saved = []
     for z in z_interest:
-        key = str(float(z))
+        # Get correct lookup key matching how it is stored in output dict (can be float or named boundary string)
+        try:
+            key = str(float(z))
+        except ValueError:
+            key = str(z)
+            
         if key not in y_mean:
-            print(f"  plot_surrogate_uncertainty: skipping z={z} — key not in engine output.")
+            print(f"  plot_surrogate_uncertainty: skipping z={z} — key not in prediction.")
             continue
 
         mean = y_mean[key][0]   # shape (n_t,)
