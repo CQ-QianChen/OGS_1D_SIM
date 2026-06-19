@@ -43,6 +43,7 @@ from ogs_model.model_fun import run_model
 # %% User configuration inputs 
 # Config file path relative to this script
 config_yaml = script_dir / "inputs" / "config_python_bc.yaml"
+setup = 4
 
 # Folder to save results. If None, it will create a folder based on the configuration of the uncertain parameters.
 results_folder = None
@@ -67,7 +68,7 @@ val_seed = 21
 
 # %% Load uncertain parameters configuration
 # Choose which setup parameters to load: 'setup_1_parameters.yaml' (without units) or 'setup_2_parameters.yaml' (with units)
-parameters_yaml = script_dir / "inputs" / "setup_1_parameters.yaml"
+parameters_yaml = script_dir / "inputs" / f"setup_{setup}_parameters.yaml"
 
 print(f"Loading uncertain parameters configuration from: {parameters_yaml}")
 with open(parameters_yaml, "r") as f:
@@ -107,6 +108,12 @@ if "material_properties" in input_uncertain_parameters:
         print(f"  Tertiary_{prop_name}: {samples[:3]}")
 
 # %% Run model 
+results_folder = script_dir / f'Setup{setup}' / 'model_results'
+
+if not results_folder.exists():
+    results_folder.mkdir(parents=True)
+print('results folder: ', results_folder)
+
 output_model = run_model(sampled_parameters=input_uncertain_parameters, 
                         quantity_of_interests=["I-129", "I-129Flux"], sample_size=sample_size,
                         final_config=final_config, 
@@ -115,16 +122,6 @@ output_model = run_model(sampled_parameters=input_uncertain_parameters,
                         model_base_dir=model_base_dir,
                         output_base_dir=output_base_dir,
                         cleanup=cleanup)
-
-# %% Save the structured dictionaries to files
-if results_folder is None:
-    if 'units' in uncertain_parameters:
-        results_folder = script_dir / 'Setup2' / 'model_results'
-    else:
-        results_folder = script_dir / 'Setup1' / 'model_results'
-
-if not results_folder.exists():
-    results_folder.mkdir(parents=True)
 
 # # 1. Save inputs and outputs as separate .npy files (easiest to read/load individually)
 # save_file_inputs = results_folder / f"samples_{sample_size}_seed{seed}_{sampling_method}.npy"
@@ -142,6 +139,7 @@ save_file_npz = results_folder / f"samples_{sample_size}_seed{seed}_{sampling_me
 np.savez_compressed(save_file_npz, inputs=input_uncertain_parameters, outputs=output_model)
 print(f'Saved data to: {save_file_npz}')
 
+# %%
 # ADDED: generate and save validation set after training set; skipped if val_sample_size is None
 if val_sample_size is not None:
     print(f"\nGenerating {val_sample_size} validation samples using method: '{val_sampling_method}' (seed={val_seed})...")

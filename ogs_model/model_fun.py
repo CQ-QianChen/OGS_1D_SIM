@@ -28,7 +28,7 @@ from src.create_mesh import generate_1d_meshes
 from src.ogs_solver import generate_ogsprj, read_vtu_concentration
 
 def _run_single_sample_worker(n_sample, sampled_parameters, quantity_of_interests, final_config, uncertain_parameters, contributing_material_parameters, contains_material_properties, 
-                              model_base_dir=None, output_base_dir=None, cleanup=False):
+                              model_base_dir=None, output_base_dir=None, cleanup=False, verbose=False):
     """
     Worker function to run a single OGS simulation in an isolated directory.
     Added to allow safe process-based parallelization without file conflicts or race conditions.
@@ -83,7 +83,7 @@ def _run_single_sample_worker(n_sample, sampled_parameters, quantity_of_interest
     
     # 6. Generate prj and run OGS model
     process_model = generate_ogsprj(**config_for_update)
-    process_model.run_model(write_logs=True)
+    process_model.run_model(write_logs=verbose)
 
     # 7. Extract point results from VTU/PVD output files
     field_results = read_vtu_concentration(
@@ -281,7 +281,7 @@ def contributing_material_params_for_config(parameter_dependencies, derived_para
     else:
         raise ValueError("No uncertain material properties specified.")            
 
-def run_model(sampled_parameters, quantity_of_interests, final_config, sample_size, uncertain_parameters, n_jobs=-1, parallel=True, model_base_dir=None, output_base_dir=None, cleanup=False):
+def run_model(sampled_parameters, quantity_of_interests, final_config, sample_size, uncertain_parameters, n_jobs=-1, parallel=True, model_base_dir=None, output_base_dir=None, cleanup=False, verbose=False):
     """Function to combine multiple runs of the model (parallel or sequential) and collect the results.
 
     Args:
@@ -295,6 +295,7 @@ def run_model(sampled_parameters, quantity_of_interests, final_config, sample_si
         model_base_dir (str or Path, optional): Base directory to write the model setups and meshes.
         output_base_dir (str or Path, optional): Base directory to write the simulation output files.
         cleanup (bool, optional): Whether to delete isolated simulation directories after reading their results. Defaults to False.
+        verbose (bool, optional): Whether to print OGS command execution logs. Defaults to False.
 
     Returns:
         dict: a dictionary containing all run results for each quantity of interests at different space(z location) and time points.
@@ -348,7 +349,8 @@ def run_model(sampled_parameters, quantity_of_interests, final_config, sample_si
                     contains_material_properties,
                     model_base_dir=model_base_dir,
                     output_base_dir=output_base_dir,
-                    cleanup=cleanup
+                    cleanup=cleanup,
+                    verbose=verbose
                 )
                 for n_sample in range(sample_size)
             ),
@@ -370,7 +372,8 @@ def run_model(sampled_parameters, quantity_of_interests, final_config, sample_si
                 contains_material_properties,
                 model_base_dir=model_base_dir,
                 output_base_dir=output_base_dir,
-                cleanup=cleanup
+                cleanup=cleanup,
+                verbose=verbose
             )
             results.append(res)
 
