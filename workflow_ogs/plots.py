@@ -92,7 +92,8 @@ def plot_scatter(valid_y, y_pred, val_metrics, output_qoi, n_init, output_dir,
 
 
 def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
-                    output_qoi, n_init, output_dir, layers_colors=None, t_start=None):
+                    output_qoi, n_init, output_dir, layers_colors=None, t_start=None,
+                    qoi_unit="mol/L"):
     """
     Stratigraphic column + concentration time series with uncertainty bands.
 
@@ -189,7 +190,7 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
         ax2.fill_between(t_yrs, p05_surr, p95_surr,
                          color='lightgreen', alpha=0.5, label='Surrogate [5%–95%]')
         ax2.set_xlabel("Time [years]")
-        ax2.set_ylabel("Concentration")
+        ax2.set_ylabel(f"Concentration ({qoi_unit})")
         ax2.set_title(f"z = {float(z):.1f} m", fontsize=13)
         ax2.legend(loc='upper left', fontsize=11)
         ax2.set_xticks(np.arange(0, t_yrs.max() + 1e5, 1e5))
@@ -215,7 +216,8 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
 
 
 def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interest,
-                         output_qoi, n_init, output_dir, layers_colors=None, t_start=None):
+                         output_qoi, n_init, output_dir, layers_colors=None, t_start=None,
+                         qoi_unit="mol/L"):
     """
     Single figure with the stratigraphic column on the left and one time-series
     panel per depth stacked as a column on the right.
@@ -320,7 +322,7 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
         ax_ts.fill_between(t_arr, p05_surr, p95_surr,
                            color='lightgreen', alpha=0.5, label='Surrogate [5%–95%]')
 
-        ax_ts.set_ylabel("Concentration")
+        ax_ts.set_ylabel(f"Concentration ({qoi_unit})")
         ax_ts.set_title(f"z = {float(z):.1f} m")
         ax_ts.legend(loc='upper left', fontsize=9)
         ax_ts.set_xticks(np.arange(0, t_arr.max() + 1e5, 1e5))
@@ -439,7 +441,8 @@ def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
     return saved
 
 
-def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init, output_dir):
+def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init, output_dir,
+                      qoi_unit="mol/L"):
     """
     Histogram grid comparing OGS output and surrogate predictions.
 
@@ -492,7 +495,7 @@ def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init,
             ax.set_xlim(left=0)
             ax.xaxis.set_major_locator(plt.MaxNLocator(6))
             ax.ticklabel_format(axis='x', style='sci', scilimits=(0, 0))
-            ax.set_xlabel("Concentration")
+            ax.set_xlabel(f"Concentration ({qoi_unit})")
             ax.set_ylabel("Density")
             ax.set_title(f"z = {float(z_val):.1f} m,  t = {t_actual:.0f} yr")
             ax.legend(fontsize=7)
@@ -516,7 +519,7 @@ def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init,
 
 def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
                        output_qoi, n_init, output_dir, t=None,
-                       layers_colors=None, t_start=None):
+                       layers_colors=None, t_start=None, qoi_unit="mol/L"):
     """
     Concentration vs depth at a fixed time — the inverse of plot_timeseries.
 
@@ -566,75 +569,22 @@ def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
         print("  plot_depth_profile: none of z_interest found in y_pred — skipping.")
         return []
 
-    # geological layer boundaries for background shading
-    source = base_config['source']
-    units_sorted    = sorted(base_config['units'].items(), key=lambda x: x[1], reverse=True)
-    unit_names_list = [u[0].replace("_bottom", "").replace("_top", "") for u in units_sorted]
-    unit_z_list     = [u[1] for u in units_sorted]
-
     saved = []
     for t_val in t_list:
         t_idx    = int(np.argmin(np.abs(t_arr - t_val)))
         t_actual = t_arr[t_idx]
 
-        # collect median and percentiles across samples for each depth
-        depths       = np.array(z_available, dtype=float)
-        median_surr  = np.array([np.median(y_pred[str(float(z))][:, t_idx]) for z in z_available])
-        p05_surr     = np.array([np.percentile(y_pred[str(float(z))][:, t_idx], 5)  for z in z_available])
-        p95_surr     = np.array([np.percentile(y_pred[str(float(z))][:, t_idx], 95) for z in z_available])
+        stats = _depth_profile_stats(valid_y, y_pred, z_available, t_idx)
 
-        has_reference = valid_y is not None and all(str(float(z)) in valid_y for z in z_available)
-        if has_reference:
-            median_ogs = np.array([np.median(valid_y[str(float(z))][:, t_idx]) for z in z_available])
-            p05_ogs    = np.array([np.percentile(valid_y[str(float(z))][:, t_idx], 5)  for z in z_available])
-            p95_ogs    = np.array([np.percentile(valid_y[str(float(z))][:, t_idx], 95) for z in z_available])
+        # zoom out x-axis by 50% beyond this frame's data maximum
+        x_max = max(stats['p95_surr'].max(),
+                    stats['p95_ogs'].max() if stats['has_reference'] else 0)
 
         fig, ax = plt.subplots(figsize=(8, 10))
-
-        # geological layer background
-        for i in range(len(unit_z_list) - 1):
-            name  = unit_names_list[i + 1]
-            color = layers_colors.get(name, 'grey')
-            z_top, z_bot = unit_z_list[i], unit_z_list[i + 1]
-            ax.axhspan(z_bot, z_top, color=color, alpha=0.25, linewidth=0)
-            if abs(z_top - z_bot) > 15:
-                # x=0.98 in axes-fraction coords so the label always sits at the right edge
-                # regardless of when the data limits are finalised
-                ax.text(0.98, (z_top + z_bot) / 2, name,
-                        ha='right', va='center', fontsize=7, alpha=0.6,
-                        transform=ax.get_yaxis_transform())
-
-        # source zone indicator
-        if source['type'] in ('line', 'point'):
-            ax.axhspan(source['end_loc'], source['start_loc'],
-                       color='red', alpha=0.12, label='Source zone')
-
-        # depth marker lines for sampled depths
-        for z in z_available:
-            ax.axhline(z, color='grey', linewidth=0.4, linestyle=':', alpha=0.5)
-
-        # OGS reference band
-        if has_reference:
-            ax.errorbar(median_ogs, depths,
-                        xerr=[median_ogs - p05_ogs, p95_ogs - median_ogs],
-                        fmt='o-', color='blue', lw=2, capsize=4,
-                        elinewidth=1.5, label='OGS median [5%–95%]', zorder=4)
-
-        # surrogate band
-        ax.errorbar(median_surr, depths,
-                    xerr=[median_surr - p05_surr, p95_surr - median_surr],
-                    fmt='s--', color='black', lw=2, capsize=4,
-                    elinewidth=1.5, label='Surrogate median [5%–95%]', zorder=5)
-
-        # fill between surrogate uncertainty
-        ax.fill_betweenx(depths, p05_surr, p95_surr,
-                         color='black', alpha=0.08)
-
-        ax.set_xlabel(f"{output_qoi} Concentration")
-        ax.set_ylabel("Depth [m]")
-        ax.set_title(f"Depth profile at t = {t_actual:.3g} yr  ({output_qoi})")
-        ax.legend(loc='lower right', fontsize=10)
-        ax.grid(True, alpha=0.3)
+        _draw_depth_profile_frame(
+            ax, stats, base_config, z_available, output_qoi, qoi_unit,
+            t_actual, x_lim=(0, x_max * 1.5), layers_colors=layers_colors,
+        )
         plt.tight_layout()
 
         path = output_dir / f"depth_profile_{output_qoi}_t{int(t_actual)}_{n_init}TP.png"
@@ -646,8 +596,210 @@ def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
     return saved
 
 
+def _depth_profile_stats(valid_y, y_pred, z_available, t_idx):
+    """Median / 5% / 95% across samples for every depth at a single time index.
+
+    Returns a dict with depths + surrogate bands and (if available) OGS bands.
+    Used by both plot_depth_profile and the animated GIF so they stay identical.
+    """
+    depths      = np.array(z_available, dtype=float)
+    median_surr = np.array([np.median(y_pred[str(float(z))][:, t_idx]) for z in z_available])
+    p05_surr    = np.array([np.percentile(y_pred[str(float(z))][:, t_idx], 5)  for z in z_available])
+    p95_surr    = np.array([np.percentile(y_pred[str(float(z))][:, t_idx], 95) for z in z_available])
+
+    has_reference = valid_y is not None and all(str(float(z)) in valid_y for z in z_available)
+    median_ogs = p05_ogs = p95_ogs = None
+    if has_reference:
+        median_ogs = np.array([np.median(valid_y[str(float(z))][:, t_idx]) for z in z_available])
+        p05_ogs    = np.array([np.percentile(valid_y[str(float(z))][:, t_idx], 5)  for z in z_available])
+        p95_ogs    = np.array([np.percentile(valid_y[str(float(z))][:, t_idx], 95) for z in z_available])
+
+    return {
+        'depths': depths,
+        'median_surr': median_surr, 'p05_surr': p05_surr, 'p95_surr': p95_surr,
+        'has_reference': has_reference,
+        'median_ogs': median_ogs, 'p05_ogs': p05_ogs, 'p95_ogs': p95_ogs,
+    }
+
+
+def _draw_depth_profile_frame(ax, stats, base_config, z_available,
+                              output_qoi, qoi_unit, t_actual, x_lim,
+                              layers_colors):
+    """Draw one depth-profile frame onto ax. Shared by the static plot and GIF.
+
+    stats : dict from _depth_profile_stats()
+    x_lim : (left, right) tuple — fixed so frames don't jump in a GIF
+    """
+    depths = stats['depths']
+    source = base_config['source']
+    units_sorted    = sorted(base_config['units'].items(), key=lambda x: x[1], reverse=True)
+    unit_names_list = [u[0].replace("_bottom", "").replace("_top", "") for u in units_sorted]
+    unit_z_list     = [u[1] for u in units_sorted]
+
+    # geological layer background
+    for i in range(len(unit_z_list) - 1):
+        name  = unit_names_list[i + 1]
+        color = layers_colors.get(name, 'grey')
+        z_top, z_bot = unit_z_list[i], unit_z_list[i + 1]
+        ax.axhspan(z_bot, z_top, color=color, alpha=0.25, linewidth=0)
+        if abs(z_top - z_bot) > 15:
+            # x=0.98 in axes-fraction coords so the label always sits at the right edge
+            # regardless of when the data limits are finalised
+            ax.text(0.98, (z_top + z_bot) / 2, name,
+                    ha='right', va='center', fontsize=9, color='black', alpha=0.85,
+                    transform=ax.get_yaxis_transform())
+
+    # source zone indicator
+    if source['type'] in ('line', 'point'):
+        ax.axhspan(source['end_loc'], source['start_loc'],
+                   color='red', alpha=0.25, linewidth=0, label='_nolegend_')
+        for spine_y in (source['start_loc'], source['end_loc']):
+            ax.axhline(spine_y, color='red', linewidth=1.2, linestyle='--', alpha=0.7)
+        ax.annotate('Source zone',
+                    xy=(0.02, (source['start_loc'] + source['end_loc']) / 2),
+                    xycoords=('axes fraction', 'data'),
+                    fontsize=8, color='red', va='center', fontstyle='italic')
+
+    # depth marker lines for sampled depths
+    for z in z_available:
+        ax.axhline(z, color='grey', linewidth=0.4, linestyle=':', alpha=0.5)
+
+    # OGS reference band — orange solid fill + median line
+    if stats['has_reference']:
+        ax.fill_betweenx(depths, stats['p05_ogs'], stats['p95_ogs'],
+                         color='darkorange', alpha=0.35, zorder=2)
+        ax.plot(stats['median_ogs'], depths,
+                'o-', color='darkorange', lw=2, alpha=0.9,
+                label='OGS median [5%–95%]', zorder=4)
+
+    # surrogate band — purple solid fill + median line
+    ax.fill_betweenx(depths, stats['p05_surr'], stats['p95_surr'],
+                     color='purple', alpha=0.30, zorder=2)
+    ax.plot(stats['median_surr'], depths,
+            's--', color='purple', lw=2, alpha=0.9,
+            label='Surrogate median [5%–95%]', zorder=5)
+
+    ax.set_xlim(x_lim)
+    ax.set_xlabel(f"{output_qoi} Concentration ({qoi_unit})")
+    ax.set_ylabel("Depth [m]")
+    ax.set_title(f"Depth profile at t = {t_actual:.3g} yr  ({output_qoi})")
+    ax.legend(loc='lower right', fontsize=10)
+    ax.grid(True, alpha=0.3)
+
+
+def plot_depth_profile_gif(valid_y, y_pred, t_values_array, base_config, z_interest,
+                           output_qoi, n_init, output_dir, t=None,
+                           layers_colors=None, qoi_unit="mol/L",
+                           n_interp=8, fps=15, t_start=None):
+    """
+    Animated depth profile: the plume evolving over time as a smooth GIF.
+
+    Same visual style as plot_depth_profile. Consecutive requested time steps
+    are linearly interpolated (n_interp blended frames between each pair) so the
+    plume morphs smoothly rather than jumping. Axis limits are held fixed across
+    all frames.
+
+    Args:
+        t         : list of float, or None — time steps (years) to animate through;
+                    None = all available time steps. Frames are drawn in the given
+                    order, so pass an increasing list (e.g. profile_t).
+        n_interp  : int — interpolation frames inserted between each pair of time
+                    steps. Higher = smoother but slower / longer GIF.
+        fps       : int — playback frames per second. ~15 = medium speed.
+        t_start   : float or None — drop time steps before this value (used when
+                    t is None to skip early all-zero steps).
+
+    Returns:
+        list of Path: [gif_path] (single element), or [] if nothing to animate.
+    """
+    _reset_rcparams()
+    from matplotlib.animation import FuncAnimation, PillowWriter
+
+    if layers_colors is None:
+        layers_colors = LAYERS_COLORS
+
+    t_arr = np.asarray(t_values_array)
+
+    # resolve the list of key time steps to animate through
+    if t is None:
+        key_times = list(t_arr)
+        if t_start is not None:
+            key_times = [tv for tv in key_times if tv >= t_start]
+    elif np.isscalar(t):
+        key_times = [float(t)]
+    else:
+        key_times = [float(v) for v in t]
+
+    if len(key_times) < 2:
+        print("  plot_depth_profile_gif: need at least 2 time steps to animate — skipping.")
+        return []
+
+    z_available = sorted(
+        [z for z in z_interest if str(float(z)) in y_pred],
+        reverse=True
+    )
+    if not z_available:
+        print("  plot_depth_profile_gif: none of z_interest found in y_pred — skipping.")
+        return []
+
+    # snap each requested time to the nearest available index, then compute stats
+    key_idx   = [int(np.argmin(np.abs(t_arr - tv))) for tv in key_times]
+    key_stats = [_depth_profile_stats(valid_y, y_pred, z_available, ti) for ti in key_idx]
+    key_tact  = [float(t_arr[ti]) for ti in key_idx]
+
+    # global x limit so the axis never jumps between frames
+    x_max = 0.0
+    for s in key_stats:
+        x_max = max(x_max, s['p95_surr'].max())
+        if s['has_reference']:
+            x_max = max(x_max, s['p95_ogs'].max())
+    x_lim = (0, x_max * 1.5)
+
+    # build the full interpolated frame list: between each consecutive key pair
+    # we blend stats and the displayed time by a fraction f in [0, 1)
+    def _blend(a, b, f):
+        out = {'depths': a['depths'], 'has_reference': a['has_reference'] and b['has_reference']}
+        for k in ('median_surr', 'p05_surr', 'p95_surr'):
+            out[k] = (1 - f) * a[k] + f * b[k]
+        if out['has_reference']:
+            for k in ('median_ogs', 'p05_ogs', 'p95_ogs'):
+                out[k] = (1 - f) * a[k] + f * b[k]
+        else:
+            out['median_ogs'] = out['p05_ogs'] = out['p95_ogs'] = None
+        return out
+
+    frames = []   # list of (stats, t_actual)
+    for i in range(len(key_stats) - 1):
+        for j in range(n_interp):
+            f = j / n_interp
+            frames.append((_blend(key_stats[i], key_stats[i + 1], f),
+                           (1 - f) * key_tact[i] + f * key_tact[i + 1]))
+    frames.append((key_stats[-1], key_tact[-1]))   # final exact key frame
+
+    fig, ax = plt.subplots(figsize=(8, 10))
+
+    def _render(frame):
+        ax.clear()
+        stats, t_actual = frame
+        _draw_depth_profile_frame(
+            ax, stats, base_config, z_available, output_qoi, qoi_unit,
+            t_actual, x_lim=x_lim, layers_colors=layers_colors,
+        )
+        return ax.get_children()
+
+    anim = FuncAnimation(fig, _render, frames=frames, blit=False)
+
+    t_tag = f"{int(key_tact[0])}_{int(key_tact[-1])}"
+    path  = output_dir / f"depth_profile_anim_{output_qoi}_t{t_tag}_{n_init}TP.gif"
+    anim.save(path, writer=PillowWriter(fps=fps), dpi=100)
+    plt.close(fig)
+    print(f"  plot_depth_profile_gif: saved {path.name} "
+          f"({len(frames)} frames @ {fps} fps)")
+    return [path]
+
+
 def plot_surrogate_uncertainty(x_single, engine, t_values_array, z_interest,
-                               output_qoi, n_init, output_dir):
+                               output_qoi, n_init, output_dir, qoi_unit="mol/L"):
     """
     Evaluates the surrogate on a single input sample and plots the predicted
     mean concentration ± std (epistemic uncertainty from PCE) over time.
@@ -686,7 +838,7 @@ def plot_surrogate_uncertainty(x_single, engine, t_values_array, z_interest,
         ax.fill_between(t_yrs, mean - 2*std, mean + 2*std,
                         color='black', alpha=0.07, label='Surrogate ±2σ')
         ax.set_xlabel("Time [years]")
-        ax.set_ylabel("Concentration")
+        ax.set_ylabel(f"Concentration ({qoi_unit})")
         ax.set_title(f"Surrogate prediction uncertainty at z={float(z):.1f} m  ({output_qoi})")
         ax.legend()
         ax.set_xticks(np.arange(0, t_yrs.max() + 1e5, 1e5))

@@ -108,7 +108,7 @@ class SurrogateReader:
         print()
         return [r[0] for r in rows]
 
-    def __init__(self, engine_path, config_path=None):
+    def __init__(self, engine_path, config_path=None, qoi_unit="mol/L"):
         """
         Load the engine and read all metadata from it.
 
@@ -158,6 +158,8 @@ class SurrogateReader:
         if config_path is not None:
             with open(config_path) as f:
                 self.base_config = yaml.safe_load(f)
+
+        self.qoi_unit = qoi_unit
 
         # validation state — populated by load_validation() or forward_uq()
         self.X_val   = None   # input samples used for evaluation
@@ -514,7 +516,7 @@ class SurrogateReader:
         return _plots.plot_timeseries(
             self.valid_y, self.y_pred, self.t_values,
             self.base_config, z, self.output_qoi, self.n_train, d,
-            t_start=self.t_start
+            t_start=self.t_start, qoi_unit=self.qoi_unit
         )
 
     def plot_timeseries_grid(self, z_interest=None, output_dir=None):
@@ -541,7 +543,7 @@ class SurrogateReader:
         return _plots.plot_timeseries_grid(
             self.valid_y, self.y_pred, self.t_values,
             self.base_config, z, self.output_qoi, self.n_train, d,
-            t_start=self.t_start
+            t_start=self.t_start, qoi_unit=self.qoi_unit
         )
 
     def plot_sobol(self, z_interest=None, output_dir=None):
@@ -592,7 +594,8 @@ class SurrogateReader:
         return _plots.plot_distribution(
             self.valid_y, self.y_pred, self.t_values,
             z=z, t=_t,
-            output_qoi=self.output_qoi, n_init=self.n_train, output_dir=d
+            output_qoi=self.output_qoi, n_init=self.n_train, output_dir=d,
+            qoi_unit=self.qoi_unit
         )
 
     def plot_depth_profile(self, t=None, z_interest=None, output_dir=None):
@@ -622,7 +625,44 @@ class SurrogateReader:
         return _plots.plot_depth_profile(
             self.valid_y, self.y_pred, self.t_values,
             self.base_config, z, self.output_qoi, self.n_train, d,
-            t=t, t_start=self.t_start
+            t=t, t_start=self.t_start, qoi_unit=self.qoi_unit
+        )
+
+    def plot_depth_profile_gif(self, t=None, z_interest=None, output_dir=None,
+                               n_interp=8, fps=15):
+        """
+        Animated depth profile (GIF): the plume evolving smoothly over time.
+
+        Same style as plot_depth_profile; consecutive time steps are interpolated
+        so the plume morphs rather than jumping. Works with both validation data
+        (OGS + surrogate bands) and forward_uq() output (surrogate band only).
+
+        Args:
+            t          : list of float or None — time steps (years) to animate
+                         through, in increasing order; None = all available steps.
+            z_interest : list of float or None — defaults to all trained depths.
+            output_dir : str or Path or None.
+            n_interp   : int — blended frames between each pair of time steps
+                         (higher = smoother, longer GIF).
+            fps        : int — playback speed in frames per second (~15 = medium).
+
+        Returns:
+            list of Path — [gif_path] (single element).
+        """
+        self._check_plots_available()
+        self._require_prediction()
+        if self.base_config is None:
+            raise RuntimeError(
+                "base_config is not loaded. "
+                "Pass config_path when creating SurrogateReader."
+            )
+        z = z_interest if z_interest is not None else self.z_interest
+        d = self._resolve_output_dir(output_dir)
+        return _plots.plot_depth_profile_gif(
+            self.valid_y, self.y_pred, self.t_values,
+            self.base_config, z, self.output_qoi, self.n_train, d,
+            t=t, t_start=self.t_start, qoi_unit=self.qoi_unit,
+            n_interp=n_interp, fps=fps
         )
 
     def plot_surrogate_uncertainty(self, x_sample, z_interest=None, output_dir=None):
@@ -643,5 +683,6 @@ class SurrogateReader:
         d = self._resolve_output_dir(output_dir)
         return _plots.plot_surrogate_uncertainty(
             x_sample, self.engine, self.t_values,
-            z, self.output_qoi, self.n_train, d
+            z, self.output_qoi, self.n_train, d,
+            qoi_unit=self.qoi_unit
         )
