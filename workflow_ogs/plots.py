@@ -643,7 +643,7 @@ def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
         t_idx    = int(np.argmin(np.abs(t_arr - t_val)))
         t_actual = t_arr[t_idx]
 
-        stats = _depth_profile_stats(valid_y, y_pred, z_available, t_idx)
+        stats = _depth_profile_stats(valid_y, y_pred, z_available, t_idx, base_config)
 
         # zoom out x-axis by 50% beyond this frame's data maximum
         x_max = max(stats['p95_surr'].max(),
@@ -665,7 +665,7 @@ def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
     return saved
 
 
-def _depth_profile_stats(valid_y, y_pred, z_available, t_idx):
+def _depth_profile_stats(valid_y, y_pred, z_available, t_idx, base_config):
     """Median / 5% / 95% across samples for every depth at a single time index.
 
     Returns a dict with depths + surrogate bands and (if available) OGS bands.
@@ -805,8 +805,10 @@ def plot_depth_profile_gif(valid_y, y_pred, t_values_array, base_config, z_inter
         print("  plot_depth_profile_gif: need at least 2 time steps to animate — skipping.")
         return []
 
+    z_available = [z for z in z_interest if _get_key(z) in y_pred]
     z_available = sorted(
-        [z for z in z_interest if str(float(z)) in y_pred],
+        z_available,
+        key=lambda z: _get_numeric_depth(z, base_config) or 0.0,
         reverse=True
     )
     if not z_available:
@@ -815,7 +817,7 @@ def plot_depth_profile_gif(valid_y, y_pred, t_values_array, base_config, z_inter
 
     # snap each requested time to the nearest available index, then compute stats
     key_idx   = [int(np.argmin(np.abs(t_arr - tv))) for tv in key_times]
-    key_stats = [_depth_profile_stats(valid_y, y_pred, z_available, ti) for ti in key_idx]
+    key_stats = [_depth_profile_stats(valid_y, y_pred, z_available, ti, base_config) for ti in key_idx]
     key_tact  = [float(t_arr[ti]) for ti in key_idx]
 
     # global x limit so the axis never jumps between frames
