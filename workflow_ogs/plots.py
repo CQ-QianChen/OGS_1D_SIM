@@ -9,12 +9,16 @@ Functions:
     plot_surrogate_uncertainty – surrogate mean ± std for a single input sample over time
 """
 
+from pathlib import Path
 import numpy as np
 import matplotlib
 import matplotlib.pyplot as plt
 from matplotlib.patches import ConnectionPatch
 import seaborn as sns
 import pandas as pd
+
+# Shared house style; one file controls the look of every figure (see ogs.mplstyle)
+_STYLE_PATH = Path(__file__).resolve().parent / "ogs.mplstyle"
 
 
 # Default geological layer colours for the stratigraphic column
@@ -33,8 +37,19 @@ LAYERS_COLORS = {
 
 
 def _reset_rcparams():
-    """Reset matplotlib rcParams to defaults and disable LaTeX rendering."""
+    """Apply the shared OGS house style so every figure looks consistent.
+
+    Resets to matplotlib defaults first (so repeated calls are deterministic),
+    then layers ogs.mplstyle on top. LaTeX stays off — it isn't installed on the
+    server. If the style file is missing for any reason, plots still render with
+    plain defaults rather than crashing.
+    """
     matplotlib.rcParams.update(matplotlib.rcParamsDefault)
+    if _STYLE_PATH.exists():
+        try:
+            plt.style.use(str(_STYLE_PATH))
+        except Exception:
+            pass
     matplotlib.rcParams['text.usetex'] = False
 
 

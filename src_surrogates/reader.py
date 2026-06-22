@@ -30,6 +30,11 @@ except ImportError:
     _plots = None
 
 try:
+    import report as _report
+except ImportError:
+    _report = None
+
+try:
     from ogs_bvr_adapter import load_and_extract_data as _load_data
 except ImportError:
     _load_data = None
@@ -46,19 +51,22 @@ class SurrogateReader:
     @staticmethod
     def find_engines(search_dir):
         """
-        Scan search_dir recursively for .pkl engine files and print a numbered
-        table of what is available.
+        Scan search_dir recursively for engine_*.pkl files, group by the first
+        subdirectory (e.g. Setup1, Setup1_12_nodes, Setup2), and print a numbered
+        table showing method, QOI, node count, and training points.
 
-        Example
-        -------
-        SurrogateReader.find_engines("Setup1/surrogate_results/")
+        Pass the workflow_ogs root to see every setup at once:
+            SurrogateReader.find_engines(script_dir)
 
-        Output
-        ------
-        Available surrogates in Setup1/surrogate_results/:
-          1. engine_aPCE_FastARDExtended_I-129_500TP.pkl   [aPCE / FastARDExtended | I-129 | 500 TP]
-          2. engine_aPCE_FastARDExtended_I-129_2000TP.pkl  [aPCE / FastARDExtended | I-129 | 2000 TP]
+        Or point at a single Setup folder to filter:
+            SurrogateReader.find_engines(script_dir / 'Setup1')
+
+        Filename convention (new):  engine_{method}_{reg}_{qoi}_{N}N_{n}TP.pkl
+        Filename convention (old):  engine_{method}_{reg}_{qoi}_{n}TP.pkl
+        Both are parsed; old-format engines show '?N' for the node count.
         """
+        from collections import defaultdict
+
         search_path = Path(search_dir)
         pkls = sorted(search_path.rglob("engine_*.pkl"))
 
@@ -66,47 +74,51 @@ class SurrogateReader:
             print(f"No engine_*.pkl files found under {search_path}")
             return []
 
-        # regex: engine_{method}_{reg}_{qoi}_{n}TP  or  engine_{method}_{qoi}_{n}TP
-        _pat = re.compile(
-            r"^engine_"
-            r"(?P<method>[^_]+)"
-            r"(?:_(?P<reg>[^_]+(?:Extended)?))?"
-            r"_(?P<qoi>.+?)"
-            r"_(?P<n>\d+)TP$"
-        )
-
-        rows = []
-        for p in pkls:
-            stem = p.stem
-            m = re.match(
-                r"^engine_(?P<method>[A-Za-z]+)"       # e.g. aPCE
-                r"(?:_(?P<reg>[A-Za-z][A-Za-z0-9]*))*" # optional reg segments
-                r"_(?P<qoi>[A-Za-z0-9][A-Za-z0-9\-]*)" # QOI
-                r"_(?P<n>\d+)TP$",
-                stem
-            )
-            # Parse by splitting on _ and finding the trailing NTP token
-            parts = stem.split("_")  # ['engine', method, ..., qoi, 'NTP']
+        def _parse_stem(stem):
+            parts = stem.split("_")
             try:
-                # last part must be <digits>TP
-                assert parts[-1].endswith("TP") and parts[-2].isdigit() is False
-                n_tp   = int(parts[-1][:-2])
+                assert parts[-1].endswith("TP")
+                n_tp = int(parts[-1][:-2])
+                # New convention: second-to-last part is '<digits>N'
+                if re.match(r'^\d+N$', parts[-2]):
+                    n_nodes = int(parts[-2][:-1])
+                    qoi = parts[-3]
+                    reg = "_".join(parts[2:-3]) if len(parts) > 5 else ""
+                else:
+                    n_nodes = None
+                    qoi = parts[-2]
+                    reg = "_".join(parts[2:-2]) if len(parts) > 4 else ""
                 method = parts[1]
-                # collect middle segments: everything between method and last chunk
-                # the last part before NTP is qoi, middle parts are reg_method
-                qoi = parts[-2]
-                reg = "_".join(parts[2:-2]) if len(parts) > 4 else ""
             except Exception:
-                method, reg, qoi, n_tp = stem, "", "", "?"
-            rows.append((p, method, reg, qoi, n_tp))
+                method, reg, qoi, n_tp, n_nodes = stem, "", "", "?", None
+            return method, reg, qoi, n_tp, n_nodes
 
-        print(f"\nAvailable surrogates in {search_path}:")
-        for i, (p, method, reg, qoi, n_tp) in enumerate(rows, 1):
-            label_method = f"{method} / {reg}" if reg else method
-            label = f"[{label_method} | {qoi} | {n_tp} TP]"
-            print(f"  {i}. {p.name:<55} {label}")
-        print()
-        return [r[0] for r in rows]
+        # Group by the first path component below search_path (e.g. "Setup1")
+        groups = defaultdict(list)
+        for p in pkls:
+            try:
+                rel = p.relative_to(search_path)
+                group_key = rel.parts[0]
+            except ValueError:
+                group_key = "(other)"
+            groups[group_key].append((_parse_stem(p.stem), p))
+
+        print(f"\nAvailable surrogates under {search_path}:\n")
+        all_paths = []
+        counter = 1
+        for group_name in sorted(groups):
+            bar = "─" * max(1, 52 - len(group_name))
+            print(f"  {group_name} {bar}")
+            for (method, reg, qoi, n_tp, n_nodes), p in groups[group_name]:
+                label_method = f"{method}/{reg}" if reg else method
+                nodes_str    = f"{n_nodes}N" if n_nodes is not None else "?N"
+                label = f"[{label_method} | {qoi} | {nodes_str} | {n_tp} TP]"
+                print(f"    {counter}. {p.name:<58} {label}")
+                all_paths.append(p)
+                counter += 1
+            print()
+
+        return all_paths
 
     def __init__(self, engine_path, config_path=None, qoi_unit="mol/L"):
         """
@@ -191,12 +203,24 @@ class SurrogateReader:
         else:
             prefix = f"engine_{self.meta_model_type}_"
 
-        pattern = rf"^{re.escape(prefix)}(.+?)_\d+TP$"
+        # Optional hyperparameter tag at the very end, e.g. '_q05d5' or '_q05d4-5-6'.
+        qtag = r"(?:_q\d+d[\d-]+)?"
+
+        # Newest convention: ..._{qoi}_{N}N_{n}TP[_q..d..]
+        pattern_new = rf"^{re.escape(prefix)}(.+?)_\d+N_\d+TP{qtag}$"
+        m = re.match(pattern_new, stem)
+        if m:
+            return m.group(1)
+
+        # Old convention: ..._{qoi}_{n}TP[_q..d..]
+        pattern = rf"^{re.escape(prefix)}(.+?)_\d+TP{qtag}$"
         m = re.match(pattern, stem)
         if m:
             return m.group(1)
 
         fallback = re.sub(r'^engine_', '', stem)
+        fallback = re.sub(r'_q\d+d[\d-]+$', '', fallback)
+        fallback = re.sub(r'_\d+N_\d+TP$', '', fallback)
         fallback = re.sub(r'_\d+TP$', '', fallback)
         print(f"  Warning: could not parse QOI reliably from '{stem}'. "
               f"Using '{fallback}' — set self.output_qoi manually if wrong.")
@@ -382,6 +406,44 @@ class SurrogateReader:
         print("Forward UQ complete. Available plots: timeseries, Sobol heatmap, surrogate uncertainty.")
 
     # ------------------------------------------------------------------ #
+    #  Metric helpers                                                      #
+    # ------------------------------------------------------------------ #
+
+    def _masked_mean(self, arr):
+        """nanmean over the active time mask (t_start), if any."""
+        v = np.asarray(arr)
+        if self.t_mask is not None:
+            v = v[self.t_mask]
+        return np.nanmean(v)
+
+    def _metric_rows(self):
+        """Return (rows, mask_label). One row per output depth:
+        (key, r2, rmse, pearson_r, nse, mean_err, std_err), nanmean over t_mask."""
+        self._require_validation()
+        mask_label = (f"t >= {self.t_start:.3g} yr" if self.t_start is not None
+                      else "all time steps")
+        rows = []
+        for key in self.y_pred:
+            rows.append((
+                key,
+                self._masked_mean(self.metrics['r2'][key]),
+                self._masked_mean(self.metrics['rmse'][key]),
+                self._masked_mean(self.metrics['pearson_r'][key]),
+                self._masked_mean(self.metrics['nse'][key]),
+                self._masked_mean(self.metrics['mean_error'][key]),
+                self._masked_mean(self.metrics['std_error'][key]),
+            ))
+        return rows, mask_label
+
+    def _key_depth_label(self):
+        """The Opalinus Clay key depth (-225 m) if the surrogate covers it,
+        otherwise the first trained output."""
+        for k in self.out_names:
+            if abs(float(k) - (-225.0)) < 1e-6:
+                return k
+        return self.out_names[0]
+
+    # ------------------------------------------------------------------ #
     #  Plotting wrappers                                                   #
     # ------------------------------------------------------------------ #
 
@@ -400,28 +462,11 @@ class SurrogateReader:
         self._require_validation()
         d = self._resolve_output_dir(output_dir)
 
-        mask_label = (f"t >= {self.t_start:.3g} yr" if self.t_start is not None
-                      else "all time steps")
+        rows, mask_label = self._metric_rows()
 
         header = (f"{'Output':<20} {'R2':>8} {'RMSE':>12} "
                   f"{'Pearson-R':>12} {'NSE':>8} {'Mean Err':>12} {'Std Err':>10}")
         separator = "-" * len(header)
-
-        rows = []
-        for key in self.y_pred:
-            def _masked_mean(arr, _mask=self.t_mask):
-                v = np.asarray(arr)
-                if _mask is not None:
-                    v = v[_mask]
-                return np.nanmean(v)
-
-            r2        = _masked_mean(self.metrics['r2'][key])
-            rmse      = _masked_mean(self.metrics['rmse'][key])
-            nse       = _masked_mean(self.metrics['nse'][key])
-            pearson_r = _masked_mean(self.metrics['pearson_r'][key])
-            mean_err  = _masked_mean(self.metrics['mean_error'][key])
-            std_err   = _masked_mean(self.metrics['std_error'][key])
-            rows.append((key, r2, rmse, pearson_r, nse, mean_err, std_err))
 
         # --- txt ---
         depths_str = ', '.join(f"{z:.1f} m" for z in self.z_interest)
@@ -686,3 +731,84 @@ class SurrogateReader:
             z, self.output_qoi, self.n_train, d,
             qoi_unit=self.qoi_unit
         )
+
+    # ------------------------------------------------------------------ #
+    #  Report                                                              #
+    # ------------------------------------------------------------------ #
+
+    def build_report(self, output_dir=None, title=None):
+        """
+        Assemble a single self-contained report.html for this engine: a headline
+        metric, the metrics table, every plot/GIF found in output_dir embedded
+        inline, and the provenance read from the run manifest.
+
+        Call this AFTER the plots have been generated so they get picked up.
+        Works with or without validation data (forward-UQ runs just omit metrics).
+
+        Returns:
+            Path — the written report.html
+        """
+        if _report is None:
+            raise ImportError(
+                "report.py is not importable — make sure workflow_ogs/ is on sys.path."
+            )
+        d = self._resolve_output_dir(output_dir)
+
+        # --- run metadata ---
+        n_t = len(self.t_values) if self.t_values is not None else '?'
+        t_range = (f"{self.t_values[0]:.3g} – {self.t_values[-1]:.3g} yr"
+                   if self.t_values is not None else 'unknown')
+        meta = [
+            ("Method",          f"{self.meta_model_type} / {self.reg_method}"),
+            ("Output QoI",      f"{self.output_qoi}  [{self.qoi_unit}]"),
+            ("Training points", str(self.n_train)),
+            ("Depths",          ', '.join(f"{z:.1f} m" for z in self.z_interest)),
+            ("Time steps",      f"{n_t}  ({t_range})"),
+        ]
+
+        # --- headline cards + metrics table (validation only) ---
+        headline, metrics_table = [], None
+        if self.metrics is not None:
+            rows, mask_label = self._metric_rows()
+            metrics_table = {
+                "caption": f"Validation metrics (nanmean over {mask_label})",
+                "header": ["Depth", "R²", "RMSE", "Pearson-R", "NSE", "Mean Err", "Std Err"],
+                "rows": [[k, f"{r2:.4f}", f"{rmse:.3e}", f"{pr:.4f}",
+                          f"{nse:.4f}", f"{me:.3e}", f"{se:.3e}"]
+                         for (k, r2, rmse, pr, nse, me, se) in rows],
+            }
+            r2_by_key = {r[0]: r[1] for r in rows}
+            key = self._key_depth_label()
+            r2_all = float(np.nanmean([r[1] for r in rows]))
+            if key in r2_by_key:
+                headline.append((f"R² @ {key} m", f"{r2_by_key[key]:.3f}",
+                                 r2_by_key[key] >= 0.9))
+            headline.append(("mean R² (all depths)", f"{r2_all:.3f}", r2_all >= 0.9))
+            if 'P95' in self.metrics:
+                cov = float(np.nanmean([self._masked_mean(self.metrics['P95'][k])
+                                        for k in self.y_pred]))
+                headline.append(("95% CI coverage", f"{cov:.0f}%", cov >= 90))
+        else:
+            headline.append(("Mode", "forward UQ", None))
+            headline.append(("Validation data", "none", None))
+
+        # --- provenance from the manifest written by stage 2 ---
+        provenance = None
+        try:
+            from experiment import read_manifest
+            provenance = read_manifest(self.engine_path)
+        except Exception:
+            provenance = None
+
+        context = {
+            "title": title or f"Surrogate report — {self.output_qoi}",
+            "subtitle": self.engine_path.stem,
+            "meta": meta,
+            "headline": headline,
+            "metrics_table": metrics_table,
+            "provenance": provenance,
+        }
+        images = _report.collect_images(d)
+        out_path = _report.build_html(context, images, d / "report.html")
+        print(f"Report written to: {out_path}")
+        return out_path

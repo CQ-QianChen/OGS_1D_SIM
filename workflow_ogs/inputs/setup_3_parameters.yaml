@@ -1,4 +1,4 @@
-# Uncertain parameters for Setup 2 (Geometry units and material properties)
+# Uncertain parameters for Setup 3 (geometry units + material + nuclide properties)
 units:
   Jurassic_Middle_sequence2_bottom:
     - -100

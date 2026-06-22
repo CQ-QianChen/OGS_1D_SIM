@@ -1,17 +1,5 @@
-# Uncertain parameters for Setup 1 (Material properties only)
+# Uncertain parameters for Setup 2 (material + nuclide properties, 3-layer subset of Setup 1)
 medium_properties:
-  Quaternary:
-    - intrinsic_permeability
-    - porosity
-  Tertiary:
-    - intrinsic_permeability
-    - porosity
-  Jurassic_Upper:
-    - intrinsic_permeability
-    - porosity
-  Jurassic_Middle_sequence1:
-    - intrinsic_permeability
-    - porosity
   Jurassic_Middle_sequence2:
     - intrinsic_permeability
     - porosity
@@ -19,35 +7,10 @@ medium_properties:
     - intrinsic_permeability
     - porosity
   Jurassic_Lower_sequence1:
-    - intrinsic_permeability
-    - porosity
-  Jurassic_Lower_sequence2:
-    - intrinsic_permeability
-    - porosity
-  Keuper_sequence3:
-    - intrinsic_permeability
-    - porosity
-  Muschelkalk_Lower:
     - intrinsic_permeability
     - porosity
 
 nuclide_properties:
-  Quaternary:
-    I-129:
-      - effective_diffusion_coefficient
-      - accessible_porosity
-  Tertiary:
-    I-129:
-      - effective_diffusion_coefficient
-      - accessible_porosity
-  Jurassic_Upper:
-    I-129:
-      - effective_diffusion_coefficient
-      - accessible_porosity
-  Jurassic_Middle_sequence1:
-    I-129:
-      - effective_diffusion_coefficient
-      - accessible_porosity
   Jurassic_Middle_sequence2:
     I-129:
       - effective_diffusion_coefficient
@@ -57,18 +20,6 @@ nuclide_properties:
       - effective_diffusion_coefficient
       - accessible_porosity
   Jurassic_Lower_sequence1:
-    I-129:
-      - effective_diffusion_coefficient
-      - accessible_porosity
-  Jurassic_Lower_sequence2:
-    I-129:
-      - effective_diffusion_coefficient
-      - accessible_porosity
-  Keuper_sequence3:
-    I-129:
-      - effective_diffusion_coefficient
-      - accessible_porosity
-  Muschelkalk_Lower:
     I-129:
       - effective_diffusion_coefficient
       - accessible_porosity
