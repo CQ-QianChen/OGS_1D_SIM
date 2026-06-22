@@ -47,46 +47,51 @@ for p in [str(script_dir), str(script_dir.parent)]:
 
 from src_surrogates.reader import SurrogateReader
 
-# %% 1b. Discover available engine files (optional helper — run this cell first)
-SurrogateReader.find_engines(script_dir / 'Setup1' / 'surrogate_results')
+# %% 1b. (optional) browse every engine on disk. Not needed — the engine path is
+# derived from the experiment below. Uncomment if you want to look around:
+# SurrogateReader.find_engines(script_dir)
 
-# %% 2. User Configuration + Load surrogate + Load/generate data  ← only edit the config section
+# %% 2. Choose the experiment — the SAME yaml stages 1 & 2 used. Nothing else to
+# edit here: engine path, validation data, config, depths, time steps and all
+# plot options come from that one file's `surrogate:` and `plots:` blocks.
 # ─────────────────────────────────────────────────────────────────────────────
-#engine_path     = script_dir / 'Setup1' / 'surrogate_results' / 'aPCE_FastARDExtended_I-129_2000TP' / 'engine_aPCE_FastARDExtended_I-129_2000TP.pkl'
-engine_path   = script_dir / 'Setup1_12_nodes' / 'surrogate_results' / 'aPCE_FastARDExtended_I-129_2000TP' / 'engine_aPCE_FastARDExtended_I-129_2000TP.pkl'
-validation_path = script_dir / 'Setup1' / 'model_results' / 'samples_500_seed21_random.npz'  # set None to skip  and do forward UQ instead
-config_path     = script_dir / 'inputs' / 'config_python_bc.yaml'
-output_dir      = engine_path.parent
-
-qoi_unit  = "mol/L"            # concentration unit shown on all plot axes
-z_interest = [-100.0, -225.0]   # depths to plot — must be a subset of the trained depths
-# z_interest = [-25.0, -50.0, -75.0, -100.0, -125.0, -151.0, -175.0, -200.0, -225.0,
-#               -250.0, -285.0, -305.0, -350.0, -400.0, -450.0, -500.0, -550.0, -585.0]  # allnodes
-scatter_t  = None       # time (years) for the scatter plot; None = last time step
-dist_z     = None       # depth(s) for distribution subplots; None = use z_interest
-                        # can be a list, e.g. [-100.0, -225.0]
-dist_t     = [500000, 1000000]       # time(s) for distribution subplots; None = use profile_t
-                        # can be a list, e.g. [100000, 500000, 1000000, 2000000]
-t_start    = 100000     # skip early time steps in metrics + plots (e.g. t_start=10000)
-                        # set to None to use all time steps
-profile_t  = [10000, 30000, 50000, 100000, 200000, 500000, 700000, 1000000]     # time(s) for the depth profile plot; None = last time step
-                        # can also be a list, e.g. [500000, 1000000]
-                        #0 – 90	0, 10, 20, 30, 40, 50, 60, 70, 80, 90
-#100 – 900	100, 200, 300, 400, 500, 600, 700, 800, 900
-#1,000 – 9,000	1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000
-#10,000 – 90,000	10000, 20000, 30000, 40000, 50000, 60000, 70000, 80000, 90000
-#100,000 – 1,000,000	100000, 200000, 300000, 400000, 500000, 600000, 700000, 800000, 900000, 1,000,000
-
-gif_t      = profile_t       # time steps for the animated depth-profile GIF;
-                        # None = all available steps. Pass an increasing list,
-                        # e.g. [1000, 50000, 100000, 500000, 1000000]
-gif_n_interp = 10        # blended frames between each pair of steps (smoothness)
-gif_fps      = 15       # GIF playback speed (~15 = medium)
+from experiment import Experiment
+EXPERIMENT = "setup2_n1000.yaml"
 # ─────────────────────────────────────────────────────────────────────────────
+
+exp = Experiment.load(EXPERIMENT)
+print(exp.describe())
+exp.require_engine()
+
+# Derived inputs — no hand-typed paths or naming conventions to get wrong
+engine_path     = exp.engine_path
+validation_path = exp.validation_path          # None -> forward UQ instead
+config_path     = exp.config_path
+output_dir      = exp.surrogate_results_dir
+
+# Plot options, read straight from the experiment's `plots:` block
+_P           = exp.plots
+qoi_unit     = _P.get("qoi_unit", "mol/L")
+z_interest   = _P.get("z_interest") or exp.z_interest   # depths to plot — must be a subset of the trained depths
+scatter_t    = _P.get("scatter_t")        # time (years) for the scatter plot; None = last time step
+dist_z       = _P.get("dist_z")          # depth(s) for distribution subplots; None = use z_interest
+                                          # can be a list, e.g. [-100.0, -225.0]
+dist_t       = _P.get("dist_t")          # time(s) for distribution subplots; None = use profile_t
+                                          # can be a list, e.g. [100000, 500000, 1000000]
+t_start      = _P.get("t_start")         # skip early time steps in metrics + plots; None = use all time steps
+profile_t    = _P.get("profile_t")       # time(s) for the depth profile plot; None = last time step
+                                          # can be a list, e.g. [500000, 1000000]
+_gif         = _P.get("gif") or {}
+gif_t        = _gif.get("t", profile_t)  # time steps for the animated depth-profile GIF; None = all available
+gif_n_interp = _gif.get("n_interp", 10)  # blended frames between each pair of steps (smoothness)
+gif_fps      = _gif.get("fps", 6)        # GIF playback speed (~15 = medium)
 
 reader = SurrogateReader(engine_path, config_path=config_path, qoi_unit=qoi_unit)
 
-if validation_path is not None:
+# Guard: the depths you ask to plot must be a subset of the engine's trained depths.
+Experiment.validate_subset(z_interest, reader.z_interest, label="depth")
+
+if validation_path is not None and Path(validation_path).exists():
     reader.load_validation(validation_path, t_start=t_start)
 else:
     # No OGS validation set: generate prior samples and evaluate the surrogate.
@@ -154,5 +159,12 @@ for path in reader.plot_surrogate_uncertainty(
         output_dir=output_dir):
     print(f"  Saved: {path}")
     _show(path)
+
+# %% 11. Build the self-contained HTML report (collects all plots above)
+# One portable file you can open in a browser or email to your supervisor:
+# headline metric + metrics table + every plot/GIF inline + provenance.
+print("\nBuilding HTML report...")
+report_path = reader.build_report(output_dir=output_dir)
+print(f"  Open in a browser: {report_path}")
 
 # %%

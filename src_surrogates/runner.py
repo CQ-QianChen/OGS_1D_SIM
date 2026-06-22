@@ -245,7 +245,8 @@ def train_surrogate(
 
     # 7. Save the trained engine
     reg_method   = getattr(meta_model_opts, 'pce_reg_method', '')
-    run_name     = f"{meta_model_opts.meta_model_type}{'_' + reg_method if reg_method else ''}_{output_qoi}_{n_init}TP"
+    n_nodes      = len(engine.out_names)
+    run_name     = f"{meta_model_opts.meta_model_type}{'_' + reg_method if reg_method else ''}_{output_qoi}_{n_nodes}N_{n_init}TP"
     output_path  = results_folder / 'surrogate_results' / run_name
     output_path.mkdir(parents=True, exist_ok=True)
     engine_file  = output_path / f"engine_{run_name}.pkl"

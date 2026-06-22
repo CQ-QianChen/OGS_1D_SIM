@@ -19,80 +19,59 @@ for path in [script_dir_str, project_root_str]:
     if path not in sys.path:
         sys.path.append(path)
 
-from bayesvalidrox import PCE, GPEGPy, ExpDesigns
 from src_surrogates import train_surrogate
+from experiment import Experiment
 
-# %% 2. Configure Setup Paths
-parameters_path = script_dir / "inputs" / "setup_1_parameters.yaml"
-config_path = script_dir / "inputs" / "config_python_bc.yaml"
-results_folder = script_dir / "Setup1"          # 2-node surrogate (original)
-# results_folder = script_dir / "Setup1_allnodes"  # dense-node surrogate — uncomment to train
+# %% 2. Configure: choose the experiment (same yaml stage 1 used to make the data)
+# Every path, size, seed, method, depth list and PCE option is read from this one
+# file — nothing is re-typed here, so this stage cannot disagree with stage 1.
+EXPERIMENT = "setup2_n1000.yaml"
 
-# ADDED: training/validation dataset settings — must match what was used in run_sampling.py
-train_size, train_method, train_seed = 2000, 'sobol', 21
-val_size,   val_method,   val_seed   = 500, 'random', 21
+exp = Experiment.load(EXPERIMENT)
+print(exp.describe())
 
-# Auto-builds .npz filename; override manually if your file uses a different extension (e.g. .npy)
-# training_path and validation_path always point to Setup1/model_results — the npz data is shared,
-# only the surrogate output goes into results_folder / 'surrogate_results'
-training_path   = script_dir / "Setup1" / 'model_results' / f'samples_{train_size}_seed{train_seed}_{train_method}.npz'
-validation_path = script_dir / "Setup1" / 'model_results' / f'samples_{val_size}_seed{val_seed}_{val_method}.npz'
+# Friendly stop if stage 1 hasn't produced the training data this experiment needs.
+exp.require_training_data()
 
-
-# %% 3. Define Metamodel Options
-meta_model_opts = lambda inputs: PCE(
-    input_obj=inputs,  # Runner function will automatically generate and bind the input space
-    meta_model_type="aPCE",
-    pce_reg_method="FastARDExtended",   # 'OLS' or 'FastARDExtended'
-    pce_q_norm=0.5,
-    pce_deg=[4]
-)
-
-# %% 4. Define Experimental Design Options
-# Using a lambda to delay initialization until the input space is constructed by the runner.
-# This gives the user full control to set up standard training or active learning (sequential design).
-exp_design_opts = lambda inputs: ExpDesigns(
-    input_object=inputs,
-    sampling_method='user' if training_path is not None else 'sobol',
-    n_init_samples=train_size,
-    
-    # # For sequential design (active learning), uncomment and configure options below:
-    # n_max_samples=501,
-    # tradeoff_scheme='exploit_only',
-    # explore_method='random',
-    # n_candidates=1000,
-    # n_cand_groups=2,
-    # exploit_method="VarOptDesign",
-    # util_func="ALM"
-)
+# %% 3-4. Metamodel + experimental-design options (built from the experiment)
+# For sequential design (active learning) edit surrogate.* in the yaml or replace
+# exp.build_exp_design_opts(...) with a custom ExpDesigns lambda.
+meta_model_opts = exp.build_meta_model_opts()
+exp_design_opts = exp.build_exp_design_opts(exp.training_path)
 
 # %% 5. Train the Metamodel
-# We omit rock_data_dir and nuclide_data_dir to use package default relative paths:
-# (rock_data_dir="../data/rock_data", nuclide_data_dir="../data/nuclide_data")
 engine = train_surrogate(
     meta_model_opts=meta_model_opts,
     exp_design_opts=exp_design_opts,
-    parameters_path=parameters_path,
-    config_path=config_path,
-    results_folder=results_folder,
-    training_path=training_path,
-    validation_path=validation_path,
-    output_qoi="I-129", # "I-129" or 'I-129Flux'
-    z_interest=[-100.0, -225.0],          # 2 nodes — original Setup1
-    # z_interest=[                        # dense nodes — use with Setup1_allnodes
-    #     -25.0,  -50.0,  -75.0, -100.0, -125.0,
-    #    -151.0, -175.0, -200.0, -225.0, -250.0,
-    #    -285.0, -305.0, -350.0, -400.0, -450.0,
-    #    -500.0, -550.0, -585.0,
-    # ],
-    t_interest=None, # [1000000.0], 
-    parallel=True,
-    verbose=True
+    parameters_path=exp.parameters_path,
+    config_path=exp.config_path,
+    results_folder=exp.surrogate_setup_dir,
+    training_path=exp.training_path,
+    validation_path=exp.validation_path,   # None if the experiment has no val set
+    output_qoi=exp.output_qoi,
+    z_interest=exp.z_interest,
+    t_interest=exp.t_interest,
+    parallel=exp.surrogate.get("parallel", True),
+    verbose=True,
 )
 
-print("Surrogate training template run completed successfully!")
+# %% 6. Drop a manifest receipt next to the engine (provenance + chain to stage 1)
+from experiment import read_manifest
+_train_man = read_manifest(exp.training_path)
+exp.write_manifest(exp.engine_path, stage="surrogate", extra={
+    "kind": "engine",
+    "run_name": exp.run_name,
+    "output_qoi": exp.output_qoi,
+    "z_interest": exp.z_interest,
+    "t_interest": exp.t_interest,
+    "train": {"size": exp.train.size, "method": exp.train.method, "seed": exp.train.seed},
+    "trained_on": {
+        "file": str(exp.training_path),
+        "config_hash": (_train_man or {}).get("config_hash"),
+    },
+})
 
-# TODO: Evaluate engine in validaton data, if available (in here or in another script)
-# TODO: evaluate engine in generated samples
-# TODO: Plots with validation results/generated samples. 
+print(f"\nSurrogate training complete -> {exp.engine_path}")
+
+
 # %%

@@ -39,132 +39,98 @@ for path in [script_dir_str, project_root_str]:
 
 from ogs_model.sampling_fun import sample_parameters
 from ogs_model.model_fun import run_model
+from experiment import Experiment   # single source of truth for all settings
 
-# %% User configuration inputs 
-# Config file path relative to this script
-config_yaml = script_dir / "inputs" / "config_python_bc.yaml"
+# %% User configuration inputs
+# The ONLY thing to choose here is which experiment to run. Everything else
+# (setup, sizes, seeds, methods, output paths) is read from that one yaml file
+# in experiments/, so stages 1-3 can never drift out of sync.
+EXPERIMENT = "setup2_n1000.yaml"
 
-# Folder to save results. If None, it will create a folder based on the configuration of the uncertain parameters.
-results_folder = None
+exp = Experiment.load(EXPERIMENT)
+print(exp.describe())
 
-# Folders to run/save the individual parallel simulations. Can be strings or pathlib Path objects.
-# Defaults are set to the original locations.
-model_base_dir = script_dir.parent / "model" / "material_geometry_sampling_batch_runs"
-output_base_dir = script_dir.parent / "results" / "material_geometry_sampling_batch_runs"
-
-# Whether to clean up (delete) individual simulation files after reading them to save space.
-cleanup = True
-
-# Training set settings
-sample_size = 2000
-sampling_method = 'sobol'  # Options: 'random', 'sobol', or 'latin_hypercube'
-seed = 21
-
-# ADDED: validation set settings — set val_sample_size to None to skip validation set generation
-val_sample_size = 500       
-val_sampling_method = 'random'  
-val_seed = 21               
-
-# %% Load uncertain parameters configuration
-# Choose which setup parameters to load: 'setup_1_parameters.yaml' (without units) or 'setup_2_parameters.yaml' (with units)
-parameters_yaml = script_dir / "inputs" / "setup_1_parameters.yaml"
-
-print(f"Loading uncertain parameters configuration from: {parameters_yaml}")
-with open(parameters_yaml, "r") as f:
+# %% Load uncertain parameters + base configuration (paths derived from the experiment)
+print(f"\nLoading uncertain parameters from: {exp.parameters_path}")
+with open(exp.parameters_path, "r") as f:
     uncertain_parameters = yaml.safe_load(f)
 
-# %% Load configuration file 
-print(f"Loading base configuration from: {config_yaml}")
-with open(config_yaml, "r") as f:
+print(f"Loading base configuration from: {exp.config_path}")
+with open(exp.config_path, "r") as f:
     config = yaml.safe_load(f)
 
-# Keep a clean copy of the configuration
-final_config = copy.deepcopy(config)
+results_folder = exp.model_results_dir
+results_folder.mkdir(parents=True, exist_ok=True)
 
-# %% Generate parameter samples 
-print(f"Generating {sample_size} samples using method: '{sampling_method}' (seed={seed})...")
-input_uncertain_parameters = sample_parameters(
-    sample_size=sample_size, 
-    uncertain_parameters=uncertain_parameters, 
-    sampling_method=sampling_method,
-    seed=seed
-)
 
-# %% Display generated sample information 
-print("\nGenerated Sample Parameter Keys:")
-print(input_uncertain_parameters.keys())
+def _count_samples(output_model):
+    """Best-effort count of how many samples actually produced output."""
+    try:
+        nuclide = next(iter(output_model.values()))
+        series = next(iter(nuclide.values()))
+        return len(series)
+    except Exception:
+        return None
 
-# Print a quick preview of geometry and material properties samples
-if "units" in input_uncertain_parameters:
-    print("\nGeometry Samples Preview (first 3 values):")
-    for layer, samples in input_uncertain_parameters["units"].items():
-        print(f"  {layer}: {samples[:3]}")
 
-if "material_properties" in input_uncertain_parameters:
-    print("\nMaterial Properties Preview for Tertiary (first 3 values):")
-    tertiary_props = input_uncertain_parameters["material_properties"].get("Tertiary", {})
-    for prop_name, samples in tertiary_props.items():
-        print(f"  Tertiary_{prop_name}: {samples[:3]}")
-
-# %% Run model 
-output_model = run_model(sampled_parameters=input_uncertain_parameters, 
-                        quantity_of_interests=["I-129", "I-129Flux"], sample_size=sample_size,
-                        final_config=final_config, 
-                        uncertain_parameters=uncertain_parameters, 
-                        parallel=True,
-                        model_base_dir=model_base_dir,
-                        output_base_dir=output_base_dir,
-                        cleanup=cleanup)
-
-# %% Save the structured dictionaries to files
-if results_folder is None:
-    if 'units' in uncertain_parameters:
-        results_folder = script_dir / 'Setup2' / 'model_results'
-    else:
-        results_folder = script_dir / 'Setup1' / 'model_results'
-
-if not results_folder.exists():
-    results_folder.mkdir(parents=True)
-
-# # 1. Save inputs and outputs as separate .npy files (easiest to read/load individually)
-# save_file_inputs = results_folder / f"samples_{sample_size}_seed{seed}_{sampling_method}.npy"
-# save_file_outputs = results_folder / f"outputs_{sample_size}_seed{seed}_{sampling_method}.npy"
-
-# print(f"\nSaving generated samples to: {save_file_inputs}")
-# np.save(save_file_inputs, input_uncertain_parameters)
-
-# print(f"Saving simulation outputs to: {save_file_outputs}")
-# np.save(save_file_outputs, output_model)
-# print("Data saved successfully.")
-
-# 2. Alternatively, to save both in a single compressed .npz file (lighter and keeps them grouped):
-save_file_npz = results_folder / f"samples_{sample_size}_seed{seed}_{sampling_method}.npz"
-np.savez_compressed(save_file_npz, inputs=input_uncertain_parameters, outputs=output_model)
-print(f'Saved data to: {save_file_npz}')
-
-# ADDED: generate and save validation set after training set; skipped if val_sample_size is None
-if val_sample_size is not None:
-    print(f"\nGenerating {val_sample_size} validation samples using method: '{val_sampling_method}' (seed={val_seed})...")
-    val_uncertain_parameters = sample_parameters(  # ADDED
-        sample_size=val_sample_size,
+def sample_and_run(sample_set, role):
+    """Sample parameters, run OGS, save the .npz, and drop a manifest receipt."""
+    print(f"\n[{role}] Generating {sample_set.size} samples "
+          f"using '{sample_set.method}' (seed={sample_set.seed})...")
+    sampled = sample_parameters(
+        sample_size=sample_set.size,
         uncertain_parameters=uncertain_parameters,
-        sampling_method=val_sampling_method,
-        seed=val_seed
+        sampling_method=sample_set.method,
+        seed=sample_set.seed,
     )
-    val_output_model = run_model(  # ADDED
-        sampled_parameters=val_uncertain_parameters,
-        quantity_of_interests=["I-129", "I-129Flux"],
-        sample_size=val_sample_size,
+
+    if role == "train":
+        # Quick preview so the user can eyeball the draw before the long OGS run
+        print("Generated Sample Parameter Keys:", list(sampled.keys()))
+        if "units" in sampled:
+            print("Geometry samples preview (first 3):")
+            for layer, vals in sampled["units"].items():
+                print(f"  {layer}: {vals[:3]}")
+        if "material_properties" in sampled:
+            tertiary = sampled["material_properties"].get("Tertiary", {})
+            if tertiary:
+                print("Material preview for Tertiary (first 3):")
+                for prop, vals in tertiary.items():
+                    print(f"  Tertiary_{prop}: {vals[:3]}")
+
+    output_model = run_model(
+        sampled_parameters=sampled,
+        quantity_of_interests=exp.qois,
+        sample_size=sample_set.size,
         final_config=copy.deepcopy(config),
         uncertain_parameters=uncertain_parameters,
         parallel=True,
-        model_base_dir=model_base_dir,
-        output_base_dir=output_base_dir,
-        cleanup=cleanup
+        model_base_dir=exp.model_base_dir,
+        output_base_dir=exp.output_base_dir,
+        cleanup=exp.cleanup,
     )
-    val_file_npz = results_folder / f"samples_{val_sample_size}_seed{val_seed}_{val_sampling_method}.npz"  # ADDED
-    np.savez_compressed(val_file_npz, inputs=val_uncertain_parameters, outputs=val_output_model)  # ADDED
-    print(f'Saved validation data to: {val_file_npz}')  # ADDED
+
+    out_path = results_folder / sample_set.filename
+    np.savez_compressed(out_path, inputs=sampled, outputs=output_model)
+    n_ok = _count_samples(output_model)
+    exp.write_manifest(out_path, stage=f"sampling/{role}", extra={
+        "kind": "model_results",
+        "role": role,
+        "sampling": {"size": sample_set.size, "method": sample_set.method, "seed": sample_set.seed},
+        "qois": exp.qois,
+        "n_requested": sample_set.size,
+        "n_succeeded": n_ok,
+        "n_failed": None if n_ok is None else sample_set.size - n_ok,
+    })
+    print(f"[{role}] Saved {out_path}  ({n_ok}/{sample_set.size} samples)")
+    return sampled, output_model
+
+
+# %% Run the training set (and validation set, if the experiment defines one)
+input_uncertain_parameters, output_model = sample_and_run(exp.train, "train")
+
+if exp.val is not None:
+    sample_and_run(exp.val, "val")
 
 # %% 
 from ogs_bvr_adapter import change_output_format, get_output_at_z
@@ -274,5 +240,7 @@ for actual_z in x_of_interest:
     # plt.tight_layout()
     plt.tight_layout(w_pad=2.0)
     plt.subplots_adjust(wspace=0.35) # Bring plots closer together
-    plt.show()
+    preview_path = results_folder.parent / f"sampling_preview_z{abs(int(actual_z))}.png"  # Setup{SETUP}/...
+    plt.savefig(preview_path, dpi=150, bbox_inches='tight')
+    print(f"Saved preview plot to: {preview_path}")
 # %%

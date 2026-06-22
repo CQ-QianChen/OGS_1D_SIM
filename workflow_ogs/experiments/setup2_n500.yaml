@@ -1,0 +1,43 @@
+# ============================================================================
+# One experiment = one config, shared by all three stages.
+# Edit values HERE, never in the scripts. The scripts derive every path and
+# filename from this file, so the stages can never disagree.
+#
+#   stage 1  run_sampling.py            reads: setup, qois, sampling
+#   stage 2  surrogate_run_template.py  reads: setup, sampling, surrogate
+#   stage 3  surrogate_read_template.py reads: surrogate, plots
+# ============================================================================
+
+setup: 2                          # -> inputs/setup_2_parameters.yaml, Setup2/
+qois: [I-129, I-129Flux]          # quantities simulated by OGS in stage 1
+node_tag: null                    # surrogate goes to Setup{setup}{_node_tag}; null -> Setup{setup}
+
+# ---- stage 1: parameter sampling + OGS runs --------------------------------
+sampling:
+  cleanup: true                   # delete per-sample scratch dirs after reading
+  train: {size: 500, method: sobol,  seed: 21}
+  val:   {size: 100, method: random, seed: 21}   # set to null to skip validation set
+
+# ---- stage 2: surrogate training -------------------------------------------
+surrogate:
+  output_qoi: I-129               # which QoI to build the surrogate for (one of `qois`)
+  type: aPCE
+  reg_method: FastARDExtended     # or OLS
+  q_norm: 0.5
+  degree: [5]
+  parallel: true
+  t_interest: null                # null -> all time steps
+  z_interest:                     # depths the surrogate is trained on
+    [-50.0, -75.0, -100.0, -125.0, -151.0, -175.0,
+     -200.0, -225.0, -250.0, -285.0, -305.0, -350.0]
+
+# ---- stage 3: reading + plotting -------------------------------------------
+plots:
+  qoi_unit: mol/L
+  z_interest: [-100.0, -225.0]    # subset of trained depths to plot; null -> all trained
+  scatter_t: null                 # null -> last time step
+  dist_z: null                    # null -> use plots.z_interest
+  dist_t: [500000, 1000000]
+  t_start: 100000                 # skip early time steps in metrics + plots; null -> all
+  profile_t: [10000, 30000, 50000, 100000, 200000, 500000, 700000, 1000000]
+  gif: {n_interp: 10, fps: 8}     # animated depth profile uses profile_t for its frames
