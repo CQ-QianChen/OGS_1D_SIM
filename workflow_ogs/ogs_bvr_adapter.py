@@ -33,6 +33,7 @@ Output Format:
 import numpy as np
 import sys
 from pathlib import Path
+import yaml
 
 # Resolve paths dynamically relative to this script directory
 current_dir = Path(__file__).resolve().parent
@@ -46,6 +47,7 @@ for path in [str(project_root), str(surrogate_tests_dir)]:
 # from ogs_model.model_fun import run_model  # original — moved to function body (see below)
 from ogs_model.sampling_fun import combine_sampled_material_parameters
 from src_surrogates import prepare_data
+from src_surrogates.scaling import scale_data
 
 
 def array_to_dict(xx, param_names, uncertain_parameters):
@@ -181,24 +183,41 @@ def ogs_bvr_adapter(xx, **kwargs):
         model_base_dir=model_base_dir,
         output_base_dir=output_base_dir
     )
-    
     # 3. Format output for BVR
-    # First, convert OGS raw results to standard format:
-    # final_output: {nuclide: {t_yrs: array(n_samples, n_z)}}
-    final_output, z_values_array, t_values_array = change_output_format(raw_results, save_name=None)
-    
-    # Extract quantity of interest using our local helper
-    data_dict, x_values = extract_qoi_data(
-        final_output=final_output,
-        z_values_array=z_values_array,
-        t_values_array=t_values_array,
-        nuclide=default_qoi,
-        z_interest=z_interest,
-        t_interest=t_interest,
-        expected_t_values=expected_t_values
-    )
+    is_geometry_varying = ("units" in sampled_parameters)
+    if is_geometry_varying:
+        data_dict, x_values = interpolate_geometry_varying_data(
+            outputs_dict=raw_results,
+            inputs_dict=sampled_parameters,
+            final_config=final_config,
+            output_qoi=default_qoi,
+            z_interest=z_interest,
+            t_interest=t_interest,
+            expected_t_values=expected_t_values
+        )
+    else:
+        # First, convert OGS raw results to standard format:
+        # final_output: {nuclide: {t_yrs: array(n_samples, n_z)}}
+        final_output, z_values_array, t_values_array = change_output_format(raw_results, save_name=None)
+        
+        # Extract quantity of interest using our local helper
+        data_dict, x_values = extract_qoi_data(
+            final_output=final_output,
+            z_values_array=z_values_array,
+            t_values_array=t_values_array,
+            nuclide=default_qoi,
+            z_interest=z_interest,
+            t_interest=t_interest,
+            expected_t_values=expected_t_values
+        )
     
     out_dict = {"x_values": x_values}
+    
+    # Apply target scaling/transformation if present in kwargs
+    transform_config = kwargs.get("transform_config", None)
+    if transform_config is not None:
+        data_dict = scale_data(data_dict, transform_config)
+        
     out_dict.update(data_dict)
     
     return out_dict
@@ -381,6 +400,60 @@ def align_time_series(val, t_values_array, expected_t_values):
     return aligned_val
 
 
+def resolve_boundary_z(z_name, sample_units):
+    """
+    Resolves a boundary name to the sample-specific depth dynamically.
+
+    Args:
+        z_name (str): The name of the boundary (e.g. 'Opalinus_Clay_bottom').
+        sample_units (dict): Mapping from layer boundary names to depth values for the current sample.
+
+    Returns:
+        float: Resolved boundary depth coordinate.
+    """
+    if z_name in sample_units:
+        return float(sample_units[z_name])
+    # Check common aliases
+    alias_map = {
+        'Opalinus_Clay_top': 'Jurassic_Middle_sequence2_bottom',
+        'host_rock_top': 'Jurassic_Middle_sequence2_bottom',
+        'host_rock_bottom': 'Opalinus_Clay_bottom',
+    }
+    if z_name in alias_map:
+        target = alias_map[z_name]
+        if target in sample_units:
+            return float(sample_units[target])
+    raise ValueError(f"Cannot resolve boundary name '{z_name}' in sample units.")
+
+
+def resolve_boundary_z_constant(z_name, final_config):
+    """
+    Resolves a boundary name to the constant depth specified in final_config.
+
+    Args:
+        z_name (str): The name of the boundary (e.g. 'Opalinus_Clay_bottom').
+        final_config (dict): The parsed OGS base configuration.
+
+    Returns:
+        float: Resolved constant boundary depth coordinate.
+    """
+    if final_config is None or 'units' not in final_config:
+        raise ValueError(f"Cannot resolve boundary '{z_name}': final_config is not loaded.")
+    units = final_config['units']
+    if z_name in units:
+        return float(units[z_name])
+    alias_map = {
+        'Opalinus_Clay_top': 'Jurassic_Middle_sequence2_bottom',
+        'host_rock_top': 'Jurassic_Middle_sequence2_bottom',
+        'host_rock_bottom': 'Opalinus_Clay_bottom',
+    }
+    if z_name in alias_map:
+        target = alias_map[z_name]
+        if target in units:
+            return float(units[target])
+    raise ValueError(f"Cannot resolve boundary name '{z_name}' in config units.")
+
+
 def extract_qoi_data(final_output, z_values_array, t_values_array, nuclide, z_interest=None, t_interest=None, expected_t_values=None):
     """
     Extracts the quantity of interest data based on spatial (z_interest) and temporal (t_interest) settings.
@@ -401,12 +474,20 @@ def extract_qoi_data(final_output, z_values_array, t_values_array, nuclide, z_in
     """
     # Convert scalar inputs to lists/arrays
     if z_interest is not None:
-        if isinstance(z_interest, (int, float, np.number)):
-            z_list = [float(z_interest)]
+        if isinstance(z_interest, (int, float, np.number, str)):
+            z_list = [z_interest]
         else:
-            z_list = [float(z) for z in z_interest]
+            z_list = list(z_interest)
     else:
         z_list = None
+
+    # Load final_config if z_list contains a string
+    final_config = None
+    if z_list is not None and any(isinstance(z, str) for z in z_list):
+        config_path = Path(__file__).resolve().parent / "inputs" / "config_python_bc.yaml"
+        if config_path.exists():
+            with open(config_path, "r") as f:
+                final_config = yaml.safe_load(f)
 
     if t_interest is not None:
         if isinstance(t_interest, (int, float, np.number)):
@@ -425,9 +506,14 @@ def extract_qoi_data(final_output, z_values_array, t_values_array, nuclide, z_in
     # Case 1: Spatial interest specified, no specific temporal interest (return full time series per depth)
     if z_list is not None and t_list is None:
         for z in z_list:
-            z_idx = np.argmin(np.abs(z_values_array - z))
+            if isinstance(z, str):
+                z_val = resolve_boundary_z_constant(z, final_config)
+                key = z
+            else:
+                z_val = float(z)
+                key = str(float(z))
+            z_idx = np.argmin(np.abs(z_values_array - z_val))
             actual_z = z_values_array[z_idx]
-            key = str(float(z))
             
             # Extract time series
             val = np.zeros((n_samples, len(t_keys)))
@@ -456,9 +542,14 @@ def extract_qoi_data(final_output, z_values_array, t_values_array, nuclide, z_in
     # Case 3: Both spatial and temporal interests specified (return values at specific times for each depth)
     elif z_list is not None and t_list is not None:
         for z in z_list:
-            z_idx = np.argmin(np.abs(z_values_array - z))
+            if isinstance(z, str):
+                z_val = resolve_boundary_z_constant(z, final_config)
+                key = z
+            else:
+                z_val = float(z)
+                key = str(float(z))
+            z_idx = np.argmin(np.abs(z_values_array - z_val))
             actual_z = z_values_array[z_idx]
-            key = str(float(z))
             
             val = np.zeros((n_samples, len(t_keys)))
             for t_idx, t_val in enumerate(t_keys):
@@ -504,10 +595,248 @@ def extract_qoi_data(final_output, z_values_array, t_values_array, nuclide, z_in
         if n_samples == 1:
             results[key] = results[key][0]
             
+    # Convert flux from /second to /year if QoI is a flux
+    if "Flux" in nuclide:
+        yr_to_s = 3.15576e+7
+        for key in list(results.keys()):
+            results[key] = results[key] * yr_to_s
+            
     return results, x_values
 
 
-def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=None):
+def _get_source_location(source):
+    """
+    Extracts the start and end z-coordinate locations of the source.
+
+    Args:
+        source (dict): Source configuration dictionary with 'start_loc' and 'end_loc'.
+
+    Returns:
+        tuple: (source_start, source_end) containing the start and end coordinates.
+    """
+    source_start = source["start_loc"]
+    source_end = source["end_loc"]
+    return source_start, source_end
+
+
+def _generate_1d_grid(units, source, dz_min=1.0, dz_max=200.0, growth_rate=1.5):
+    """
+    Generates a 1D graded grid with finer spacing near the source locations,
+    adapted from the mesh generation logic in src.create_mesh.
+
+    Args:
+        units (dict): Geological units mapping to their boundary depths.
+        source (dict): Source configuration dictionary.
+        dz_min (float, optional): Smallest coordinate step size near the source. Defaults to 1.0.
+        dz_max (float, optional): Largest coordinate step size far from the source. Defaults to 200.0.
+        growth_rate (float, optional): Growth rate controlling node spacing expansion. Defaults to 1.5.
+
+    Returns:
+        np.ndarray: Sorted list of 1D coordinates representing grid points.
+    """
+    source_start, source_end = _get_source_location(source)
+
+    unit_depths = units.values()
+    unit_top = max(unit_depths)
+    unit_bottom = min(unit_depths)
+    
+    dz = dz_min
+    points_up = [source_start]
+    while points_up[-1] < unit_top:
+        dz = min(dz * growth_rate, dz_max)
+        points_new = points_up[-1] + dz
+        if points_new > unit_top:
+            points_new = unit_top
+        points_up.append(points_new)
+
+    dz = dz_min
+    points_down = [source_end]
+    while points_down[-1] > unit_bottom:
+        dz = min(dz * growth_rate, dz_max)
+        points_new = points_down[-1] - dz
+        if points_new < unit_bottom:
+            points_new = unit_bottom
+        points_down.append(points_new)
+
+    points = np.unique(np.concatenate([points_down, points_up, list(unit_depths)]))
+
+    return np.sort(points)
+
+
+def interpolate_geometry_varying_data(outputs_dict, inputs_dict, final_config, output_qoi, z_interest=None, t_interest=None, expected_t_values=None):
+    """
+    Reconstructs spatial profiles for each sample and interpolates the raw UQ outputs 
+    to specific depths of interest to handle variable meshes across samples.
+
+    Args:
+        outputs_dict (dict): Raw results dictionary matching OGS output.
+        inputs_dict (dict): Dictionary containing the sampled input parameters.
+        final_config (dict): Default OGS base configuration.
+        output_qoi (str): The name of the nuclide or output field of interest.
+        z_interest (list/float/None, optional): Target depths to interpolate. Defaults to None.
+        t_interest (list/float/None, optional): Target timesteps (in years) to extract. Defaults to None.
+        expected_t_values (np.ndarray/None, optional): Reference timeline to align outputs. Defaults to None.
+
+    Returns:
+        tuple: (y, x_values) where:
+            - y (dict): Mapping target coordinate keys to arrays of shape (n_samples, n_features).
+            - x_values (np.ndarray): Array of independent coordinates (time steps or depths).
+    """
+    from scipy.interpolate import interp1d
+    
+    sample_size = len(next(iter(inputs_dict['units'].values())))
+    
+    all_keys = list(outputs_dict[output_qoi].keys())
+    unique_z = sorted(list(set(k[0] for k in all_keys)))
+    unique_z_arr = np.array(unique_z)
+    unique_t = sorted(list(set(k[1] for k in all_keys)))
+    yr_to_s = 3.15576e+7
+    t_values_array = np.array(unique_t) / yr_to_s
+    
+    key_counters = {k: 0 for k in all_keys}
+    
+    if z_interest is not None:
+        if isinstance(z_interest, (int, float, np.number, str)):
+            z_list = [z_interest]
+        else:
+            z_list = list(z_interest)
+    else:
+        z_list = None
+        
+    if t_interest is not None:
+        if isinstance(t_interest, (int, float, np.number)):
+            t_list = [float(t_interest)]
+        else:
+            t_list = [float(t) for t in t_interest]
+    else:
+        t_list = None
+        
+    if z_list is None:
+        z_list_all = np.linspace(-585.0, 580.0, 1000)
+        
+    y = {}
+    if z_list is not None and t_list is None:
+        n_t_out = len(expected_t_values) if expected_t_values is not None else len(unique_t)
+        for z in z_list:
+            y[str(z)] = np.zeros((sample_size, n_t_out))
+    elif z_list is None and t_list is not None:
+        for t in t_list:
+            y[f"t_{t}"] = np.zeros((sample_size, len(z_list_all)))
+    elif z_list is not None and t_list is not None:
+        for z in z_list:
+            y[str(z)] = np.zeros((sample_size, len(t_list)))
+    else:
+        # If both are None, default to a predefined space-time grid or just return all points
+        pass
+        
+    for i in range(sample_size):
+        sample_units = {}
+        for layer, samples in inputs_dict['units'].items():
+            sample_units[layer] = float(samples[i])
+        for layer, val in final_config['units'].items():
+            if layer not in sample_units:
+                sample_units[layer] = float(val)
+                
+        z_coords = _generate_1d_grid(
+            units=sample_units,
+            source=final_config['source'],
+            dz_min=1,
+            dz_max=200,
+            growth_rate=1.5
+        )
+        
+        # Map each z coordinate to the closest unique_z key to avoid floating-point precision mismatches
+        z_to_key = {}
+        for z in z_coords:
+            idx = np.searchsorted(unique_z_arr, z)
+            candidates = []
+            if idx < len(unique_z_arr):
+                candidates.append(unique_z_arr[idx])
+            if idx > 0:
+                candidates.append(unique_z_arr[idx - 1])
+            z_key = min(candidates, key=lambda x: abs(x - z))
+            z_to_key[z] = z_key
+        
+        temp_val = {}
+        if z_list is not None:
+            for z in z_list:
+                temp_val[z] = np.zeros(len(unique_t))
+                
+        for t_idx, t in enumerate(unique_t):
+            t_yr = t / yr_to_s
+            vals = []
+            for z in z_coords:
+                z_key = z_to_key[z]
+                key = (z_key, t)
+                vals.append(outputs_dict[output_qoi][key][key_counters[key]])
+                key_counters[key] += 1
+            vals = np.array(vals)
+            
+            f_interp = interp1d(z_coords, vals, kind='linear', fill_value='extrapolate')
+            
+            if z_list is not None and t_list is None:
+                for z in z_list:
+                    if isinstance(z, str):
+                        z_val_sample = resolve_boundary_z(z, sample_units)
+                    else:
+                        z_val_sample = float(z)
+                    temp_val[z][t_idx] = f_interp(z_val_sample)
+            elif z_list is None and t_list is not None:
+                for t_target in t_list:
+                    if np.abs(t_yr - t_target) / (t_target + 1e-30) < 0.05:
+                        y[f"t_{t_target}"][i, :] = f_interp(z_list_all)
+            elif z_list is not None and t_list is not None:
+                for z in z_list:
+                    if isinstance(z, str):
+                        z_val_sample = resolve_boundary_z(z, sample_units)
+                    else:
+                        z_val_sample = float(z)
+                    temp_val[z][t_idx] = f_interp(z_val_sample)
+                    
+        # Apply alignment or selection
+        if z_list is not None and t_list is None:
+            for z in z_list:
+                if expected_t_values is not None:
+                    aligned = align_time_series(temp_val[z].reshape(1, -1), t_values_array, expected_t_values)
+                    y[str(z)][i, :] = aligned[0]
+                else:
+                    y[str(z)][i, :] = temp_val[z]
+        elif z_list is not None and t_list is not None:
+            for z in z_list:
+                if expected_t_values is not None:
+                    aligned = align_time_series(temp_val[z].reshape(1, -1), t_values_array, expected_t_values)
+                    for t_target_idx, t_target in enumerate(t_list):
+                        t_idx_exp = np.argmin(np.abs(expected_t_values - t_target))
+                        y[str(z)][i, t_target_idx] = aligned[0, t_idx_exp]
+                else:
+                    for t_target_idx, t_target in enumerate(t_list):
+                        t_idx_sim = np.argmin(np.abs(t_values_array - t_target))
+                        y[str(z)][i, t_target_idx] = temp_val[z][t_idx_sim]
+                        
+    if z_list is not None and t_list is None:
+        x_values = expected_t_values if expected_t_values is not None else t_values_array
+    elif z_list is None and t_list is not None:
+        x_values = z_list_all
+    elif z_list is not None and t_list is not None:
+        x_values = np.array(t_list)
+    else:
+        x_values = None
+        
+    # Squeeze the first dimension (n_samples) if there is only 1 sample
+    for key in list(y.keys()):
+        if sample_size == 1:
+            y[key] = y[key][0]
+            
+    # Convert flux from /second to /year if QoI is a flux
+    if "Flux" in output_qoi:
+        yr_to_s = 3.15576e+7
+        for key in list(y.keys()):
+            y[key] = y[key] * yr_to_s
+            
+    return y, x_values
+
+
+def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=None, transform_config=None):
     """
     Loads training/validation NPZ files and extracts input/output arrays formatted for BayesValidRox.
     
@@ -516,6 +845,7 @@ def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=Non
         output_qoi (str): Quantity of interest.
         z_interest (list/float/None): Depths of interest.
         t_interest (list/float/None): Timesteps of interest.
+        transform_config (dict, optional): Scaling configuration to apply to the targets. Defaults to None.
         
     Returns:
         tuple: (X, y, param_names, t_values_array)
@@ -524,10 +854,6 @@ def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=Non
             - param_names (list): List of parameter names.
             - t_values_array (np.ndarray): Array of all time values from the simulation.
     """
-    import numpy as np
-    from src_surrogates import prepare_data
-
-
     print(f"Loading samples from: {file_path}")
     data = np.load(file_path, allow_pickle=True)
     inputs_dict = data['inputs'].item()
@@ -535,17 +861,36 @@ def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=Non
     
     X, param_names = prepare_data.dict_to_array(inputs_dict)
     
-    final_output, z_values_array, t_values_array = change_output_format(outputs_dict, save_name=None)
-    y, x_values = extract_qoi_data(
-        final_output=final_output,
-        z_values_array=z_values_array,
-        t_values_array=t_values_array,
-        nuclide=output_qoi,
-        z_interest=z_interest,
-        t_interest=t_interest
-    )
+    is_geometry_varying = ("units" in inputs_dict)
+    if is_geometry_varying:
+        config_path = Path(__file__).resolve().parent / "inputs" / "config_python_bc.yaml"
+        with open(config_path, "r") as f:
+            final_config = yaml.safe_load(f)
+        y, x_values = interpolate_geometry_varying_data(
+            outputs_dict=outputs_dict,
+            inputs_dict=inputs_dict,
+            final_config=final_config,
+            output_qoi=output_qoi,
+            z_interest=z_interest,
+            t_interest=t_interest
+        )
+    else:
+        final_output, z_values_array, t_values_array = change_output_format(outputs_dict, save_name=None)
+        y, x_values = extract_qoi_data(
+            final_output=final_output,
+            z_values_array=z_values_array,
+            t_values_array=t_values_array,
+            nuclide=output_qoi,
+            z_interest=z_interest,
+            t_interest=t_interest
+        )
+        
+    # Set all values smaller than 1e-12 to 0.0 for concentration (non-flux) QOIs
+    if "flux" not in output_qoi.lower():
+        for key in y.keys():
+            y[key][y[key] < 1e-12] = 0.0
+        
+    if transform_config is not None:
+        y = scale_data(y, transform_config)
     
     return X, y, param_names, x_values
-
-
-

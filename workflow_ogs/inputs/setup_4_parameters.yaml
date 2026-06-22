@@ -1,0 +1,33 @@
+# Uncertain parameters for Setup 4 (Geometry units and material properties, but only those of the adjacent layers)
+units:
+  Jurassic_Middle_sequence2_bottom:
+    - -100
+    - -75
+  Opalinus_Clay_bottom:
+    - -225
+    - -200
+
+medium_properties:
+  Jurassic_Middle_sequence2:
+    - intrinsic_permeability
+    - porosity
+  Opalinus_Clay:
+    - intrinsic_permeability
+    - porosity
+  Jurassic_Lower_sequence1:
+    - intrinsic_permeability
+    - porosity
+
+nuclide_properties:
+  Jurassic_Middle_sequence2:
+    I-129:
+      - effective_diffusion_coefficient
+      - accessible_porosity
+  Opalinus_Clay:
+    I-129:
+      - effective_diffusion_coefficient
+      - accessible_porosity
+  Jurassic_Lower_sequence1:
+    I-129:
+      - effective_diffusion_coefficient
+      - accessible_porosity

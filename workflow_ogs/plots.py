@@ -53,6 +53,50 @@ def _reset_rcparams():
     matplotlib.rcParams['text.usetex'] = False
 
 
+def _get_key(z):
+    """Get string lookup key, trying float convert first for backward compatibility."""
+    try:
+        return str(float(z))
+    except (ValueError, TypeError):
+        return str(z)
+
+
+def _get_tag(z):
+    """Get a short clean string for filenames."""
+    try:
+        return f"{float(z):.1f}"
+    except (ValueError, TypeError):
+        return str(z)
+
+
+def _get_numeric_depth(z, base_config):
+    """
+    Try to convert z to a float. If it's a string, look up its depth in base_config['units'].
+    If it ends with '_top' but is not explicitly in units, resolve it as the bottom of the layer above it.
+    """
+    try:
+        return float(z)
+    except (ValueError, TypeError):
+        pass
+    
+    if base_config is not None and 'units' in base_config:
+        units = base_config['units']
+        z_str = str(z)
+        if z_str in units:
+            return float(units[z_str])
+        
+        if z_str.endswith('_top'):
+            pure_name = z_str[:-4]
+            bot_name = pure_name + "_bottom"
+            if bot_name in units:
+                bot_val = float(units[bot_name])
+                depth_vals = sorted([float(v) for v in units.values()], reverse=True)
+                larger_vals = [v for v in depth_vals if v > bot_val]
+                if larger_vals:
+                    return min(larger_vals)
+    return None
+
+
 def plot_scatter(valid_y, y_pred, val_metrics, output_qoi, n_init, output_dir,
                  t_values_array=None, scatter_t=None):
     """
@@ -149,7 +193,7 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
         t_mask = np.ones(len(t_arr), dtype=bool)
 
     for z in z_interest:
-        key = str(float(z))
+        key = _get_key(z)
         if key not in y_pred:
             print(f"  plot_timeseries: skipping z={z} — key not in y_pred.")
             continue
@@ -187,7 +231,9 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
             ax1.plot([0, 0], [source['start_loc'], source['end_loc']],
                      lw=4, color='red', alpha=0.5, label='Source')
 
-        ax1.axhline(z, color='black', linestyle='--', linewidth=1, alpha=0.5)
+        z_num = _get_numeric_depth(z, base_config)
+        if z_num is not None:
+            ax1.axhline(z_num, color='black', linestyle='--', linewidth=1, alpha=0.5)
         ax1.set_xlim(-1.5, 1.5)
         ax1.set_xticks([])
         ax1.set_ylabel("Depth [m]")
@@ -206,18 +252,23 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
                          color='lightgreen', alpha=0.5, label='Surrogate [5%–95%]')
         ax2.set_xlabel("Time [years]")
         ax2.set_ylabel(f"Concentration ({qoi_unit})")
-        ax2.set_title(f"z = {float(z):.1f} m", fontsize=13)
+        try:
+            title_str = f"z = {float(z):.1f} m"
+        except ValueError:
+            title_str = f"location: {z}"
+        ax2.set_title(title_str, fontsize=13)
         ax2.legend(loc='upper left', fontsize=11)
         ax2.set_xticks(np.arange(0, t_yrs.max() + 1e5, 1e5))
         ax2.grid(True, alpha=0.3)
 
         # Connection lines from depth marker to plot edges
-        con1 = ConnectionPatch(xyA=(1, z), xyB=(0, 1), coordsA='data', coordsB='axes fraction',
-                               axesA=ax1, axesB=ax2, color='black', linestyle='--', alpha=0.4)
-        con2 = ConnectionPatch(xyA=(1, z), xyB=(0, 0), coordsA='data', coordsB='axes fraction',
-                               axesA=ax1, axesB=ax2, color='black', linestyle='--', alpha=0.4)
-        fig.add_artist(con1)
-        fig.add_artist(con2)
+        if z_num is not None:
+            con1 = ConnectionPatch(xyA=(1, z_num), xyB=(0, 1), coordsA='data', coordsB='axes fraction',
+                                   axesA=ax1, axesB=ax2, color='black', linestyle='--', alpha=0.4)
+            con2 = ConnectionPatch(xyA=(1, z_num), xyB=(0, 0), coordsA='data', coordsB='axes fraction',
+                                   axesA=ax1, axesB=ax2, color='black', linestyle='--', alpha=0.4)
+            fig.add_artist(con1)
+            fig.add_artist(con2)
 
         fig.suptitle(f"{output_qoi} concentration", fontsize=16, y=0.98)
         plt.tight_layout(w_pad=2.0, rect=[0, 0, 1, 0.97])
@@ -267,7 +318,7 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
         t_mask = np.ones(len(t_arr), dtype=bool)
 
     # filter to depths that are actually in y_pred
-    z_available = [z for z in z_interest if str(float(z)) in y_pred]
+    z_available = [z for z in z_interest if _get_key(z) in y_pred]
     if not z_available:
         print("  plot_timeseries_grid: none of z_interest found in y_pred — skipping.")
         return []
@@ -304,7 +355,9 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
                       lw=4, color='red', alpha=0.5, label='Source')
 
     for z in z_available:
-        ax_strat.axhline(z, color='black', linestyle='--', linewidth=1.2, alpha=0.7)
+        z_num = _get_numeric_depth(z, base_config)
+        if z_num is not None:
+            ax_strat.axhline(z_num, color='black', linestyle='--', linewidth=1.2, alpha=0.7)
 
     ax_strat.set_xlim(-1.5, 1.5)
     ax_strat.set_xticks([])
@@ -316,7 +369,7 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
 
     for row, z in enumerate(z_available):
         ax_ts = ts_axes[row]
-        key   = str(float(z))
+        key   = _get_key(z)
 
         median_surr = np.median(y_pred[key][:, t_mask], axis=0)
         p05_surr    = np.percentile(y_pred[key][:, t_mask], 5,  axis=0)
@@ -338,7 +391,11 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
                            color='lightgreen', alpha=0.5, label='Surrogate [5%–95%]')
 
         ax_ts.set_ylabel(f"Concentration ({qoi_unit})")
-        ax_ts.set_title(f"z = {float(z):.1f} m")
+        try:
+            title_str = f"z = {float(z):.1f} m"
+        except ValueError:
+            title_str = f"location: {z}"
+        ax_ts.set_title(title_str)
         ax_ts.legend(loc='upper left', fontsize=9)
         ax_ts.set_xticks(np.arange(0, t_arr.max() + 1e5, 1e5))
         ax_ts.grid(True, alpha=0.3)
@@ -349,22 +406,24 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
             ax_ts.set_xticklabels([])
 
         # connection lines: depth marker on the shared stratigraphy → panel edges
-        con_top = ConnectionPatch(
-            xyA=(1, z), xyB=(0, 1),
-            coordsA='data', coordsB='axes fraction',
-            axesA=ax_strat, axesB=ax_ts,
-            color='black', linestyle='--', alpha=0.35,
-        )
-        con_bot = ConnectionPatch(
-            xyA=(1, z), xyB=(0, 0),
-            coordsA='data', coordsB='axes fraction',
-            axesA=ax_strat, axesB=ax_ts,
-            color='black', linestyle='--', alpha=0.35,
-        )
-        fig.add_artist(con_top)
-        fig.add_artist(con_bot)
+        z_num = _get_numeric_depth(z, base_config)
+        if z_num is not None:
+            con_top = ConnectionPatch(
+                xyA=(1, z_num), xyB=(0, 1),
+                coordsA='data', coordsB='axes fraction',
+                axesA=ax_strat, axesB=ax_ts,
+                color='black', linestyle='--', alpha=0.35,
+            )
+            con_bot = ConnectionPatch(
+                xyA=(1, z_num), xyB=(0, 0),
+                coordsA='data', coordsB='axes fraction',
+                axesA=ax_strat, axesB=ax_ts,
+                color='black', linestyle='--', alpha=0.35,
+            )
+            fig.add_artist(con_top)
+            fig.add_artist(con_bot)
 
-    z_tag = "_".join(str(float(z)) for z in z_available)
+    z_tag = "_".join(_get_tag(z) for z in z_available)
     fig.suptitle(f"{output_qoi} concentration", fontsize=16, y=0.98)
     plt.tight_layout(w_pad=2.0, rect=[0, 0, 1, 0.97])
     plt.subplots_adjust(wspace=0.35, hspace=0.25)
@@ -398,7 +457,7 @@ def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
     saved = []
 
     for z in z_interest:
-        key = str(float(z))
+        key = _get_key(z)
         if key not in indices:
             print(f"  plot_sobol_heatmap: skipping z={z} — key not in indices.")
             continue
@@ -429,7 +488,11 @@ def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
             sns.heatmap(df_filt, cmap='magma', ax=ax,
                         cbar_kws={'label': f'Sobol {idx_type} index'},
                         linewidths=0.1, linecolor='grey')
-            ax.set_title(f'Temporal evolution of {idx_type} Sobol indices  [z={key} m]', fontsize=14)
+            try:
+                z_label = f"z={float(z):.1f} m"
+            except ValueError:
+                z_label = f"location: {z}"
+            ax.set_title(f'Temporal evolution of {idx_type} Sobol indices  [{z_label}]', fontsize=14)
             ax.set_xlabel('Time step')
             ax.set_ylabel('Input parameter')
 
@@ -449,7 +512,7 @@ def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
             # Print top-5 parameters by time-averaged index
             means = df_filt.mean(axis=1).sort_values(ascending=False)
             top_n = min(5, len(means))
-            print(f"\n  Top {top_n} parameters ({idx_type}, z={key} m, time-averaged):")
+            print(f"\n  Top {top_n} parameters ({idx_type}, {z_label}, time-averaged):")
             for rank, (param, val) in enumerate(means.iloc[:top_n].items(), 1):
                 print(f"    {rank}. {param:<30s}  {val:.4f}")
 
@@ -492,7 +555,7 @@ def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init,
 
     any_panel = False
     for ri, z_val in enumerate(z_list):
-        key = str(float(z_val))
+        key = _get_key(z_val)
         if key not in y_pred:
             print(f"  plot_distribution: skipping z={z_val} — key not in y_pred.")
             for ci in range(n_cols):
@@ -512,7 +575,11 @@ def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init,
             ax.ticklabel_format(axis='x', style='sci', scilimits=(0, 0))
             ax.set_xlabel(f"Concentration ({qoi_unit})")
             ax.set_ylabel("Density")
-            ax.set_title(f"z = {float(z_val):.1f} m,  t = {t_actual:.0f} yr")
+            try:
+                z_label = f"z = {float(z_val):.1f} m"
+            except ValueError:
+                z_label = f"location: {z_val}"
+            ax.set_title(f"{z_label},  t = {t_actual:.0f} yr")
             ax.legend(fontsize=7)
             any_panel = True
 
@@ -524,7 +591,7 @@ def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init,
     plt.tight_layout()
 
     # build a compact filename that lists all z and t values
-    z_tag = "_".join(str(float(zv)) for zv in z_list)
+    z_tag = "_".join(_get_tag(zv) for zv in z_list)
     t_tag = "_".join(str(int(tv)) for tv in t_list)
     path = output_dir / f"distribution_{output_qoi}_z{z_tag}_t{t_tag}_{n_init}TP.png"
     plt.savefig(path, dpi=150, bbox_inches='tight')
@@ -576,8 +643,10 @@ def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
         t_list = [float(v) for v in t]
 
     # filter to depths that are in y_pred, sorted shallowest → deepest (most negative last)
+    z_available = [z for z in z_interest if _get_key(z) in y_pred]
     z_available = sorted(
-        [z for z in z_interest if str(float(z)) in y_pred],
+        z_available,
+        key=lambda z: _get_numeric_depth(z, base_config) or 0.0,
         reverse=True   # shallowest (least negative) at top of plot
     )
     if not z_available:
@@ -589,7 +658,7 @@ def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
         t_idx    = int(np.argmin(np.abs(t_arr - t_val)))
         t_actual = t_arr[t_idx]
 
-        stats = _depth_profile_stats(valid_y, y_pred, z_available, t_idx)
+        stats = _depth_profile_stats(valid_y, y_pred, z_available, t_idx, base_config)
 
         # zoom out x-axis by 50% beyond this frame's data maximum
         x_max = max(stats['p95_surr'].max(),
@@ -611,23 +680,23 @@ def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
     return saved
 
 
-def _depth_profile_stats(valid_y, y_pred, z_available, t_idx):
+def _depth_profile_stats(valid_y, y_pred, z_available, t_idx, base_config):
     """Median / 5% / 95% across samples for every depth at a single time index.
 
     Returns a dict with depths + surrogate bands and (if available) OGS bands.
     Used by both plot_depth_profile and the animated GIF so they stay identical.
     """
-    depths      = np.array(z_available, dtype=float)
-    median_surr = np.array([np.median(y_pred[str(float(z))][:, t_idx]) for z in z_available])
-    p05_surr    = np.array([np.percentile(y_pred[str(float(z))][:, t_idx], 5)  for z in z_available])
-    p95_surr    = np.array([np.percentile(y_pred[str(float(z))][:, t_idx], 95) for z in z_available])
+    depths      = np.array([_get_numeric_depth(z, base_config) or 0.0 for z in z_available], dtype=float)
+    median_surr = np.array([np.median(y_pred[_get_key(z)][:, t_idx]) for z in z_available])
+    p05_surr    = np.array([np.percentile(y_pred[_get_key(z)][:, t_idx], 5)  for z in z_available])
+    p95_surr    = np.array([np.percentile(y_pred[_get_key(z)][:, t_idx], 95) for z in z_available])
 
-    has_reference = valid_y is not None and all(str(float(z)) in valid_y for z in z_available)
+    has_reference = valid_y is not None and all(_get_key(z) in valid_y for z in z_available)
     median_ogs = p05_ogs = p95_ogs = None
     if has_reference:
-        median_ogs = np.array([np.median(valid_y[str(float(z))][:, t_idx]) for z in z_available])
-        p05_ogs    = np.array([np.percentile(valid_y[str(float(z))][:, t_idx], 5)  for z in z_available])
-        p95_ogs    = np.array([np.percentile(valid_y[str(float(z))][:, t_idx], 95) for z in z_available])
+        median_ogs = np.array([np.median(valid_y[_get_key(z)][:, t_idx]) for z in z_available])
+        p05_ogs    = np.array([np.percentile(valid_y[_get_key(z)][:, t_idx], 5)  for z in z_available])
+        p95_ogs    = np.array([np.percentile(valid_y[_get_key(z)][:, t_idx], 95) for z in z_available])
 
     return {
         'depths': depths,
@@ -677,7 +746,9 @@ def _draw_depth_profile_frame(ax, stats, base_config, z_available,
 
     # depth marker lines for sampled depths
     for z in z_available:
-        ax.axhline(z, color='grey', linewidth=0.4, linestyle=':', alpha=0.5)
+            z_num = _get_numeric_depth(z, base_config)
+            if z_num is not None:
+                ax.axhline(z_num, color='grey', linewidth=0.4, linestyle=':', alpha=0.5)
 
     # OGS reference band — orange solid fill + median line
     if stats['has_reference']:
@@ -749,8 +820,10 @@ def plot_depth_profile_gif(valid_y, y_pred, t_values_array, base_config, z_inter
         print("  plot_depth_profile_gif: need at least 2 time steps to animate — skipping.")
         return []
 
+    z_available = [z for z in z_interest if _get_key(z) in y_pred]
     z_available = sorted(
-        [z for z in z_interest if str(float(z)) in y_pred],
+        z_available,
+        key=lambda z: _get_numeric_depth(z, base_config) or 0.0,
         reverse=True
     )
     if not z_available:
@@ -759,7 +832,7 @@ def plot_depth_profile_gif(valid_y, y_pred, t_values_array, base_config, z_inter
 
     # snap each requested time to the nearest available index, then compute stats
     key_idx   = [int(np.argmin(np.abs(t_arr - tv))) for tv in key_times]
-    key_stats = [_depth_profile_stats(valid_y, y_pred, z_available, ti) for ti in key_idx]
+    key_stats = [_depth_profile_stats(valid_y, y_pred, z_available, ti, base_config) for ti in key_idx]
     key_tact  = [float(t_arr[ti]) for ti in key_idx]
 
     # global x limit so the axis never jumps between frames
@@ -813,15 +886,14 @@ def plot_depth_profile_gif(valid_y, y_pred, t_values_array, base_config, z_inter
     return [path]
 
 
-def plot_surrogate_uncertainty(x_single, engine, t_values_array, z_interest,
+def plot_surrogate_uncertainty(y_mean, y_std, t_values_array, z_interest,
                                output_qoi, n_init, output_dir, qoi_unit="mol/L"):
     """
-    Evaluates the surrogate on a single input sample and plots the predicted
-    mean concentration ± std (epistemic uncertainty from PCE) over time.
+    Plots the predicted mean concentration ± std (epistemic uncertainty from PCE) over time.
 
     Args:
-        x_single       : 1D or 2D array of shape (n_params,) or (1, n_params)
-        engine         : trained BayesValidRox Engine object
+        y_mean         : dict, predicted mean values
+        y_std          : dict, predicted standard deviations
         t_values_array : 1D array of time values
         z_interest     : list of float depths to plot
         output_qoi     : str, e.g. 'I-129'
@@ -831,15 +903,16 @@ def plot_surrogate_uncertainty(x_single, engine, t_values_array, z_interest,
     Returns:
         list of Path: saved file paths
     """
-    _reset_rcparams()
-    x = np.atleast_2d(x_single)
-    y_mean, y_std = engine.eval_metamodel(x)
-
     saved = []
     for z in z_interest:
-        key = str(float(z))
+        # Get correct lookup key matching how it is stored in output dict (can be float or named boundary string)
+        try:
+            key = str(float(z))
+        except ValueError:
+            key = str(z)
+            
         if key not in y_mean:
-            print(f"  plot_surrogate_uncertainty: skipping z={z} — key not in engine output.")
+            print(f"  plot_surrogate_uncertainty: skipping z={z} — key not in prediction.")
             continue
 
         mean = y_mean[key][0]   # shape (n_t,)
@@ -854,7 +927,11 @@ def plot_surrogate_uncertainty(x_single, engine, t_values_array, z_interest,
                         color='black', alpha=0.07, label='Surrogate ±2σ')
         ax.set_xlabel("Time [years]")
         ax.set_ylabel(f"Concentration ({qoi_unit})")
-        ax.set_title(f"Surrogate prediction uncertainty at z={float(z):.1f} m  ({output_qoi})")
+        try:
+            z_label = f"z={float(z):.1f} m"
+        except ValueError:
+            z_label = f"location: {z}"
+        ax.set_title(f"Surrogate prediction uncertainty at {z_label}  ({output_qoi})")
         ax.legend()
         ax.set_xticks(np.arange(0, t_yrs.max() + 1e5, 1e5))
         ax.grid(True, alpha=0.3)
