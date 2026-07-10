@@ -45,7 +45,7 @@ from experiment import Experiment   # single source of truth for all settings
 # The ONLY thing to choose here is which experiment to run. Everything else
 # (setup, sizes, seeds, methods, output paths) is read from that one yaml file
 # in experiments/, so stages 1-3 can never drift out of sync.
-EXPERIMENT = "setup2_n1000.yaml"
+EXPERIMENT = "setup4_n2000.yaml"
 
 exp = Experiment.load(EXPERIMENT)
 print(exp.describe())
@@ -132,49 +132,51 @@ input_uncertain_parameters, output_model = sample_and_run(exp.train, "train")
 if exp.val is not None:
     sample_and_run(exp.val, "val")
 
-# %% 
-from ogs_bvr_adapter import change_output_format, get_output_at_z
-x_of_interest = [-225.0]
+# %%
+from ogs_bvr_adapter import change_output_format, get_output_at_z, interpolate_geometry_varying_data, resolve_boundary_z_constant
+x_of_interest = ['Opalinus_Clay_bottom']
 output_type = 'I-129'
-final_output, z_values_array, t_values_array = change_output_format(output_model, save_name=None)
-train_output_at_x = get_output_at_z(final_output, z_values_array, x_of_interest,
-                              nuclide=output_type)
+
+# Moving-boundary geometry (e.g. setup 4): each sample's layer boundaries — and
+# thus its mesh node depths — vary, so the raw {(z, t): samples} lists are ragged
+# and the fixed-grid reshape in change_output_format / get_output_at_z would crash
+# (ValueError: could not broadcast ...). Route those samples through the same
+# interpolation path the adapter uses, which reconstructs each sample's profile
+# and interpolates it onto the requested depths. Fixed-geometry setups have no
+# "units" sampled, so they keep the original fixed-grid behavior untouched.
+is_geometry_varying = ("units" in input_uncertain_parameters)
+if is_geometry_varying:
+    train_output_dict, t_values_array = interpolate_geometry_varying_data(
+        outputs_dict=output_model,
+        inputs_dict=input_uncertain_parameters,
+        final_config=config,
+        output_qoi=output_type,
+        z_interest=x_of_interest,
+        t_interest=None,
+    )
+    # interpolate_geometry_varying_data keys results by str(z); re-key to the
+    # numeric depths the plotting loop below indexes with.
+    train_output_at_x = {z: train_output_dict[str(z)] for z in x_of_interest}
+else:
+    final_output, z_values_array, t_values_array = change_output_format(output_model, save_name=None)
+    train_output_at_x = get_output_at_z(final_output, z_values_array, x_of_interest,
+                                  nuclide=output_type)
 
 
-layers_colors = {
-    'Quaternary': 'peru',              # Brownish earth tone
-    'Tertiary': 'tan',                 # Lighter earth tone
-    
-    # Jurassic Group (Greens/Teals)
-    'Jurassic_Upper': 'seagreen',      
-    'Jurassic_Middle_sequence1': 'mediumaquamarine',
-    'Jurassic_Middle_sequence2': 'turquoise',
-    
-    # The Clay Highlight
-    'Opalinus_Clay': 'lemonchiffon',           # Yellow hue as requested
-    
-    # Lower Jurassic (Blues)
-    'Jurassic_Lower_sequence1': 'steelblue',
-    'Jurassic_Lower_sequence2': 'cornflowerblue',
-    
-    # Triassic Layers (Pinks/Purples/Greys)
-    'Keuper_sequence3': 'rosybrown',
-    'Muschelkalk_Lower': 'lightsteelblue'
-}
-
-source =  config['source']
+source = config['source']
 # %% Mean values: normal surrogate
 import matplotlib  # ADDED: configure before importing pyplot
 matplotlib.use('Agg')  # ADDED: non-interactive backend — no display available on server
-matplotlib.rcParams['text.usetex'] = False  # ADDED: latex not installed on server
 import matplotlib.pyplot as plt
 from matplotlib.patches import ConnectionPatch
+from plots import _reset_rcparams, LAYERS_COLORS
+_reset_rcparams()
 
 
 for actual_z in x_of_interest:
     # --- Setup and Grid ---
     # Using width_ratios [1, 2.5] for a balanced thick column and wide plot
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 10), gridspec_kw={'width_ratios': [1, 3]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 8), gridspec_kw={'width_ratios': [1, 3]})
 
     # --- LEFT: Thick Stratigraphic Column ---
     units_sorted = sorted(config['units'].items(), key=lambda x: x[1], reverse=True)
@@ -189,7 +191,7 @@ for actual_z in x_of_interest:
 
     for i in range(len(unit_z)-1):
         name = unit_names[i+1]
-        color = layers_colors.get(name, 'grey')
+        color = LAYERS_COLORS.get(name, 'grey')
         z_top, z_bot = unit_z[i], unit_z[i+1]
         
         # Draw thick bar
@@ -203,23 +205,36 @@ for actual_z in x_of_interest:
     if source["type"] == "line":
         ax1.plot([0, 0], [source["start_loc"], source["end_loc"]], lw=4, color="red", label='Source', alpha=0.5)
 
-    # Mark the selected Z point
-    # ax1.plot(0, actual_z, marker='o', color='black', markersize=6)
-    ax1.axhline(actual_z, color='black', linestyle='--', linewidth=1, alpha=0.5)
+    # Resolve the selected depth to actual numbers. The concentration curve tracks
+    # each sample's OWN clay bottom, so for a sampled boundary (varying geometry,
+    # setup 3/4) the depth differs per sample -> report the full sampled range and
+    # shade it; for fixed geometry it collapses to a single value.
+    sampled_units = input_uncertain_parameters.get('units') or {}
+    if isinstance(actual_z, str) and actual_z in sampled_units:
+        z_vals = np.asarray(sampled_units[actual_z], dtype=float)
+        z_lo, z_hi = z_vals.min(), z_vals.max()
+        z_numeric = float(np.mean(z_vals))                  # nominal dashed line = mean over samples
+        depth_label = f"{z_lo:.1f} to {z_hi:.1f} m"
+        ax1.axhspan(z_lo, z_hi, color='black', alpha=0.10)  # the boundary is a zone, not a line
+    else:
+        z_numeric = resolve_boundary_z_constant(actual_z, config) if isinstance(actual_z, str) else actual_z
+        depth_label = f"{z_numeric:.1f} m"
+    ax1.axhline(z_numeric, color='black', linestyle='--', linewidth=1, alpha=0.5)
     ax1.set_xlim(-1.5, 1.5)
     ax1.set_xticks([])
     ax1.set_ylabel("Depth [m]")
     ax1.set_title("Stratigraphy")
 
     # --- RIGHT: Time Series Plot ---
-    # Statistics: mean_vals, p05, p95 from earlier
+    # Mean +/- 1 std across the OGS sample ensemble. This is stage 1 — raw OGS
+    # output, NO surrogate is involved yet (the surrogate is built in stage 2).
     t_yrs = t_values_array
-    ax2.plot(t_yrs, mean_x, color='black', lw=2, label='surrogate')
-    ax2.fill_between(t_yrs, p05, p95, color='black', alpha=0.15)
+    ax2.plot(t_yrs, mean_x, color='black', lw=2, label='OGS mean')
+    ax2.fill_between(t_yrs, p05, p95, color='black', alpha=0.15, label='±1σ (OGS)')
 
     ax2.set_xlabel("Time [years]")
     ax2.set_ylabel("Concentration")
-    ax2.set_title(f"Concentration at Depth {actual_z:.1f} m")
+    ax2.set_title(f"Concentration at Opalinus Clay bottom ({depth_label})")
     ax2.legend(loc='upper right', fontsize=12)
     # ax2.set_xscale('log')
     ax2.set_xticks(np.arange(0, t_yrs.max()+1e5, 1e5))
@@ -227,11 +242,11 @@ for actual_z in x_of_interest:
 
     # --- THE "ZOOM" LINES (ConnectionPatches) ---
     # Line 1: From selected point to top-left of the 2nd plot
-    con1 = ConnectionPatch(xyA=(1, actual_z), xyB=(0, 1), coordsA="data", coordsB="axes fraction",
+    con1 = ConnectionPatch(xyA=(1, z_numeric), xyB=(0, 1), coordsA="data", coordsB="axes fraction",
                         axesA=ax1, axesB=ax2, color="black", linestyle="--", alpha=0.5)
 
     # Line 2: From selected point to bottom-left of the 2nd plot
-    con2 = ConnectionPatch(xyA=(1, actual_z), xyB=(0, 0), coordsA="data", coordsB="axes fraction",
+    con2 = ConnectionPatch(xyA=(1, z_numeric), xyB=(0, 0), coordsA="data", coordsB="axes fraction",
                         axesA=ax1, axesB=ax2, color="black", linestyle="--", alpha=0.5)
 
     fig.add_artist(con1)
@@ -239,8 +254,8 @@ for actual_z in x_of_interest:
 
     # plt.tight_layout()
     plt.tight_layout(w_pad=2.0)
-    plt.subplots_adjust(wspace=0.35) # Bring plots closer together
-    preview_path = results_folder.parent / f"sampling_preview_z{abs(int(actual_z))}.png"  # Setup{SETUP}/...
+    plt.subplots_adjust(wspace=0.35)
+    preview_path = results_folder.parent / f"sampling_preview_z{abs(int(z_numeric))}.png"
     plt.savefig(preview_path, dpi=150, bbox_inches='tight')
     print(f"Saved preview plot to: {preview_path}")
 # %%

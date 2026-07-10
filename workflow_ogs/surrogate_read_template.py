@@ -1,10 +1,12 @@
 """
 surrogate_read_template.py -
-Load a saved BVR surrogate, evaluate it on validation data, and generate
-all diagnostic plots. Fill in the User Configuration block below — that is
-the only section that needs to be edited.
+Load a saved BVR surrogate, evaluate it on validation data, and generate all
+diagnostic plots + an HTML report. The ONLY line you edit is EXPERIMENT below —
+everything else (engine path, validation data, config, depths, time steps and
+every plot option) is read from that one experiment yaml's `surrogate:` and
+`plots:` blocks.
 
-Plots saved to output_dir:
+Plots saved to the experiment's surrogate_results_dir:
   1  scatter          – surrogate vs OGS at a chosen time step
   2  timeseries       – stratigraphy column + concentration bands
   3  sobol heatmap    – Sobol sensitivity indices over time
@@ -12,8 +14,8 @@ Plots saved to output_dir:
   5  depth profile    – concentration vs all depth nodes at fixed time steps
   6  single-sample UQ – surrogate mean ± std for one parameter set
 
-If no validation data is available, set validation_path = None.
-Plots 1 and 4 will be skipped; the rest use forward UQ samples instead.
+If the experiment has no validation data, plots 1 and 4 (which need OGS
+reference data) are skipped automatically and the rest use forward-UQ samples.
 """
 
 # %% 1. Environment setup
@@ -28,9 +30,10 @@ except ImportError:
     _HAS_IPY = False
 
 def _show(path):
-    """Display a saved PNG inline (VS Code Interactive) or skip silently."""
+    """Display a saved PNG/GIF inline (VS Code Interactive) or skip silently.
+    embed=True keeps GIFs animated (otherwise only the first frame shows)."""
     if _HAS_IPY and path is not None:
-        _ipy_display(_IpyImage(str(path)))
+        _ipy_display(_IpyImage(filename=str(path), embed=True))
 
 import sys
 from pathlib import Path
@@ -45,126 +48,67 @@ for p in [str(script_dir), str(script_dir.parent)]:
     if p not in sys.path:
         sys.path.append(p)
 
+from experiment import Experiment
 from src_surrogates.reader import SurrogateReader
 
 # %% 1b. (optional) browse every engine on disk. Not needed — the engine path is
 # derived from the experiment below. Uncomment if you want to look around:
 # SurrogateReader.find_engines(script_dir)
 
-# %% 2. Choose the experiment — the SAME yaml stages 1 & 2 used. Nothing else to
-# edit here: engine path, validation data, config, depths, time steps and all
-# plot options come from that one file's `surrogate:` and `plots:` blocks.
+# %% 2. Choose the experiment — the SAME yaml stages 1 & 2 used. Nothing else to edit.
 # ─────────────────────────────────────────────────────────────────────────────
-from experiment import Experiment
-EXPERIMENT = "setup2_n1000.yaml"
+EXPERIMENT = "setup4_n2000.yaml"
 # ─────────────────────────────────────────────────────────────────────────────
 
 exp = Experiment.load(EXPERIMENT)
 print(exp.describe())
 exp.require_engine()
 
-# Derived inputs — no hand-typed paths or naming conventions to get wrong
-engine_path     = exp.engine_path
-validation_path = exp.validation_path          # None -> forward UQ instead
-config_path     = exp.config_path
-output_dir      = exp.surrogate_results_dir
+# %% 3. Build the reader. from_experiment() derives the engine path, config, qoi
+# unit and plot options from the yaml and loads validation data (or forward-UQ if
+# none exists). After this, the reader is ready to plot.
+reader = SurrogateReader.from_experiment(exp)
+out = exp.surrogate_results_dir
 
-# Plot options, read straight from the experiment's `plots:` block
-_P           = exp.plots
-qoi_unit     = _P.get("qoi_unit", "mol/L")
-z_interest   = _P.get("z_interest") or exp.z_interest   # depths to plot — must be a subset of the trained depths
-scatter_t    = _P.get("scatter_t")        # time (years) for the scatter plot; None = last time step
-dist_z       = _P.get("dist_z")          # depth(s) for distribution subplots; None = use z_interest
-                                          # can be a list, e.g. [-100.0, -225.0]
-dist_t       = _P.get("dist_t")          # time(s) for distribution subplots; None = use profile_t
-                                          # can be a list, e.g. [100000, 500000, 1000000]
-t_start      = _P.get("t_start")         # skip early time steps in metrics + plots; None = use all time steps
-profile_t    = _P.get("profile_t")       # time(s) for the depth profile plot; None = last time step
-                                          # can be a list, e.g. [500000, 1000000]
-_gif         = _P.get("gif") or {}
-gif_t        = _gif.get("t", profile_t)  # time steps for the animated depth-profile GIF; None = all available
-gif_n_interp = _gif.get("n_interp", 10)  # blended frames between each pair of steps (smoothness)
-gif_fps      = _gif.get("fps", 6)        # GIF playback speed (~15 = medium)
+# %% Plot 1 – scatter (surrogate vs OGS at one time step)
+reader.plot_scatter(output_dir=out, show=_show)  #, t=1_000_000
 
-reader = SurrogateReader(engine_path, config_path=config_path, qoi_unit=qoi_unit)
+# %% Plot 2 – stratigraphy + concentration time series (one file per depth)
+reader.plot_timeseries(output_dir=out, show=_show)  #, z_interest=[-225.0]
 
-# Guard: the depths you ask to plot must be a subset of the engine's trained depths.
-Experiment.validate_subset(z_interest, reader.z_interest, label="depth")
+# %% Plot 2b – timeseries grid (all depths in one figure)
+reader.plot_timeseries_grid(output_dir=out, show=_show)  #, z_interest=[-100.0, -225.0]
 
-if validation_path is not None and Path(validation_path).exists():
-    reader.load_validation(validation_path, t_start=t_start)
-else:
-    # No OGS validation set: generate prior samples and evaluate the surrogate.
-    # Scatter and distribution plots (which need reference data) will be skipped.
-    reader.forward_uq(n=10000)
+# %% Plot 3 – Sobol sensitivity heatmap
+reader.plot_sobol(output_dir=out, show=_show)  #, z_interest=[-225.0]
 
-# %% 4. Save validation metrics to disk
-if reader.valid_y is not None:
-    reader.save_metrics(output_dir=output_dir)
+# %% Plot 4 – distribution subplots (rows = depths, cols = time steps)
+reader.plot_distribution(output_dir=out, show=_show)  #, z=[-225.0], t=[500000, 1000000]
 
-# %% 5. Plot 1 – Scatter (validation data only)
-if reader.valid_y is not None:
-    print("\nGenerating Plot 1: scatter...")
-    for path in reader.plot_scatter(output_dir=output_dir, t=scatter_t):
-        print(f"  Saved: {path}")
-        _show(path)
+# %% Plot 5 – depth profile (concentration vs depth at fixed time steps)
+reader.plot_depth_profile(output_dir=out, show=_show)  #, t=[100000, 1000000]
 
-# %% 6. Plot 2 – Stratigraphy + time series (one file per depth)
-print("\nGenerating Plot 2: stratigraphy + time series...")
-for path in reader.plot_timeseries(z_interest=z_interest, output_dir=output_dir):
-    print(f"  Saved: {path}")
-    _show(path)
+# %% Plot 5b – animated depth profile (GIF of the plume over time)
+reader.plot_depth_profile_gif(output_dir=out, show=_show)  #, t=[100000, 1000000], n_interp=10, fps=8
 
-# %% 6b. Plot 2b – Multi-depth grid (all depths in one figure)
-print("\nGenerating Plot 2b: timeseries grid (all depths)...")
-for path in reader.plot_timeseries_grid(z_interest=z_interest, output_dir=output_dir):
-    print(f"  Saved: {path}")
-    _show(path)
+# %% Plot 6 – surrogate uncertainty for one input sample.
+# With no x_sample it uses plots.uq_sample_index (default 0); pass an explicit
+# vector to pick a scenario, e.g. x_sample=reader.X_val[5].
+reader.plot_surrogate_uncertainty(output_dir=out, show=_show)  #, x_sample=reader.X_val[5]
 
-# %% 7. Plot 3 – Sobol sensitivity heatmap
-print("\nGenerating Plot 3: Sobol heatmap...")
-for path in reader.plot_sobol(z_interest=z_interest, output_dir=output_dir):
-    print(f"  Saved: {path}")
-    _show(path)
+# %% Build the HTML report — collects every plot/GIF saved in `out` into one
+# self-contained report.html. run_all() already does this; run this cell when you
+# rendered plots individually above and still want the report.
+report_path = reader.build_report(output_dir=out)
+print(f"Open in a browser: {report_path}")
 
-# %% 8. Plot 4 – Distribution subplots (rows = depths, cols = time steps)
-# Defaults: z_interest for depths, profile_t for time steps
-print("\nGenerating Plot 4: distribution subplots...")
-_z = dist_z if dist_z is not None else z_interest
-_t = dist_t if dist_t is not None else profile_t
-path = reader.plot_distribution(z=_z, t=_t, output_dir=output_dir)
-if path:
-    print(f"  Saved: {path}")
-    _show(path)
+# %%  Run everything at once — every plot + metrics + HTML report.
+report_path = reader.run_all(output_dir=out, show=_show)
 
-# %% 9. Plot 5 – Depth profile (concentration vs all depths at fixed time steps)
-print("\nGenerating Plot 5: depth profile (all nodes, one plot per time step)...")
-for path in reader.plot_depth_profile(t=profile_t, output_dir=output_dir):
-    print(f"  Saved: {path}")
-    _show(path)
-
-# %% 9b. Plot 5b – Animated depth profile (GIF of the plume evolving over time)
-print("\nGenerating Plot 5b: animated depth profile (GIF)...")
-for path in reader.plot_depth_profile_gif(
-        t=gif_t, output_dir=output_dir,
-        n_interp=gif_n_interp, fps=gif_fps):
-    print(f"  Saved: {path}")
-    _show(path)
-
-# %% 10. Plot 6 – Surrogate uncertainty for a single input sample
-print("\nGenerating Plot 6: surrogate uncertainty for one sample...")
-for path in reader.plot_surrogate_uncertainty(
-        x_sample=reader.X_val[0],
-        z_interest=z_interest,
-        output_dir=output_dir):
-    print(f"  Saved: {path}")
-    _show(path)
-
-# %% 11. Build the self-contained HTML report (collects all plots above)
-# One portable file you can open in a browser or email to your supervisor:
-# headline metric + metrics table + every plot/GIF inline + provenance.
-print("\nBuilding HTML report...")
-report_path = reader.build_report(output_dir=output_dir)
-print(f"  Open in a browser: {report_path}")
-
-# %%
+# ════════════════════════════════════════════════════════════════════════════
+#  …OR render plots one at a time. With no extra args each line is driven entirely
+#  by the yaml `plots:` block (depths, time steps, gif speed), and plots that need
+#  validation data skip themselves cleanly in forward-UQ mode. Run only the cells
+#  you want. The commented-out args after each `#,` show what you can pass to
+#  override the yaml for a quick one-off — uncomment and edit as needed.
+# ════════════════════════════════════════════════════════════════════════════

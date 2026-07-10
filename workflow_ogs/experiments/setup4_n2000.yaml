@@ -1,0 +1,54 @@
+# ============================================================================
+# One experiment = one config, shared by all three stages.
+# Edit values HERE, never in the scripts. The scripts derive every path and
+# filename from this file, so the stages can never disagree.
+#
+#   stage 1  run_sampling.py            reads: setup, qois, sampling
+#   stage 2  surrogate_run_template.py  reads: setup, sampling, surrogate
+#   stage 3  surrogate_read_template.py reads: surrogate, plots
+# ============================================================================
+
+setup: 4                          # -> inputs/setup_4_parameters.yaml, Setup4/
+qois: [I-129, I-129Flux]          # quantities simulated by OGS in stage 1
+node_tag: null                    # surrogate goes to Setup{setup}{_node_tag}; null -> Setup{setup}
+
+# ---- stage 1: parameter sampling + OGS runs --------------------------------
+sampling:
+  cleanup: true                   # delete per-sample scratch dirs after reading
+  train: {size: 2000, method: sobol,  seed: 21}
+  val:   {size: 100, method: random, seed: 21}   # set to null to skip validation set
+
+# ---- stage 2: surrogate training -------------------------------------------
+surrogate:
+  output_qoi: I-129Flux           # which QoI to build the surrogate for (one of `qois`)
+  type: aPCE
+  reg_method: FastARDExtended     # or OLS
+  q_norm: 0.5
+  degree: [4, 5, 6]                  # polynomial degrees to try
+  parallel: true
+  transform: div_by_max          # options: null (none) | div_by_max | standardize | minmax
+  t_interest: null                # null -> all time steps
+  z_interest:                     # depths the surrogate is trained on
+    # Symbolic names resolve to the per-sample boundary depth (varying geometry)
+    # or to the nominal config value (fixed geometry) — no hardcoded numbers needed.
+    - Opalinus_Clay_top            # = Jurassic_Middle_sequence2_bottom: -100 nominal, -75 to -100 in setup 3/4
+    - Opalinus_Clay_bottom         # = -225 nominal, -200 to -225 in setup 3/4
+    #- -50.0
+    #- -125.0
+    #- -151.0
+    #- -175.0
+    #- -250.0
+    #- -285.0
+    #- -305.0
+    #- -350.0
+
+# ---- stage 3: reading + plotting -------------------------------------------
+plots:
+  z_interest: [Opalinus_Clay_top, Opalinus_Clay_bottom]  # default depths for timeseries, timeseries-grid, scatter, UQ plots
+  profile_z: null                 # depths for depth-profile + gif; null -> all trained nodes
+  scatter_t: null                 # scatter plot time step; null -> last time step
+  dist_z: [Opalinus_Clay_top, Opalinus_Clay_bottom]  # distribution plot depths; null -> use z_interest
+  dist_t: [500000, 1000000]       # distribution plot time steps
+  t_start: 100000                 # skip early time steps in metrics + plots; null -> all
+  profile_t: [10000, 30000, 50000, 100000, 200000, 500000, 700000, 1000000]  # depth-profile + gif time steps
+  gif: {n_interp: 10, fps: 8}     # gif interpolation frames and speed

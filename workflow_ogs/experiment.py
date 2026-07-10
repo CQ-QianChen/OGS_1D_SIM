@@ -50,6 +50,25 @@ WORKFLOW_DIR = Path(__file__).resolve().parent
 
 _MANIFEST_SUFFIX = ".manifest.json"
 
+# Short, supervisor-friendly engine layout (replaces the old descriptive folder
+# name). Every trained engine lives in its own `engine_v{N}/` directory holding a
+# plain `engine.pkl`; what's *inside* it is recorded in the manifest receipt and
+# the per-setup registry/index below — nothing is parsed out of the filename.
+ENGINE_FILENAME   = "engine.pkl"
+REGISTRY_FILENAME = "engines.json"   # machine source of truth: config -> version
+INDEX_FILENAME    = "engines.txt"    # human-readable table rendered from the registry
+
+
+def _depth_sort_key(v):
+    """Stable sort key for depths: numerics first (by value), symbolic names last
+    (by string). Lets z_interest contain mixed numeric/symbolic values (setups 3/4)
+    without TypeError, while leaving an all-numeric list (setups 1/2) ordered exactly
+    as plain sorted() would — so the surrogate fingerprint stays unchanged."""
+    try:
+        return (0, float(v), "")
+    except (ValueError, TypeError):
+        return (1, 0.0, str(v))
+
 
 # --------------------------------------------------------------------------- #
 # Provenance helpers
@@ -82,6 +101,49 @@ def _hash_files(paths):
 def manifest_path_for(target_file):
     """Path of the receipt that sits next to an output file."""
     return Path(str(target_file) + _MANIFEST_SUFFIX)
+
+
+def render_engine_index(results_root, registry, setup_label):
+    """Render the human-readable engines.txt table for one setup from its registry.
+
+    Shared by Experiment.write_engine_index() (stage 2) and the one-off migration
+    script, so the per-setup summary always has one format. Returns the written path.
+    """
+    results_root = Path(results_root)
+    entries = sorted(registry.get("engines", {}).values(),
+                     key=lambda e: e.get("version", 0))
+    header = (f"{'Ver':<5}{'Dir':<12}{'QoI':<10}{'Nodes':>6}{'TP':>7}  "
+              f"{'Type':<6}{'Reg':<18}{'q':>5}{'Deg':>8}  "
+              f"{'Transform':<14}{'Sample':<18}{'Created':<20}")
+    lines = [
+        f"Engine index — {setup_label} (surrogate_results/)",
+        f"generated {datetime.now().isoformat(timespec='seconds')}",
+        "",
+        header,
+        "-" * len(header),
+    ]
+    for e in entries:
+        s = e.get("specs", {})
+        deg = s.get("degree")
+        deg_str = "-".join(str(d) for d in deg) if isinstance(deg, list) else str(deg)
+        transform = s.get("transform")
+        transform_str = str(transform) if transform not in (None, "", "none") else "-"
+        tr = s.get("train", {})
+        method, seed = tr.get("method"), tr.get("seed")
+        sample = f"{method} seed{seed}" if method else "unknown"
+        lines.append(
+            f"v{e.get('version', '?'):<4}{e.get('dir', '?'):<12}"
+            f"{str(s.get('output_qoi', '?')):<10}{str(s.get('n_nodes', '?')):>6}"
+            f"{str(tr.get('size', '?')):>7}  "
+            f"{str(s.get('type', '?')):<6}{str(s.get('reg_method', '') or '-'):<18}"
+            f"{str(s.get('q_norm', '?')):>5}{deg_str:>8}  "
+            f"{transform_str:<14}"
+            f"{sample:<18}{str(e.get('created', '?')):<20}"
+        )
+    results_root.mkdir(parents=True, exist_ok=True)
+    out = results_root / INDEX_FILENAME
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return out
 
 
 def read_manifest(target_file):
@@ -243,11 +305,32 @@ class Experiment:
         return self.surrogate.get("output_qoi", "I-129")
 
     @property
+    def qoi_unit(self):
+        """Derive the physical unit from output_qoi: flux → mol/(m²·year), else mol/L."""
+        return "mol/(m²·year)" if "flux" in self.output_qoi.lower() else "mol/L"
+
+    @property
     def z_interest(self):
         z = self.surrogate.get("z_interest")
         if z is None:
             raise KeyError(f"Experiment '{self.name}' requires surrogate.z_interest")
-        return [float(v) for v in z]
+        # Setups 1/2 use numeric depths; setups 3/4 may use symbolic layer-boundary
+        # names (e.g. "Opalinus_Clay_bottom") that the adapter resolves per sample.
+        out = []
+        for v in z:
+            try:
+                out.append(float(v))
+            except (ValueError, TypeError):
+                out.append(v)
+        return out
+
+    @property
+    def transform(self):
+        """Optional output transform used during surrogate training."""
+        t = self.surrogate.get("transform")
+        if t in (None, "", "none"):
+            return None
+        return str(t)
 
     @property
     def t_interest(self):
@@ -270,23 +353,181 @@ class Experiment:
         return f"_q{q_str}d{deg_str}"
 
     @property
+    def _transform_tag(self):
+        """Short suffix for the training-time transform, if any."""
+        return f"_x{self.transform}" if self.transform else ""
+
+    @property
+    def surrogate_type(self):
+        return self.surrogate.get("type", "aPCE")
+
+    @property
+    def reg_method(self):
+        return self.surrogate.get("reg_method", "")
+
+    @property
+    def q_norm(self):
+        return self.surrogate.get("q_norm", 0.5)
+
+    @property
+    def degree(self):
+        return self.surrogate.get("degree", [5])
+
+    @property
+    def n_nodes(self):
+        return len(self.z_interest)
+
+    @property
     def run_name(self):
-        """Unique name for this surrogate run: {type}_{reg}_{qoi}_{N}N_{n}TP_q{q}d{deg}.
-        Every tunable hyperparameter appears here so re-training with different settings
-        always lands in a new folder and never overwrites an existing engine."""
-        s = self.surrogate
-        mtype = s.get("type", "aPCE")
-        reg = s.get("reg_method", "")
-        base = f"{mtype}{'_' + reg if reg else ''}_{self.output_qoi}_{len(self.z_interest)}N_{self.train.size}TP"
-        return base + self._q_tag
+        """Descriptive label for this surrogate config: {type}_{reg}_{qoi}_{N}N_{n}TP_q{q}d{deg}{x}.
+        This is NO LONGER the folder name (engines now live in short engine_v{N}/ dirs);
+        it is kept as a human-readable label stored in the manifest and the per-setup
+        index, and as a secondary key for resolving legacy engines (see resolve_engine_dir)."""
+        base = (f"{self.surrogate_type}{'_' + self.reg_method if self.reg_method else ''}"
+                f"_{self.output_qoi}_{self.n_nodes}N_{self.train.size}TP")
+        return base + self._q_tag + self._transform_tag
+
+    def surrogate_specs(self):
+        """The surrogate-defining settings, as a plain dict. Used both for the
+        fingerprint and as the human-readable `specs` block in the registry/index.
+
+        NOTE: the key order / contents here define surrogate_fingerprint(); changing
+        them changes every fingerprint. Keep in sync with the surviving engines.json."""
+        return {
+            "setup": self.setup,
+            "node_tag": self.node_tag,
+            "output_qoi": self.output_qoi,
+            "type": self.surrogate_type,
+            "reg_method": self.reg_method,
+            "q_norm": self.q_norm,
+            "degree": self.degree,
+            "n_nodes": self.n_nodes,
+            "z_interest": sorted(self.z_interest, key=_depth_sort_key),
+            "t_interest": self.t_interest,
+            "transform": self.transform,
+            "train": {"size": self.train.size,
+                      "method": self.train.method,
+                      "seed": self.train.seed},
+        }
+
+    def surrogate_fingerprint(self):
+        """Short, stable hash of the settings that determine the trained engine.
+
+        Plot options and the validation set are deliberately excluded — they do
+        not change the surrogate model, so tweaking them must not spawn a new
+        engine version. Same surrogate config -> same fingerprint -> same engine_v{N}.
+        """
+        canonical = json.dumps(self.surrogate_specs(), sort_keys=True, default=str)
+        return hashlib.sha256(canonical.encode()).hexdigest()[:12]
+
+    # ---- per-setup engine registry (config -> engine_v{N}) ---------------- #
+    @property
+    def surrogate_results_root(self):
+        """The folder that holds all engine_v{N}/ dirs + the registry/index for
+        this setup (and node variant)."""
+        return self.surrogate_setup_dir / "surrogate_results"
+
+    @property
+    def _registry_path(self):
+        return self.surrogate_results_root / REGISTRY_FILENAME
+
+    def _load_registry(self):
+        """Load the per-setup registry, or an empty one if it doesn't exist yet."""
+        p = self._registry_path
+        if p.exists():
+            try:
+                data = json.loads(p.read_text())
+            except (OSError, json.JSONDecodeError):
+                data = {}
+        else:
+            data = {}
+        data.setdefault("engines", {})
+        data.setdefault("next_version", 1)
+        return data
+
+    def _save_registry(self, data):
+        self.surrogate_results_root.mkdir(parents=True, exist_ok=True)
+        self._registry_path.write_text(json.dumps(data, indent=2, default=str) + "\n")
+
+    def _find_registry_entry(self, registry):
+        """Return the registry entry for this experiment's config, or None.
+        Match on the fingerprint first; fall back to the descriptive run_name so
+        legacy engines (migrated, real fingerprint unknown) still resolve."""
+        engines = registry.get("engines", {})
+        fp = self.surrogate_fingerprint()
+        if fp in engines:
+            return engines[fp]
+        if self.transform is None:
+            for entry in engines.values():
+                specs = entry.get("specs", {})
+                if entry.get("run_name") == self.run_name and specs.get("transform") in (None, "", "none"):
+                    return entry
+        for entry in engines.values():
+            if entry.get("run_name") == self.run_name:
+                return entry
+        return None
+
+    def resolve_engine_dir(self, create=False):
+        """Resolve this experiment's `engine_v{N}/` directory via the registry.
+
+        Version numbers are a GLOBAL per-setup counter (engine_v1 = first config
+        trained in this setup, engine_v2 = second, ...), NOT per-experiment. So the
+        right engine is found by matching THIS config's fingerprint in engines.json,
+        never by "latest version".
+
+        - existing config (fingerprint or run_name hit) -> its engine_v{N} dir.
+        - miss + create=True  -> reserve the next version number and return the new
+          dir WITHOUT writing to the registry yet; call register_engine_dir() after
+          training succeeds to persist the entry.
+        - miss + create=False -> return the *prospective* dir without persisting,
+          so describe() can show it; existence is checked by require_engine().
+        """
+        registry = self._load_registry()
+        entry = self._find_registry_entry(registry)
+        if entry is not None:
+            return self.surrogate_results_root / entry["dir"]
+
+        return self.surrogate_results_root / f"engine_v{registry['next_version']}"
+
+    def register_engine_dir(self):
+        """Persist this config's engine_v{N}/ entry in the registry.
+
+        Call this AFTER engine.pkl has been successfully saved, so that a crashed
+        training run never leaves a ghost entry in engines.json / engines.txt.
+        Idempotent: if the fingerprint is already registered, does nothing.
+        """
+        registry = self._load_registry()
+        if self._find_registry_entry(registry) is not None:
+            return  # already registered (e.g. re-run after partial failure)
+
+        version = registry["next_version"]
+        dirname = f"engine_v{version}"
+        registry["engines"][self.surrogate_fingerprint()] = {
+            "version": version,
+            "dir": dirname,
+            "run_name": self.run_name,
+            "experiment": self.name,
+            "created": datetime.now().isoformat(timespec="seconds"),
+            "specs": self.surrogate_specs(),
+        }
+        registry["next_version"] = version + 1
+        self._save_registry(registry)
+        self.write_engine_index(registry)
+
+    def write_engine_index(self, registry=None):
+        """(Re)render the human-readable engines.txt table from the registry."""
+        registry = registry or self._load_registry()
+        return render_engine_index(self.surrogate_results_root, registry,
+                                   self.surrogate_setup_dir.name)
 
     @property
     def surrogate_results_dir(self):
-        return self.surrogate_setup_dir / "surrogate_results" / self.run_name
+        """The engine_v{N}/ dir for this config (read-only resolve; never persists)."""
+        return self.resolve_engine_dir(create=False)
 
     @property
     def engine_path(self):
-        return self.surrogate_results_dir / f"engine_{self.run_name}.pkl"
+        return self.surrogate_results_dir / ENGINE_FILENAME
 
     # ---- BVR option builders (lazy import - keeps stage 1 light) ---------- #
     def build_meta_model_opts(self):
@@ -356,21 +597,40 @@ class Experiment:
         if not self.engine_path.exists():
             raise FileNotFoundError(
                 f"Trained engine not found:\n  {self.engine_path}\n\n"
+                f"No engine_v* in {self.surrogate_results_root.relative_to(self.workflow_dir)} "
+                f"matches this config ({self.run_name}).\n"
                 f"Run stage 2 first with this experiment "
                 f"(EXPERIMENT = '{self.path.name}' in surrogate_run_template.py)."
             )
 
     @staticmethod
     def validate_subset(requested, available, label="depth"):
-        """Raise a clear error if any requested value is not in `available`."""
+        """Raise a clear error if any requested value is not in `available`.
+
+        Values may be numeric depths (setups 1/2) or symbolic layer-boundary
+        names (setups 3/4); numbers match by tolerance, names by string equality.
+        """
         if requested is None:
             return
+
+        def _num(v):
+            try:
+                return float(v)
+            except (ValueError, TypeError):
+                return None
+
+        def _matches(r, a):
+            rn, an = _num(r), _num(a)
+            if rn is not None and an is not None:
+                return abs(rn - an) < 1e-6
+            return str(r) == str(a)
+
         missing = [r for r in requested
-                   if not any(abs(float(r) - float(a)) < 1e-6 for a in available)]
+                   if not any(_matches(r, a) for a in available)]
         if missing:
             raise ValueError(
                 f"Requested {label}(s) {missing} were not in the trained set.\n"
-                f"Available {label}s: {sorted(float(a) for a in available)}"
+                f"Available {label}s: {sorted(str(a) for a in available)}"
             )
 
     # ---- human-readable plan --------------------------------------------- #
@@ -389,9 +649,11 @@ class Experiment:
             )
         else:
             lines.append("Validation : (none)")
+        engine_rel = self.engine_path.relative_to(self.workflow_dir)
+        status = "exists" if self.engine_path.exists() else "not trained yet"
         lines += [
             f"Surrogate  : {self.run_name}",
-            f"Engine     -> {self.engine_path.relative_to(self.workflow_dir)}",
+            f"Engine     -> {engine_rel}  ({status})",
             f"Depths     : {self.z_interest}",
         ]
         return "\n".join(lines)

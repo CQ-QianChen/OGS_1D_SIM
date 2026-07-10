@@ -33,7 +33,6 @@ surrogate:
 
 # ---- stage 3: reading + plotting -------------------------------------------
 plots:
-  qoi_unit: mol/L
   z_interest: [-100.0, -225.0]    # subset of trained depths to plot; null -> all trained
   scatter_t: null                 # null -> last time step
   dist_z: null                    # null -> use plots.z_interest

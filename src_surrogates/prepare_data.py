@@ -310,7 +310,13 @@ def get_output_names(z_interest=None, t_interest=None, output_qoi="I-129"):
     """
     if z_interest is not None:
         z_list = z_interest if isinstance(z_interest, (list, np.ndarray)) else [z_interest]
-        return [str(float(z)) for z in z_list]
+        # Numeric depths -> "-225.0"; symbolic boundaries (setups 3/4) kept as-is.
+        def _name(z):
+            try:
+                return str(float(z))
+            except (ValueError, TypeError):
+                return str(z)
+        return [_name(z) for z in z_list]
     elif t_interest is not None:
         if isinstance(t_interest, (int, float, np.number)):
             return [f"t_{float(t_interest)}"]

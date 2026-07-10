@@ -69,6 +69,62 @@ def _get_tag(z):
         return str(z)
 
 
+def _display_name(z):
+    """Human-readable label for a depth: numeric depths as '−225.0 m',
+    symbolic boundary names with underscores replaced by spaces."""
+    try:
+        return f"{float(z):.1f} m"
+    except (ValueError, TypeError):
+        return str(z).replace("_", " ")
+
+
+_BOUNDARY_ALIASES = {
+    'Opalinus_Clay_top':  'Jurassic_Middle_sequence2_bottom',
+    'host_rock_top':      'Jurassic_Middle_sequence2_bottom',
+    'host_rock_bottom':   'Opalinus_Clay_bottom',
+}
+
+
+def _resolve_sampled_key(z_key, sampled_units):
+    """Return the key in sampled_units that corresponds to z_key, or None."""
+    if sampled_units is None:
+        return None
+    if z_key in sampled_units:
+        return z_key
+    alias = _BOUNDARY_ALIASES.get(z_key)
+    if alias and alias in sampled_units:
+        return alias
+    return None
+
+
+def _draw_boundary_marker(ax, z, base_config, sampled_units=None):
+    """Draw the boundary marker on a stratigraphy axis.
+
+    Fixed depth or unsampled boundary: one dashed line at the nominal depth.
+    Sampled boundary (varying geometry): hatched band over the sampled range
+    protruding slightly beyond the column width, plus a dashed nominal line.
+    Returns the resolved numeric depth (for ConnectionPatch callers).
+    """
+    z_nom = _get_numeric_depth(z, base_config)
+    if z_nom is None:
+        return z_nom
+
+    ax.axhline(z_nom, color='black', linestyle='--', linewidth=1.2, alpha=0.6)
+
+    sampled_key = _resolve_sampled_key(str(z), sampled_units)
+    if sampled_key is not None:
+        z_vals = np.asarray(sampled_units[sampled_key], dtype=float)
+        z_lo, z_hi = float(z_vals.min()), float(z_vals.max())
+        if abs(z_hi - z_lo) > 0.5:
+            ax.fill_betweenx([z_lo, z_hi], -1, 1,
+                             facecolor='none', edgecolor='dimgrey',
+                             hatch='////', linewidth=0.0,
+                             alpha=1.0, label='boundary range',
+                             zorder=4)
+
+    return z_nom
+
+
 def _get_numeric_depth(z, base_config):
     """
     Try to convert z to a float. If it's a string, look up its depth in base_config['units'].
@@ -142,8 +198,11 @@ def plot_scatter(valid_y, y_pred, val_metrics, output_qoi, n_init, output_dir,
         ax.set_ylabel("Surrogate prediction")
         ax.set_title(f"Scatter at t={t_label} yr  |  z={key}  |  R²={r2_t:.3f}  MSE={mse_t:.2e}")
         ax.legend()
+        ax.xaxis.set_major_locator(plt.MaxNLocator(6))
+        ax.yaxis.set_major_locator(plt.MaxNLocator(6))
+        ax.ticklabel_format(axis='both', style='sci', scilimits=(0, 0))
         plt.tight_layout()
-        path = output_dir / f"scatter_{output_qoi}_z{key}{fname_t}_{n_init}TP.png"
+        path = output_dir / f"scatter_{output_qoi}_z{key}{fname_t}.png"
         plt.savefig(path, dpi=150, bbox_inches='tight')
         plt.close(fig)
         saved.append(path)
@@ -152,7 +211,7 @@ def plot_scatter(valid_y, y_pred, val_metrics, output_qoi, n_init, output_dir,
 
 def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
                     output_qoi, n_init, output_dir, layers_colors=None, t_start=None,
-                    qoi_unit="mol/L"):
+                    qoi_unit="mol/L", sampled_units=None):
     """
     Stratigraphic column + concentration time series with uncertainty bands.
 
@@ -227,17 +286,35 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
                 ax1.text(0, (z_top + z_bot) / 2, name,
                          ha='center', va='center', fontsize=9, alpha=0.8)
 
-        if source['type'] == 'line':
-            ax1.plot([0, 0], [source['start_loc'], source['end_loc']],
-                     lw=4, color='red', alpha=0.5, label='Source')
+        if source['type'] == 'line' and source['start_loc'] != source['end_loc']:
+            ax1.fill_betweenx([source['start_loc'], source['end_loc']], -1, 1,
+                              color='red', alpha=0.4, zorder=5, label='Source')
+        elif source['type'] in ('line', 'point'):
+            ax1.plot([-1, 1], [source['start_loc'], source['start_loc']],
+                     color='red', linestyle='--', linewidth=2, alpha=0.8,
+                     zorder=5, label='Source')
 
-        z_num = _get_numeric_depth(z, base_config)
-        if z_num is not None:
-            ax1.axhline(z_num, color='black', linestyle='--', linewidth=1, alpha=0.5)
-        ax1.set_xlim(-1.5, 1.5)
+        ax1.set_xlim(-1.5, 1.5)   # must be set before _draw_boundary_marker reads xlim
         ax1.set_xticks([])
+        # Draw hatched bands for ALL sampled boundaries so the stratigraphy
+        # context is complete regardless of which depth is being time-plotted.
+        # Use the raw sampled_units keys (they are config keys and resolve via
+        # _get_numeric_depth); then draw the current depth's marker last so its
+        # dashed line is always on top.
+        if sampled_units:
+            for su_key in sampled_units:
+                _draw_boundary_marker(ax1, su_key, base_config, sampled_units)
+        z_num = _draw_boundary_marker(ax1, z, base_config, sampled_units)
         ax1.set_ylabel("Depth [m]")
         ax1.set_title("Stratigraphy")
+        handles, labels = ax1.get_legend_handles_labels()
+        seen = {}
+        for h, l in zip(handles, labels):
+            seen.setdefault(l, h)
+        if seen:
+            ax1.legend(seen.values(), seen.keys(),
+                       loc='upper center', bbox_to_anchor=(0.5, -0.04),
+                       fontsize=8, frameon=True)
 
         # Right: time series
         t_yrs = t_arr
@@ -251,30 +328,26 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
         ax2.fill_between(t_yrs, p05_surr, p95_surr,
                          color='lightgreen', alpha=0.5, label='Surrogate [5%–95%]')
         ax2.set_xlabel("Time [years]")
-        ax2.set_ylabel(f"Concentration ({qoi_unit})")
-        try:
-            title_str = f"z = {float(z):.1f} m"
-        except ValueError:
-            title_str = f"location: {z}"
-        ax2.set_title(title_str, fontsize=13)
+
+        if output_qoi == "I-129":
+            ax2.set_ylabel(f"Concentration ({qoi_unit})")
+        else:
+            ax2.set_ylabel(f"Flux ({qoi_unit})")
+
+        ax2.set_title(f"location: {_display_name(z)}", fontsize=13)
         ax2.legend(loc='upper left', fontsize=11)
         ax2.set_xticks(np.arange(0, t_yrs.max() + 1e5, 1e5))
         ax2.grid(True, alpha=0.3)
 
-        # Connection lines from depth marker to plot edges
-        if z_num is not None:
-            con1 = ConnectionPatch(xyA=(1, z_num), xyB=(0, 1), coordsA='data', coordsB='axes fraction',
-                                   axesA=ax1, axesB=ax2, color='black', linestyle='--', alpha=0.4)
-            con2 = ConnectionPatch(xyA=(1, z_num), xyB=(0, 0), coordsA='data', coordsB='axes fraction',
-                                   axesA=ax1, axesB=ax2, color='black', linestyle='--', alpha=0.4)
-            fig.add_artist(con1)
-            fig.add_artist(con2)
+        if output_qoi == "I-129":
+            fig.suptitle(f"{output_qoi} concentration", fontsize=16, y=0.98)
+        else:
+            fig.suptitle(f"{output_qoi} ", fontsize=16, y=0.98)
 
-        fig.suptitle(f"{output_qoi} concentration", fontsize=16, y=0.98)
         plt.tight_layout(w_pad=2.0, rect=[0, 0, 1, 0.97])
         plt.subplots_adjust(wspace=0.35)
 
-        path = output_dir / f"timeseries_{output_qoi}_z{key}_{n_init}TP.png"
+        path = output_dir / f"timeseries_{output_qoi}_z{key}.png"
         plt.savefig(path, dpi=150, bbox_inches='tight')
         plt.close(fig)
         saved.append(path)
@@ -283,7 +356,7 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
 
 def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interest,
                          output_qoi, n_init, output_dir, layers_colors=None, t_start=None,
-                         qoi_unit="mol/L"):
+                         qoi_unit="mol/L", sampled_units=None):
     """
     Single figure with the stratigraphic column on the left and one time-series
     panel per depth stacked as a column on the right.
@@ -350,19 +423,28 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
             ax_strat.text(0, (z_top + z_bot) / 2, name,
                           ha='center', va='center', fontsize=8, alpha=0.8)
 
-    if source['type'] in ('line', 'point'):
-        ax_strat.plot([0, 0], [source['start_loc'], source['end_loc']],
-                      lw=4, color='red', alpha=0.5, label='Source')
+    if source['type'] == 'line' and source['start_loc'] != source['end_loc']:
+        ax_strat.fill_betweenx([source['start_loc'], source['end_loc']], -1, 1,
+                               color='red', alpha=0.4, zorder=5, label='Source')
+    elif source['type'] in ('line', 'point'):
+        ax_strat.plot([-1, 1], [source['start_loc'], source['start_loc']],
+                      color='red', linestyle='--', linewidth=2, alpha=0.8,
+                      zorder=5, label='Source')
 
-    for z in z_available:
-        z_num = _get_numeric_depth(z, base_config)
-        if z_num is not None:
-            ax_strat.axhline(z_num, color='black', linestyle='--', linewidth=1.2, alpha=0.7)
-
-    ax_strat.set_xlim(-1.5, 1.5)
+    ax_strat.set_xlim(-1.5, 1.5)   # must be set before _draw_boundary_marker reads xlim
     ax_strat.set_xticks([])
+    for z in z_available:
+        _draw_boundary_marker(ax_strat, z, base_config, sampled_units)
     ax_strat.set_ylabel("Depth [m]")
     ax_strat.set_title("Stratigraphy")
+    handles, labels = ax_strat.get_legend_handles_labels()
+    seen = {}
+    for h, l in zip(handles, labels):
+        seen.setdefault(l, h)
+    if seen:
+        ax_strat.legend(seen.values(), seen.keys(),
+                        loc='upper center', bbox_to_anchor=(0.5, -0.04),
+                        fontsize=8, frameon=True)
 
     # ── Right: one time-series panel per depth ───────────────────────────────
     ts_axes = [fig.add_subplot(gs[row, 1]) for row in range(n_depths)]
@@ -390,12 +472,12 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
         ax_ts.fill_between(t_arr, p05_surr, p95_surr,
                            color='lightgreen', alpha=0.5, label='Surrogate [5%–95%]')
 
-        ax_ts.set_ylabel(f"Concentration ({qoi_unit})")
-        try:
-            title_str = f"z = {float(z):.1f} m"
-        except ValueError:
-            title_str = f"location: {z}"
-        ax_ts.set_title(title_str)
+        if output_qoi == "I-129":
+            ax_ts.set_ylabel(f"Concentration ({qoi_unit})")
+        else:
+            ax_ts.set_ylabel(f"Flux ({qoi_unit})")
+
+        ax_ts.set_title(f"location: {_display_name(z)}")
         ax_ts.legend(loc='upper left', fontsize=9)
         ax_ts.set_xticks(np.arange(0, t_arr.max() + 1e5, 1e5))
         ax_ts.grid(True, alpha=0.3)
@@ -405,30 +487,17 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
         else:
             ax_ts.set_xticklabels([])
 
-        # connection lines: depth marker on the shared stratigraphy → panel edges
         z_num = _get_numeric_depth(z, base_config)
-        if z_num is not None:
-            con_top = ConnectionPatch(
-                xyA=(1, z_num), xyB=(0, 1),
-                coordsA='data', coordsB='axes fraction',
-                axesA=ax_strat, axesB=ax_ts,
-                color='black', linestyle='--', alpha=0.35,
-            )
-            con_bot = ConnectionPatch(
-                xyA=(1, z_num), xyB=(0, 0),
-                coordsA='data', coordsB='axes fraction',
-                axesA=ax_strat, axesB=ax_ts,
-                color='black', linestyle='--', alpha=0.35,
-            )
-            fig.add_artist(con_top)
-            fig.add_artist(con_bot)
 
     z_tag = "_".join(_get_tag(z) for z in z_available)
-    fig.suptitle(f"{output_qoi} concentration", fontsize=16, y=0.98)
+    if output_qoi == "I-129":
+        fig.suptitle(f"{output_qoi} concentration", fontsize=16, y=0.98)
+    else:
+        fig.suptitle(f"{output_qoi} ", fontsize=16, y=0.98)
     plt.tight_layout(w_pad=2.0, rect=[0, 0, 1, 0.97])
     plt.subplots_adjust(wspace=0.35, hspace=0.25)
 
-    path = output_dir / f"timeseries_grid_{output_qoi}_z{z_tag}_{n_init}TP.png"
+    path = output_dir / f"timeseries_grid_{output_qoi}_z{z_tag}.png"
     plt.savefig(path, dpi=150, bbox_inches='tight')
     plt.close(fig)
     return [path]
@@ -504,7 +573,7 @@ def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
 
             plt.tight_layout()
 
-            path = output_dir / f"sobol_{idx_type}_{output_qoi}_z{key}_{n_init}TP.png"
+            path = output_dir / f"sobol_{idx_type}_{output_qoi}_z{key}.png"
             fig.savefig(path, dpi=150, bbox_inches='tight')
             plt.close(fig)
             saved.append(path)
@@ -587,13 +656,13 @@ def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init,
         plt.close(fig)
         return None
 
-    fig.suptitle(f"Distribution — {output_qoi}  ({n_init} TP)", fontsize=12)
+    fig.suptitle(f"Distribution — {output_qoi}", fontsize=12)
     plt.tight_layout()
 
     # build a compact filename that lists all z and t values
     z_tag = "_".join(_get_tag(zv) for zv in z_list)
     t_tag = "_".join(str(int(tv)) for tv in t_list)
-    path = output_dir / f"distribution_{output_qoi}_z{z_tag}_t{t_tag}_{n_init}TP.png"
+    path = output_dir / f"distribution_{output_qoi}_z{z_tag}_t{t_tag}.png"
     plt.savefig(path, dpi=150, bbox_inches='tight')
     plt.close(fig)
     return path
@@ -671,7 +740,7 @@ def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
         )
         plt.tight_layout()
 
-        path = output_dir / f"depth_profile_{output_qoi}_t{int(t_actual)}_{n_init}TP.png"
+        path = output_dir / f"depth_profile_{output_qoi}_t{int(t_actual)}.png"
         plt.savefig(path, dpi=150, bbox_inches='tight')
         plt.close(fig)
         saved.append(path)
@@ -878,7 +947,7 @@ def plot_depth_profile_gif(valid_y, y_pred, t_values_array, base_config, z_inter
     anim = FuncAnimation(fig, _render, frames=frames, blit=False)
 
     t_tag = f"{int(key_tact[0])}_{int(key_tact[-1])}"
-    path  = output_dir / f"depth_profile_anim_{output_qoi}_t{t_tag}_{n_init}TP.gif"
+    path  = output_dir / f"depth_profile_anim_{output_qoi}_t{t_tag}.gif"
     anim.save(path, writer=PillowWriter(fps=fps), dpi=100)
     plt.close(fig)
     print(f"  plot_depth_profile_gif: saved {path.name} "
@@ -937,7 +1006,7 @@ def plot_surrogate_uncertainty(y_mean, y_std, t_values_array, z_interest,
         ax.grid(True, alpha=0.3)
         plt.tight_layout()
 
-        path = output_dir / f"surrogate_uncertainty_{output_qoi}_z{key}_{n_init}TP.png"
+        path = output_dir / f"surrogate_uncertainty_{output_qoi}_z{key}.png"
         plt.savefig(path, dpi=150, bbox_inches='tight')
         plt.close(fig)
         saved.append(path)

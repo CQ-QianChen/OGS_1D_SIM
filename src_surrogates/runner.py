@@ -88,7 +88,10 @@ def train_surrogate(
     parallel=False,
     cleanup=True,
     verbose=True,
-    transform=None
+    transform=None,
+    engine_path=None,  # ADDED: exact save path chosen by the caller (Experiment.engine_path).
+                       # When given, the runner saves the engine here instead of building its
+                       # own descriptive folder/file name — one source of truth for naming.
 ):
     """
     High-level API to load data, configure parameter spaces, 
@@ -259,12 +262,19 @@ def train_surrogate(
     t_elapsed = time.time() - t_start  # ADDED: compute elapsed training time
 
     # 7. Save the trained engine
-    reg_method   = getattr(meta_model_opts, 'pce_reg_method', '')
-    n_nodes      = len(engine.out_names)
-    run_name     = f"{meta_model_opts.meta_model_type}{'_' + reg_method if reg_method else ''}_{output_qoi}_{n_nodes}N_{n_init}TP"
-    output_path  = results_folder / 'surrogate_results' / run_name
+    if engine_path is not None:
+        # Caller (Experiment) decides the exact path — short engine_v{N}/engine.pkl.
+        # The runner no longer invents a descriptive folder/file name.
+        engine_file = Path(engine_path)
+        output_path = engine_file.parent
+    else:
+        # Legacy fallback for standalone callers: build a descriptive path here.
+        reg_method   = getattr(meta_model_opts, 'pce_reg_method', '')
+        n_nodes      = len(engine.out_names)
+        run_name     = f"{meta_model_opts.meta_model_type}{'_' + reg_method if reg_method else ''}_{output_qoi}_{n_nodes}N_{n_init}TP"
+        output_path  = results_folder / 'surrogate_results' / run_name
+        engine_file  = output_path / f"engine_{run_name}.pkl"
     output_path.mkdir(parents=True, exist_ok=True)
-    engine_file  = output_path / f"engine_{run_name}.pkl"
     joblib.dump(engine, engine_file)
 
     # ADDED: evaluate surrogate on validation data and compute metrics (only when validation_path was given)
