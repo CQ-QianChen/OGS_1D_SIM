@@ -1,9 +1,11 @@
 quantity_of_interests:
   - I-129
+  - I-129Flux
 
-sample_size: 5
 
-seed: 42
+sample_size: 10
+
+seed: 3141592
 
 num_threads: 5
 
@@ -13,23 +15,21 @@ num_threads: 5
 # back here once their own rock_data entries get a distribution too
 # (otherwise Database.presample just warns and repeats the fixed value).
 medium_properties:
-  Quaternary:
-     - porosity
-  Tertiary:
-    - porosity
-  Jurassic_Upper:
-    - porosity
-  Jurassic_Middle_sequence1:
-    - porosity
+
   Jurassic_Middle_sequence2:
     - porosity
   Opalinus_Clay:
     - porosity
   Jurassic_Lower_sequence1:
     - porosity
-  Jurassic_Lower_sequence2:
-    - porosity
-  Keuper_sequence3:
-    - porosity
-  Muschelkalk_Lower:
-    - porosity
+
+nuclide_properties:
+  Jurassic_Middle_sequence2:
+    I-129:
+      - sorption_coefficient
+  Opalinus_Clay:
+    I-129:
+      - sorption_coefficient
+  Jurassic_Middle_sequence2:
+    I-129:
+      - sorption_coefficient

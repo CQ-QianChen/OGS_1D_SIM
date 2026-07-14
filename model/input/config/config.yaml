@@ -63,7 +63,7 @@ timeloop:
   time_stepping: FixedTimeStepping
   t_start: 0.0
   t_end: 31557600000000.0
-  num_timesteps: 2
+  num_timesteps: 20
   steps_per_interval: 2
   output_every: 2
 specific_body_force:

@@ -1,0 +1,9 @@
+units:
+- Jurassic_Middle_sequence2
+- Opalinus_Clay
+- Jurassic_Lower_sequence1
+top: 0.0
+unit_bottoms:
+- -150.0
+- -250.0
+- -400.0
