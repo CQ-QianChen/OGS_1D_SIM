@@ -9,13 +9,12 @@ seed: 3141592
 
 num_threads: 5
 
-# Only porosity is sampled for now - it's the one property whose rock_data
-# YAML (input/rock_data/<rock>.yaml) actually has a probability_distribution
-# assigned. intrinsic_permeability/anion_exclusion_coefficient can be added
-# back here once their own rock_data entries get a distribution too
-# (otherwise Database.presample just warns and repeats the fixed value).
-medium_properties:
+units:
+  Jurassic_Lower_sequence1:
+    - -410
+    - -390
 
+medium_properties:
   Jurassic_Middle_sequence2:
     - porosity
   Opalinus_Clay:

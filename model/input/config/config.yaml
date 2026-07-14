@@ -69,4 +69,4 @@ timeloop:
 specific_body_force:
 - 0.0
 - 0.0
-- -1.0e-07
+- -9.81
