@@ -1,0 +1,22 @@
+site_name: DE_Rocksalt
+
+site_scenario_name: DE_Rocksalt_Germany # to save the YAML files in a folder named site_scenario_name
+
+tag_dict:
+  location: 
+    - Germany
+
+sampling_functions_by_property: # we support generate_lognorm, generate_PERT, generate_truncnorm, generate_uniform, generate_norm
+  electrical_resistivity: generate_lognorm
+  intrinsic_permeability: generate_lognorm
+
+#------------ Optional -------------#
+
+# merge_unit_rock_prop: 
+# merge_unit_depth:
+
+# path_to_save_rock_yaml: 
+
+# path_to_save_site_yaml: 
+
+# path_to_save_site_geometry: 
