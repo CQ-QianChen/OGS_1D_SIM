@@ -1,0 +1,1 @@
+This folder stores species type and diffusion group of the nuclides

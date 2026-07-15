@@ -1,0 +1,78 @@
+project_name: opalinus_clay_iodine_sample_0009
+output_dir: /home/niklas/Documents/work/MBD/git/OGS_1D_SIM/model/output/opalinus_clay_iodine_sample_0009/results
+project_file_dir: /home/niklas/Documents/work/MBD/git/OGS_1D_SIM/model/output/opalinus_clay_iodine_sample_0009
+database_dir: /home/niklas/Documents/work/MBD/git/OGS_1D_SIM/model/input
+nuclide_data_dir: /home/niklas/Documents/work/MBD/git/OGS_1D_SIM/model/input/nuclide_data
+nuclide_rock_data_dir: /home/niklas/Documents/work/MBD/git/OGS_1D_SIM/model/input/sorption_coefficient
+rock_data_dir: /home/niklas/Documents/work/MBD/git/OGS_1D_SIM/model/input/rock_data
+liquid_data_dir: /home/niklas/Documents/work/MBD/git/OGS_1D_SIM/model/input/liquid_data
+site_data_dir: /home/niklas/Documents/work/MBD/git/OGS_1D_SIM/model/input/site_data
+numerical_stabilization_type: FluxCorrectedTransport
+nuclide_names:
+- I-129
+liquid_name: water
+initial_concentrations:
+- 10.0
+initial_concentrations_start: -11.9
+initial_concentrations_end: -11.9
+process_integration_order: 2
+units:
+  units:
+  - Jurassic_Middle_sequence2
+  - Opalinus_Clay
+  - Jurassic_Lower_sequence1
+  top: 0.1
+  unit_bottoms:
+  - -150.0
+  - -250.0
+  - -394.80681871856524
+physical_setup:
+  diffusion: true
+  advection: true
+  sorption: true
+  decay: false
+  thermal: false
+  thermal_source: false
+pressure_setup:
+  pressure_top: 100000.0
+  pressure_bottom: 100000.0
+  pressure_initial: 100000.0
+temperature_setup:
+  temperature_top: 283.15
+  temperature_bottom: 303.15
+  temperature_initial: 288.15
+concentration_setup:
+  boundary_conditions:
+    I-129:
+      type: Python
+      function_file: /home/niklas/Documents/work/MBD/git/OGS_1D_SIM/model/input/bc_functions/bc_concentration_i129.py
+      function_name: bc_concentration_i129_opalinus_clay
+timeloop:
+  nonlinear_solver:
+    name: basic_picard
+    type: Picard
+    max_iter: 100
+    linear_solver:
+      name: general_linear_solver
+      kind: eigen
+      solver_type: SparseLU
+      precon_type: ILUT
+      max_iteration_step: 10000
+      error_tolerance: 1.0e-16
+      parameters: ''
+  convergence_type: PerComponentDeltaX
+  norm_type: NORM2
+  tol_type: reltol
+  tol_value: 1.0e-12
+  time_discretization: BackwardEuler
+  staggered: false
+  time_stepping: FixedTimeStepping
+  t_start: 0.0
+  t_end: 31557600000000.0
+  num_timesteps: 20
+  steps_per_interval: 2
+  output_every: 2
+specific_body_force:
+- 0.0
+- 0.0
+- -9.81

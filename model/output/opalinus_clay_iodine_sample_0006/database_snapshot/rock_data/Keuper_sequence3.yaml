@@ -1,0 +1,11 @@
+# TODO: placeholder porosity - replace value/distribution with this unit's
+# actual best-estimate and uncertainty. Distribution format matches
+# Yaml2OGSprj's shared rock_data/*.yaml (parsed by
+# database.properties.distributions.parse_sampled_data): any scipy.stats
+# continuous distribution expression, ending in .rvs(...).
+porosity:
+- type: scalar
+  value: 0.15
+  unit_str: null
+  probability_distribution:
+    sampled_data: scipy.stats.truncnorm(-2, 2, loc=0.15, scale=0.02).rvs(size=1000000, random_state=21)

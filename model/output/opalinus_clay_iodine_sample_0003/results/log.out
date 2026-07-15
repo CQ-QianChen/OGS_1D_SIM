@@ -1,0 +1,1356 @@
+info: Parsing the OGS commandline ...
+info: Parsing the OGS commandline passed
+info: This is OpenGeoSys-6 version 6.5.7. Log version: 2, Log level: info.
+info: OGS starts on 2026-07-15 09:25:15+0200 in serial mode / Python embedded mode.
+info: OMP_NUM_THREADS is set to: 1
+info: Eigen use 1 threads
+info: Reading project file output/opalinus_clay_iodine_sample_0003/opalinus_clay_iodine_sample_0003.prj.
+info: readRasters ...
+info: readRasters done
+info: FunctionParameter: c_init_I-129
+info: ConstantParameter: p_init
+info: ConstantParameter: p_top
+info: ConstantParameter: p_bottom
+info: Configure mesh 'point_top' for boundary condition or source term.
+info: Configure mesh 'point_bottom' for boundary condition or source term.
+info: No source terms for process variable 'pressure' found.
+info: Configure mesh 'reactive_domain' for boundary condition or source term.
+info: No source terms for process variable 'I-129' found.
+info: Using FluxCorrectedTransport numerical stabilization.
+info: Threads used for ParallelVectorMatrixAssembler: 1.
+info: Initialize processes.
+info: Time step #0 started. Time: 0. Step size: 0.
+warning: AssemblyMixin. Skipping preOutput() step.
+info: [time] Output of timestep 0 took 0.00474496 s.
+info: Time step #0 took 0.00608898 s.
+info: OpenGeoSys is now initialized.
+info: OGS started on 2026-07-15 09:25:15+0200 in serial mode.
+info: Solve processes.
+info: Time step #1 started. Time: 1.420092e-06. Step size: 1.420092e-06.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00279962 s.
+info: [time] Applying Dirichlet BCs took 0.00126009 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00211875 s.
+info: Convergence criterion, component 0: |dx|=2.8287e+07, |x|=2.6528e+07, |dx|/|x|=1.0663e+00
+info: Convergence criterion, component 1: |dx|=9.8767e-03, |x|=1.0000e+01, |dx|/|x|=9.8767e-04
+info: [time] Iteration #1 took 0.00647213 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00188395 s.
+info: [time] Applying Dirichlet BCs took 0.0016323 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00198049 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=3.3831e-17, |x|=1.0000e+01, |dx|/|x|=3.3831e-18
+info: [time] Iteration #2 took 0.00595086 s.
+info: [time] Solving process #0 took 0.0125565 s in time step #1
+info: [time] Time step #1 took 0.0136373 s.
+info: Time step #2 started. Time: 2.8401839999999999e-06. Step size: 1.420092e-06.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00232968 s.
+info: [time] Applying Dirichlet BCs took 0.00188324 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.0048303 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1487e-11, |x|=1.0000e+01, |dx|/|x|=1.1487e-12
+info: [time] Iteration #1 took 0.0105338 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00217289 s.
+info: [time] Applying Dirichlet BCs took 0.00104501 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.0010525 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=1.0000e+01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.0045684 s.
+info: [time] Solving process #0 took 0.0151508 s in time step #2
+info: Number of threads: 1
+info: [time] Time step #2 took 0.0181469 s.
+info: [time] Output of timestep 2 took 0.0066874 s.
+info: Time step #3 started. Time: 1.7041103999999999e-05. Step size: 1.420092e-05.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00189989 s.
+info: [time] Applying Dirichlet BCs took 0.00102877 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00108661 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1488e-10, |x|=1.0000e+01, |dx|/|x|=1.1488e-11
+info: [time] Iteration #1 took 0.00432859 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00188646 s.
+info: [time] Applying Dirichlet BCs took 0.000909032 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00111546 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=1.0000e+01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00420369 s.
+info: [time] Solving process #0 took 0.00859876 s in time step #3
+info: [time] Time step #3 took 0.00958552 s.
+info: Time step #4 started. Time: 3.1242023999999996e-05. Step size: 1.420092e-05.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00217166 s.
+info: [time] Applying Dirichlet BCs took 0.00108648 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00164508 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1488e-10, |x|=1.0000e+01, |dx|/|x|=1.1488e-11
+info: [time] Iteration #1 took 0.00523849 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00228746 s.
+info: [time] Applying Dirichlet BCs took 0.00117544 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00141783 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=1.0000e+01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00525465 s.
+info: [time] Solving process #0 took 0.0105272 s in time step #4
+info: Number of threads: 1
+info: [time] Time step #4 took 0.013686 s.
+info: [time] Output of timestep 4 took 0.00604067 s.
+info: Time step #5 started. Time: 0.000173251224. Step size: 0.0001420092.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.0189083 s.
+info: [time] Applying Dirichlet BCs took 0.00118502 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00153688 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1488e-09, |x|=1.0000e+01, |dx|/|x|=1.1488e-10
+info: [time] Iteration #1 took 0.0219439 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00241625 s.
+info: [time] Applying Dirichlet BCs took 0.00133326 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00190854 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=1.0000e+01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00598988 s.
+info: [time] Solving process #0 took 0.0279917 s in time step #5
+info: [time] Time step #5 took 0.0289808 s.
+info: Time step #6 started. Time: 0.00031526042399999997. Step size: 0.0001420092.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00219023 s.
+info: [time] Applying Dirichlet BCs took 0.00123547 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00149438 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1488e-09, |x|=1.0000e+01, |dx|/|x|=1.1488e-10
+info: [time] Iteration #1 took 0.00519508 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00201001 s.
+info: [time] Applying Dirichlet BCs took 0.00132619 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00110368 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=1.0000e+01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00480539 s.
+info: [time] Solving process #0 took 0.0100274 s in time step #6
+info: Number of threads: 1
+info: [time] Time step #6 took 0.0132739 s.
+info: [time] Output of timestep 6 took 0.00614619 s.
+info: Time step #7 started. Time: 0.0017353524239999999. Step size: 0.001420092.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00211213 s.
+info: [time] Applying Dirichlet BCs took 0.00114768 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00124781 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1488e-08, |x|=1.0000e+01, |dx|/|x|=1.1488e-09
+info: [time] Iteration #1 took 0.00480643 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.0022037 s.
+info: [time] Applying Dirichlet BCs took 0.00109234 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00128716 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=1.0000e+01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00491545 s.
+info: [time] Solving process #0 took 0.0097744 s in time step #7
+info: [time] Time step #7 took 0.0109707 s.
+info: Time step #8 started. Time: 0.0031554444239999999. Step size: 0.001420092.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00203668 s.
+info: [time] Applying Dirichlet BCs took 0.00113268 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00121139 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1488e-08, |x|=1.0000e+01, |dx|/|x|=1.1488e-09
+info: [time] Iteration #1 took 0.00465281 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00206347 s.
+info: [time] Applying Dirichlet BCs took 0.00106167 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00220445 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=1.0000e+01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.0056498 s.
+info: [time] Solving process #0 took 0.0103344 s in time step #8
+info: Number of threads: 1
+info: [time] Time step #8 took 0.013601 s.
+info: [time] Output of timestep 8 took 0.00665219 s.
+info: Time step #9 started. Time: 0.017356364423999997. Step size: 0.014200919999999999.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00192355 s.
+info: [time] Applying Dirichlet BCs took 0.00117915 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00191763 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1488e-07, |x|=1.0000e+01, |dx|/|x|=1.1488e-08
+info: [time] Iteration #1 took 0.0055126 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.0020711 s.
+info: [time] Applying Dirichlet BCs took 0.00102754 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00118067 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=1.0000e+01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00545792 s.
+info: [time] Solving process #0 took 0.0110309 s in time step #9
+info: [time] Time step #9 took 0.0121548 s.
+info: Time step #10 started. Time: 0.031557284424. Step size: 0.014200919999999999.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00326988 s.
+info: [time] Applying Dirichlet BCs took 0.00114108 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00111937 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1488e-07, |x|=1.0000e+01, |dx|/|x|=1.1488e-08
+info: [time] Iteration #1 took 0.00581888 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00179654 s.
+info: [time] Applying Dirichlet BCs took 0.00102662 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00112566 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=1.0000e+01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00421632 s.
+info: [time] Solving process #0 took 0.0100613 s in time step #10
+info: Number of threads: 1
+info: [time] Time step #10 took 0.0127949 s.
+info: [time] Output of timestep 10 took 0.00541505 s.
+info: Time step #11 started. Time: 0.17356648442399999. Step size: 0.1420092.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00212594 s.
+info: [time] Applying Dirichlet BCs took 0.00104534 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00117334 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1488e-06, |x|=1.0000e+01, |dx|/|x|=1.1488e-07
+info: [time] Iteration #1 took 0.00518327 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00191086 s.
+info: [time] Applying Dirichlet BCs took 0.00114632 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00115418 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=1.0000e+01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00454357 s.
+info: [time] Solving process #0 took 0.00977764 s in time step #11
+info: [time] Time step #11 took 0.0107505 s.
+info: Time step #12 started. Time: 0.31557568442399997. Step size: 0.1420092.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00217213 s.
+info: [time] Applying Dirichlet BCs took 0.0010954 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00120218 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1488e-06, |x|=1.0000e+01, |dx|/|x|=1.1488e-07
+info: [time] Iteration #1 took 0.00481641 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00190832 s.
+info: [time] Applying Dirichlet BCs took 0.00107135 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00106968 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=1.0000e+01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00432549 s.
+info: [time] Solving process #0 took 0.00916779 s in time step #12
+info: Number of threads: 1
+info: [time] Time step #12 took 0.0118912 s.
+info: [time] Output of timestep 12 took 0.00619336 s.
+info: Time step #13 started. Time: 1.735667684424. Step size: 1.4200919999999999.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00200974 s.
+info: [time] Applying Dirichlet BCs took 0.00108887 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00116123 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1488e-05, |x|=1.0000e+01, |dx|/|x|=1.1488e-06
+info: [time] Iteration #1 took 0.00457492 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00184187 s.
+info: [time] Applying Dirichlet BCs took 0.00110807 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00109193 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=1.0000e+01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00435495 s.
+info: [time] Solving process #0 took 0.00898399 s in time step #13
+info: [time] Time step #13 took 0.00992168 s.
+info: Time step #14 started. Time: 3.1557596844239999. Step size: 1.4200919999999999.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00201254 s.
+info: [time] Applying Dirichlet BCs took 0.00169003 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00195938 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1488e-05, |x|=1.0000e+01, |dx|/|x|=1.1488e-06
+info: [time] Iteration #1 took 0.00600734 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00205816 s.
+info: [time] Applying Dirichlet BCs took 0.00110363 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00108341 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=1.0000e+01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00455778 s.
+info: [time] Solving process #0 took 0.0105888 s in time step #14
+info: Number of threads: 1
+info: [time] Time step #14 took 0.013323 s.
+info: [time] Output of timestep 14 took 0.00594521 s.
+info: Time step #15 started. Time: 17.356679684424002. Step size: 14.20092.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00184674 s.
+info: [time] Applying Dirichlet BCs took 0.00104762 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00118204 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1488e-04, |x|=9.9999e+00, |dx|/|x|=1.1488e-05
+info: [time] Iteration #1 took 0.00443338 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00221444 s.
+info: [time] Applying Dirichlet BCs took 0.00117087 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00114072 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=9.9999e+00, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00492898 s.
+info: [time] Solving process #0 took 0.00941154 s in time step #15
+info: [time] Time step #15 took 0.0103724 s.
+info: Time step #16 started. Time: 31.557599684423998. Step size: 14.20092.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00180601 s.
+info: [time] Applying Dirichlet BCs took 0.00107441 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00116239 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1488e-04, |x|=9.9998e+00, |dx|/|x|=1.1488e-05
+info: [time] Iteration #1 took 0.00491873 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.0021153 s.
+info: [time] Applying Dirichlet BCs took 0.00105863 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00336653 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=9.9998e+00, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00684257 s.
+info: [time] Solving process #0 took 0.0117874 s in time step #16
+info: Number of threads: 1
+info: [time] Time step #16 took 0.0146533 s.
+info: [time] Output of timestep 16 took 0.00593921 s.
+info: Time step #17 started. Time: 173.56679968442398. Step size: 142.00919999999999.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00188645 s.
+info: [time] Applying Dirichlet BCs took 0.000977313 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00316589 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1486e-03, |x|=9.9990e+00, |dx|/|x|=1.1487e-04
+info: [time] Iteration #1 took 0.00636795 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00198569 s.
+info: [time] Applying Dirichlet BCs took 0.00291276 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00166421 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=9.9990e+00, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00687666 s.
+info: [time] Solving process #0 took 0.0132952 s in time step #17
+info: [time] Time step #17 took 0.0161697 s.
+info: Time step #18 started. Time: 315.575999684424. Step size: 142.00919999999999.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.0038883 s.
+info: [time] Applying Dirichlet BCs took 0.00619489 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00183263 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1484e-03, |x|=9.9981e+00, |dx|/|x|=1.1486e-04
+info: [time] Iteration #1 took 0.0139315 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00886881 s.
+info: [time] Applying Dirichlet BCs took 0.0019373 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00173443 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=9.9981e+00, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.0128322 s.
+info: [time] Solving process #0 took 0.0267901 s in time step #18
+info: Number of threads: 1
+info: [time] Time step #18 took 0.0307372 s.
+info: [time] Output of timestep 18 took 0.0063745 s.
+info: Time step #19 started. Time: 1735.6679996844239. Step size: 1420.0919999999999.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00197178 s.
+info: [time] Applying Dirichlet BCs took 0.00104984 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00117686 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1464e-02, |x|=9.9895e+00, |dx|/|x|=1.1476e-03
+info: [time] Iteration #1 took 0.00451124 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00197419 s.
+info: [time] Applying Dirichlet BCs took 0.00102626 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00139299 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=9.9895e+00, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00467738 s.
+info: [time] Solving process #0 took 0.00924255 s in time step #19
+info: [time] Time step #19 took 0.0102259 s.
+info: Time step #20 started. Time: 3155.7599996844237. Step size: 1420.0919999999999.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00194393 s.
+info: [time] Applying Dirichlet BCs took 0.00102995 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00116311 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1444e-02, |x|=9.9810e+00, |dx|/|x|=1.1465e-03
+info: [time] Iteration #1 took 0.00443419 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00200602 s.
+info: [time] Applying Dirichlet BCs took 0.00106009 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00115942 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=9.9810e+00, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00480269 s.
+info: [time] Solving process #0 took 0.00926377 s in time step #20
+info: Number of threads: 1
+info: [time] Time step #20 took 0.0126777 s.
+info: [time] Output of timestep 20 took 0.00602762 s.
+info: Time step #21 started. Time: 17356.679999684424. Step size: 14200.92.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00193176 s.
+info: [time] Applying Dirichlet BCs took 0.00127029 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00116179 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1247e-01, |x|=9.8972e+00, |dx|/|x|=1.1364e-02
+info: [time] Iteration #1 took 0.00464635 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00191268 s.
+info: [time] Applying Dirichlet BCs took 0.00103983 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00109813 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=9.8972e+00, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00432834 s.
+info: [time] Solving process #0 took 0.00902387 s in time step #21
+info: [time] Time step #21 took 0.0100019 s.
+info: Time step #22 started. Time: 31557.599999684426. Step size: 14200.92.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.0022981 s.
+info: [time] Applying Dirichlet BCs took 0.00103745 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00123443 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1054e-01, |x|=9.8152e+00, |dx|/|x|=1.1262e-02
+info: [time] Iteration #1 took 0.00491488 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.0019396 s.
+info: [time] Applying Dirichlet BCs took 0.00106031 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00108881 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=9.8152e+00, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00436125 s.
+info: [time] Solving process #0 took 0.00930283 s in time step #22
+info: Number of threads: 1
+info: [time] Time step #22 took 0.012555 s.
+info: [time] Output of timestep 22 took 0.00638404 s.
+info: Time step #23 started. Time: 173566.79999968442. Step size: 142009.19999999998.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00198406 s.
+info: [time] Applying Dirichlet BCs took 0.00108337 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00146938 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=9.4266e-01, |x|=9.1257e+00, |dx|/|x|=1.0330e-01
+info: [time] Iteration #1 took 0.00485209 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00197133 s.
+info: [time] Applying Dirichlet BCs took 0.00105803 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00113868 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=9.1257e+00, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00444652 s.
+info: [time] Solving process #0 took 0.00934879 s in time step #23
+info: [time] Time step #23 took 0.010327 s.
+info: Time step #24 started. Time: 315575.9999996844. Step size: 142009.19999999998.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00202801 s.
+info: [time] Applying Dirichlet BCs took 0.0010566 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00158909 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=8.0596e-01, |x|=8.5603e+00, |dx|/|x|=9.4151e-02
+info: [time] Iteration #1 took 0.00500399 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00191281 s.
+info: [time] Applying Dirichlet BCs took 0.0010359 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00109499 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=8.5603e+00, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00432886 s.
+info: [time] Solving process #0 took 0.00936414 s in time step #24
+info: Number of threads: 1
+info: [time] Time step #24 took 0.0122074 s.
+info: [time] Output of timestep 24 took 0.00743634 s.
+info: Time step #25 started. Time: 1735667.9999996843. Step size: 1420092.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00194643 s.
+info: [time] Applying Dirichlet BCs took 0.00174421 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00119523 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=3.2096e+00, |x|=6.3774e+00, |dx|/|x|=5.0327e-01
+info: [time] Iteration #1 took 0.00516038 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00195475 s.
+info: [time] Applying Dirichlet BCs took 0.00128762 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00112417 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=6.3774e+00, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00466049 s.
+info: [time] Solving process #0 took 0.00987113 s in time step #25
+info: [time] Time step #25 took 0.0108951 s.
+info: Time step #26 started. Time: 3155759.9999996843. Step size: 1420092.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00203526 s.
+info: [time] Applying Dirichlet BCs took 0.0010909 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00121098 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.4915e+00, |x|=5.4690e+00, |dx|/|x|=2.7271e-01
+info: [time] Iteration #1 took 0.00466137 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00203237 s.
+info: [time] Applying Dirichlet BCs took 0.00135883 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00106945 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=5.4690e+00, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00496528 s.
+info: [time] Solving process #0 took 0.00966984 s in time step #26
+info: Number of threads: 1
+info: [time] Time step #26 took 0.0132304 s.
+info: [time] Output of timestep 26 took 0.0106158 s.
+info: Time step #27 started. Time: 17356679.999999683. Step size: 14200920.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00386615 s.
+info: [time] Applying Dirichlet BCs took 0.00108413 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00121332 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=2.5492e+00, |x|=3.6813e+00, |dx|/|x|=6.9246e-01
+info: [time] Iteration #1 took 0.00644528 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00393053 s.
+info: [time] Applying Dirichlet BCs took 0.00106414 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00152102 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=3.6813e+00, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00825138 s.
+info: [time] Solving process #0 took 0.0147496 s in time step #27
+info: [time] Time step #27 took 0.0156807 s.
+info: Time step #28 started. Time: 31557599.999999683. Step size: 14200920.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00631087 s.
+info: [time] Applying Dirichlet BCs took 0.00104301 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00117191 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=9.3860e-01, |x|=3.0602e+00, |dx|/|x|=3.0671e-01
+info: [time] Iteration #1 took 0.00892175 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.0032995 s.
+info: [time] Applying Dirichlet BCs took 0.00103957 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00145146 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=3.0602e+00, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00622774 s.
+info: [time] Solving process #0 took 0.0151836 s in time step #28
+info: Number of threads: 1
+info: [time] Time step #28 took 0.018199 s.
+info: [time] Output of timestep 28 took 0.0151063 s.
+info: Time step #29 started. Time: 173566799.99999967. Step size: 142009200.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00289909 s.
+info: [time] Applying Dirichlet BCs took 0.00129954 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00111168 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.4727e+00, |x|=1.9441e+00, |dx|/|x|=7.5752e-01
+info: [time] Iteration #1 took 0.00558723 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00239561 s.
+info: [time] Applying Dirichlet BCs took 0.00102388 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00612214 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=1.9441e+00, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.0115638 s.
+info: [time] Solving process #0 took 0.0172101 s in time step #29
+info: [time] Time step #29 took 0.0188453 s.
+info: Time step #30 started. Time: 315575999.99999964. Step size: 142009200.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00327355 s.
+info: [time] Applying Dirichlet BCs took 0.00280882 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.0011798 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=5.1117e-01, |x|=1.5689e+00, |dx|/|x|=3.2582e-01
+info: [time] Iteration #1 took 0.00756346 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00353726 s.
+info: [time] Applying Dirichlet BCs took 0.00101843 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00862336 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=1.5689e+00, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.0134987 s.
+info: [time] Solving process #0 took 0.0210896 s in time step #30
+info: Number of threads: 1
+info: [time] Time step #30 took 0.0284714 s.
+info: [time] Output of timestep 30 took 0.0284158 s.
+info: Time step #31 started. Time: 1735667999.9999995. Step size: 1420092000.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00416764 s.
+info: [time] Applying Dirichlet BCs took 0.00165152 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00181747 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=7.6112e-01, |x|=9.3927e-01, |dx|/|x|=8.1034e-01
+info: [time] Iteration #1 took 0.008004 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00360301 s.
+info: [time] Applying Dirichlet BCs took 0.00103673 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00223289 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=9.3927e-01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00713629 s.
+info: [time] Solving process #0 took 0.0151844 s in time step #31
+info: [time] Time step #31 took 0.0161483 s.
+info: Time step #32 started. Time: 3155759999.9999995. Step size: 1420092000.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00197399 s.
+info: [time] Applying Dirichlet BCs took 0.0010029 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00133344 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=2.5370e-01, |x|=7.3213e-01, |dx|/|x|=3.4652e-01
+info: [time] Iteration #1 took 0.00460808 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00383069 s.
+info: [time] Applying Dirichlet BCs took 0.00181154 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00173602 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=7.3213e-01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00765109 s.
+info: [time] Solving process #0 took 0.0122818 s in time step #32
+info: Number of threads: 1
+info: [time] Time step #32 took 0.0174209 s.
+info: [time] Output of timestep 32 took 0.00698327 s.
+info: Time step #33 started. Time: 17356680000. Step size: 14200920000.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00262696 s.
+info: [time] Applying Dirichlet BCs took 0.00130701 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00421656 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=3.6119e-01, |x|=4.1163e-01, |dx|/|x|=8.7748e-01
+info: [time] Iteration #1 took 0.00902507 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00348555 s.
+info: [time] Applying Dirichlet BCs took 0.000992682 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00237438 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=4.1163e-01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.0071908 s.
+info: [time] Solving process #0 took 0.0162834 s in time step #33
+info: [time] Time step #33 took 0.0172068 s.
+info: Time step #34 started. Time: 31557600000. Step size: 14200920000.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00438582 s.
+info: [time] Applying Dirichlet BCs took 0.00120071 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.0024237 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.1529e-01, |x|=3.1028e-01, |dx|/|x|=3.7158e-01
+info: [time] Iteration #1 took 0.00826966 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.0018849 s.
+info: [time] Applying Dirichlet BCs took 0.000988879 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00111054 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=3.1028e-01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00460613 s.
+info: [time] Solving process #0 took 0.0129052 s in time step #34
+info: Number of threads: 1
+info: [time] Time step #34 took 0.0159096 s.
+info: [time] Output of timestep 34 took 0.00553576 s.
+info: Time step #35 started. Time: 173566800000. Step size: 142009200000.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00219272 s.
+info: [time] Applying Dirichlet BCs took 0.00114203 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00121568 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.5629e-01, |x|=1.6583e-01, |dx|/|x|=9.4243e-01
+info: [time] Iteration #1 took 0.00482504 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.002019 s.
+info: [time] Applying Dirichlet BCs took 0.00104065 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00110388 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=1.6583e-01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00445126 s.
+info: [time] Solving process #0 took 0.00932351 s in time step #35
+info: [time] Time step #35 took 0.0103746 s.
+info: Time step #36 started. Time: 315576000000. Step size: 142009200000.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00214492 s.
+info: [time] Applying Dirichlet BCs took 0.00113057 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00121671 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=4.7929e-02, |x|=1.2211e-01, |dx|/|x|=3.9251e-01
+info: [time] Iteration #1 took 0.00475167 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00213634 s.
+info: [time] Applying Dirichlet BCs took 0.000958063 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00116296 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=1.2211e-01, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00453214 s.
+info: [time] Solving process #0 took 0.00931587 s in time step #36
+info: Number of threads: 1
+info: [time] Time step #36 took 0.0126141 s.
+info: [time] Output of timestep 36 took 0.00627647 s.
+info: Time step #37 started. Time: 1735668000000. Step size: 1420092000000.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00193508 s.
+info: [time] Applying Dirichlet BCs took 0.00115447 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00119089 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=6.1922e-02, |x|=6.4988e-02, |dx|/|x|=9.5282e-01
+info: [time] Iteration #1 took 0.00456693 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00204086 s.
+info: [time] Applying Dirichlet BCs took 0.00111823 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00115306 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=6.4988e-02, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00459341 s.
+info: [time] Solving process #0 took 0.00920473 s in time step #37
+info: [time] Time step #37 took 0.01024 s.
+info: Time step #38 started. Time: 3155760000000. Step size: 1420092000000.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00205083 s.
+info: [time] Applying Dirichlet BCs took 0.00112343 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00139627 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.7507e-02, |x|=5.0151e-02, |dx|/|x|=3.4909e-01
+info: [time] Iteration #1 took 0.00491283 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00160702 s.
+info: [time] Applying Dirichlet BCs took 0.00111423 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.000782594 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=5.0151e-02, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00377369 s.
+info: [time] Solving process #0 took 0.00871203 s in time step #38
+info: Number of threads: 1
+info: [time] Time step #38 took 0.0111481 s.
+info: [time] Output of timestep 38 took 0.00851127 s.
+info: Time step #39 started. Time: 17356680000000. Step size: 14200920000000.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00227714 s.
+info: [time] Applying Dirichlet BCs took 0.00319528 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.0012787 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=1.9024e-02, |x|=3.6137e-02, |dx|/|x|=5.2644e-01
+info: [time] Iteration #1 took 0.00706415 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00223652 s.
+info: [time] Applying Dirichlet BCs took 0.00136761 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00114645 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=3.6137e-02, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.005033 s.
+info: [time] Solving process #0 took 0.012152 s in time step #39
+info: [time] Time step #39 took 0.013245 s.
+info: Time step #40 started. Time: 31557600000000. Step size: 14200920000000.
+info: Solving process #0 started.
+info: Iteration #1 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00230515 s.
+info: [time] Applying Dirichlet BCs took 0.00121594 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.0012889 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=7.0055e-03, |x|=3.2536e-02, |dx|/|x|=2.1532e-01
+info: [time] Iteration #1 took 0.00517268 s.
+info: Iteration #2 started.
+info: Number of threads: 1
+info: [time] Assembly took 0.00203632 s.
+info: [time] Applying Dirichlet BCs took 0.00114038 s.
+info: ------------------------------------------------------------------
+info: *** Eigen solver compute()
+info: -> compute with Eigen direct linear solver SparseLU
+info: ------------------------------------------------------------------
+info: *** Eigen solver solve()
+info: -> solve with Eigen direct linear solver SparseLU
+info: [time] Linear solver took 0.00146847 s.
+info: Convergence criterion, component 0: |dx|=0.0000e+00, |x|=2.6528e+07, |dx|/|x|=0.0000e+00
+info: Convergence criterion, component 1: |dx|=0.0000e+00, |x|=3.2536e-02, |dx|/|x|=0.0000e+00
+info: [time] Iteration #2 took 0.00491869 s.
+info: [time] Solving process #0 took 0.0101176 s in time step #40
+info: Number of threads: 1
+info: [time] Time step #40 took 0.0134014 s.
+info: [time] Output of timestep 40 took 0.00634482 s.
+info: The whole computation of the time stepping took 40 steps, in which
+	 the accepted steps are 40, and the rejected steps are 0.
+
+info: [time] Simulation completed. It took 0.741049 s.
+info: OGS completed on 2026-07-15 09:25:15+0200.
+info: The whole computation of the time stepping took 40 steps, in which
+	 the accepted steps are 40, and the rejected steps are 0.
+

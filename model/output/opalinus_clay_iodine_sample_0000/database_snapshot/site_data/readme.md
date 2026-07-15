@@ -1,0 +1,1 @@
+This folder stores site information and summaries the lithology information for each rock units.
