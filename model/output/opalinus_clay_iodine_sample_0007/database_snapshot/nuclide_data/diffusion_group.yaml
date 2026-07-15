@@ -1,7 +1,0 @@
-# I-129 is a small monovalent ion (iodide) - in the "fast" group along
-# with Ag-108m, Cl-36, Cs-135, Cs-137 (reference_water_diffusion_coefficient
-# = 2e-9 m^2/s across the shared dataset), as opposed to the "slow"
-# actinide/lanthanide group (7.5e-10 m^2/s) - see
-# data/calculated_properties/effective_diffusion_coefficient.py.
-I-129:
-  value: fast

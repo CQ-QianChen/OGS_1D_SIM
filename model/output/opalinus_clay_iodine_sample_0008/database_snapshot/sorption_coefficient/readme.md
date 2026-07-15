@@ -1,1 +1,0 @@
-This folder stores sorption coefficients for each nuclide in each rock unit.
