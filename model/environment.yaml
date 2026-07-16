@@ -5,4 +5,4 @@ dependencies:
   - pip
   - python=3.10
   - pip:
-      - git+ssh://git@gitlab.git.nrw/qian.chen1/Yaml2OGSprj.git@v0.1.0
+      - git+ssh://git@gitlab.git.nrw/qian.chen1/Yaml2OGSprj.git
