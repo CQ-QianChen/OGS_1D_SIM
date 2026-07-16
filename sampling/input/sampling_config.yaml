@@ -1,0 +1,29 @@
+sample_size: 10
+
+sample_type: random
+
+seed: 3141592
+
+units:
+  Jurassic_Lower_sequence1:
+    - -410
+    - -390
+
+medium_properties:
+  Jurassic_Middle_sequence2:
+    - porosity
+  Opalinus_Clay:
+    - porosity
+  Jurassic_Lower_sequence1:
+    - porosity
+
+nuclide_properties:
+  Jurassic_Middle_sequence2:
+    I-129:
+      - sorption_coefficient
+  Opalinus_Clay:
+    I-129:
+      - sorption_coefficient
+  Jurassic_Middle_sequence2:
+    I-129:
+      - sorption_coefficient
