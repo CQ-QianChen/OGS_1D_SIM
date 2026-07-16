@@ -1,3 +1,5 @@
+samples_output_path: ../output/samples_random_10.YAML
+
 sample_size: 10
 
 sample_type: random
