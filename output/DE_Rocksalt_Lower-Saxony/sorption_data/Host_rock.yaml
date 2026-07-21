@@ -1,0 +1,80 @@
+Cm-245:
+- type: scalar
+  source: merged
+  value: 0.0
+  value_min: null
+  value_max: null
+  value_std: 0.0
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: 'All values are identical. All samples are fitted from 1 dataset with
+    id: 1c0b55f3-c2bb-5ef0-80f9-fa46c034c4bd.'
+  tag:
+    ID: 613ad7ba-af76-5321-95e3-8fcbca56287e
+Am-241:
+- type: scalar
+  source: merged
+  value: 0.0
+  value_min: null
+  value_max: null
+  value_std: 0.0
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: 'All values are identical. All samples are fitted from 1 dataset with
+    id: 7a8d9c05-e43a-5077-b9c7-3b3770a4bb18.'
+  tag:
+    ID: 5fa86e96-503c-5b3f-95d5-e66c3ed3bc9d
+Np-237:
+- type: scalar
+  source: merged
+  value: 0.0
+  value_min: null
+  value_max: null
+  value_std: 0.0
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: 'All values are identical. All samples are fitted from 1 dataset with
+    id: 3aac85fe-b67b-595b-ac22-10f7b3ab2c27.'
+  tag:
+    ID: 2dfaaa2b-a50a-54db-8f25-096bb28e93e3
+U-233:
+- type: scalar
+  source: merged
+  value: 0.0
+  value_min: null
+  value_max: null
+  value_std: 0.0
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: 'All values are identical. All samples are fitted from 1 dataset with
+    id: 76c05f27-2f0d-5908-bdea-4400faf9f71f.'
+  tag:
+    ID: 2b4d263b-afd0-5054-9cb5-4213a55392de
+Th-229:
+- type: scalar
+  source: merged
+  value: 0.0
+  value_min: null
+  value_max: null
+  value_std: 0.0
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: null
+  unit_str: m^3/kg
+  unit_base: [-1, 3, 0, 0, 0, 0, 0]
+  description: 'All values are identical. All samples are fitted from 1 dataset with
+    id: bfcf6b0f-7fb7-596a-acde-c09a96cab542.'
+  tag:
+    ID: ce45f476-e296-5b23-8d10-a5a71e59fd99
