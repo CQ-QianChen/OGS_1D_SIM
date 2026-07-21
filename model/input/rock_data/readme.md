@@ -1,1 +1,0 @@
-This folder stores material properties for each rock unit.

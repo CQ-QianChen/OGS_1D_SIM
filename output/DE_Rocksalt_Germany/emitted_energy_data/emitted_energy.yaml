@@ -1,0 +1,8 @@
+I-129:
+  source: ICRP2008
+  alpha: 0.0
+  electron: 1.043016988734e-14
+  photon: 4.03748511768e-15
+  total: 1.445163323868e-14
+  unit_str: kg*m^3/s^2
+  unit_base: [1, 2, -2, 0, 0, 0, 0]
