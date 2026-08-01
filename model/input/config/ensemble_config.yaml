@@ -4,7 +4,4 @@ quantity_of_interests:
 
 num_threads: 5
 
-sample_size: 10
-
-# if no sample path provided, run sampling base on the input from the sample unit.
 samples_path: ../sampling/output/samples.yaml

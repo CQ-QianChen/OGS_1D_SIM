@@ -1,42 +1,27 @@
 # sampling
 
 Draws (or applies fixed) sample values for material properties and geometry,
-without running any OGS simulations - use this to inspect/reuse a set of
-draws before spending time on actual runs. For running an ensemble through
-OGS, see `../model/readme.md` (`../model/run_ensemble.py`).
+without running any OGS simulations
 
-## Usage
+## Usage (example)
 
 ```
-cd sampling
-python sample.py
+#!/bin/bash
+python -m sampling_func \
+--config ./input/sampling_config_Case2_Claystone_uq_geometry.yaml \
+--path_to_rock_data ../output/Case2_Claystone_uq_geometry/rock_data \
+--path_to_sorption_data ../output/Case2_Claystone_uq_geometry/sorption_data \
+--path_to_save_sampled_data ../output/Case2_Claystone_uq_geometry/sampled_data \
+--save_file_type pickle \
 ```
 
-Runs from any directory, but is meant to be run from `sampling/` itself.
-Reads `input/sampling_config.yaml` and writes the sampled values to
-whatever `samples_output_path` says (relative to `input/`).
+## input (a config YAML file)
 
-The database this draws from is set in `../model/input/config/config.yaml`,
-not in `sampling_config.yaml` itself - and since that file's own paths are
-relative to `model/` (see `../model/readme.md`), `sample.py` switches into
-`model/` for the duration of loading/sampling so they still resolve
-correctly no matter where `sample.py` itself was run from. To sample from
-a different database, point `sample.py`'s `CONFIG_PATH` at a different
-config file.
-
-## input/sampling_config.yaml
-
-- `samples_output_path`: where to write the sampled output, relative to
-  this file's own directory.
+```yaml
 - `sample_size`: number of samples to draw.
-- `sample_type`: `random` is the only method this script currently
-  implements - `units` are drawn uniformly at random within the given
-  `[low, high]` range, and every other property is drawn from whatever
-  distribution is defined for it in the database (or uses fixed values you
-  supply directly). Anything other than `random` is currently a no-op -
+- `sample_type`: `random` for SciPy-based sampling, or`sobol` / `latin_hypercube` for SciPy QMC experimental design.
 - `seed`: fixes the draws so the same seed always reproduces the same
-  output. Different properties/rocks still get independent draws from each
-  other, even when using the same seed.
+output.
 - `units`: `{layer_name: [low, high]}` - the range each layer's bottom
   depth is drawn from.
 - `medium_properties`: `{rock: [prop_name_or_{prop: [values]}, ...]}` - a
@@ -45,16 +30,19 @@ config file.
   list `sample_size` of them).
 - `nuclide_properties`: `{rock: {nuclide: [same shape as medium_properties'
   list]}}`.
+```
+- Note: 
+  - Entries for `units`, `medium_properties` and `nuclide_properties` are optional.
+  - `units` are drawn uniformly at random within the given
+    `[low, high]` range, and every other property is drawn from whatever
+    distribution is defined for it in the database 
 
-## output/
-
-Whatever `sampling_config.yaml`'s `samples_output_path` names (e.g.
-`samples.yaml`, `samples_random_10.YAML`). Two sections:
-
+## output (YAML or pickle file) 
+```yaml
+- `units`:  `{layer_name: [values]}`
+- `medium_properties`: `{rock: {property_name: [values]}}`
+- `nuclide_properties`: `{rock: {nuclide: {property_name: [values]}}}`
 - `material_properties`: `{rock: {property_name: [values]}}` - a
   nuclide-specific property is named `"{nuclide}_{property}"`.
-- `geometry`: `{layer_name: [values]}`.
-
-## Feeding samples back in
-
-A file under `output/` can be reused as fixed input to a later simulation run, instead of drawing fresh values.
+```
+- Note: `material_properties` combines outputs from `medium_properties` and `material_properties`
