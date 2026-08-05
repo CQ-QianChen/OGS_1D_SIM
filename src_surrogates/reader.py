@@ -261,6 +261,7 @@ class SurrogateReader:
         self.y_pred       = None   # surrogate mean predictions
         self.y_std        = None   # surrogate predictive std
         self.metrics      = None   # validation metrics dict (None after forward_uq)
+        self.pooled_metrics = None # pooled (sum-then-divide) validation metrics dict
         self.t_mask       = None   # boolean mask over time axis (set by load_validation t_start)
         self.t_start      = None   # stored so plot methods can forward it
         self.sampled_units = None  # per-sample boundary depths for moving-boundary setups
@@ -528,10 +529,20 @@ class SurrogateReader:
             true_y=self.valid_y, sim_y=self.y_pred, sim_std=self.y_std,
             std_metrics=True
         )
+        # ADDED: pooled (sum-then-divide) metrics — see pooled_validation_error() docstring.
+        # Computed on the same time-masked slice as the macro table, so the two are comparable.
+        if self.t_mask is not None:
+            pooled_true = {k: np.asarray(v)[:, self.t_mask] for k, v in self.valid_y.items()}
+            pooled_pred = {k: np.asarray(v)[:, self.t_mask] for k, v in self.y_pred.items()}
+        else:
+            pooled_true, pooled_pred = self.valid_y, self.y_pred
+        self.pooled_metrics = _validation.pooled_validation_error(
+            true_y=pooled_true, sim_y=pooled_pred
+        )
         self._print_metrics()
 
     def _print_metrics(self):
-        """Print a formatted metrics table (nanmean over kept time steps)."""
+        """Print a formatted metrics table (nanmean over kept time steps), then a pooled table."""
         mask_label = (f"t >= {self.t_start:.3g} yr" if self.t_start is not None
                       else "all time steps")
         print(f"\nValidation metrics (nanmean over {mask_label}):")
@@ -554,6 +565,23 @@ class SurrogateReader:
             std_err   = _masked_mean(self.metrics['std_error'][key])
             print(f"{key:<20} {r2:>8.4f} {rmse:>12.4e} {pearson_r:>12.4f} "
                   f"{nse:>8.4f} {mean_err:>12.4e} {std_err:>10.4e}")
+        print()
+
+        # ADDED: pooled (micro-averaged) table — sums numerators/denominators across locations
+        # before dividing once, instead of averaging per-location ratios (see validation.py).
+        print(f"Pooled validation metrics (sum-then-divide over {mask_label}):")
+        header2 = (f"{'Output':<20} {'R2 (pooled)':>12} {'RMSE (pooled)':>14} "
+                   f"{'NRMSE (range)':>14} {'Mean Err':>12} {'Std Err':>10}")
+        print(header2)
+        print("-" * len(header2))
+        for key in self.y_pred:
+            r2p   = self.pooled_metrics['r2_pooled'][key]
+            rmsep = self.pooled_metrics['rmse_pooled'][key]
+            nrmse = self.pooled_metrics['nrmse_range'][key]
+            me_p  = self.pooled_metrics['mean_error_pooled'][key]
+            se_p  = self.pooled_metrics['std_error_pooled'][key]
+            print(f"{key:<20} {r2p:>12.4f} {rmsep:>14.4e} {nrmse:>14.4%} "
+                  f"{me_p:>12.4e} {se_p:>10.4e}")
         print()
 
     # ------------------------------------------------------------------ #
@@ -579,6 +607,7 @@ class SurrogateReader:
         self.X_val   = X_sample
         self.valid_y = None   # no OGS reference data
         self.metrics = None
+        self.pooled_metrics = None
         print("Forward UQ complete. Available plots: timeseries, Sobol heatmap, surrogate uncertainty.")
 
     # ------------------------------------------------------------------ #

@@ -11,7 +11,7 @@ import time  # ADDED: measure wall-clock training duration
 
 from src_surrogates import prepare_data
 from src_surrogates.scaling import fit_scaling, scale_data, descale_data, descale_std
-from src_surrogates.validation import validation_error
+from src_surrogates.validation import validation_error, pooled_validation_error
 
 # Import adapter from sys.path (since ogs_bvr_adapter.py remains in Surrogate_tests)
 try:
@@ -41,7 +41,7 @@ def _get_unique_path(base_path):
 
 
 # ADDED: builds a list of formatted summary strings from training metadata and optional validation metrics
-def _build_summary_lines(method, n_tp, t_elapsed, val_metrics, output_names):
+def _build_summary_lines(method, n_tp, t_elapsed, val_metrics, output_names, pooled_metrics=None):
     lines = [
         f"Method          : {method}",
         f"Training points : {n_tp}",
@@ -67,6 +67,26 @@ def _build_summary_lines(method, n_tp, t_elapsed, val_metrics, output_names):
         lines.append(
             f"{out:<20} {r2:>8.4f} {rmse:>12.4e} {pearson_r:>12.4f} {nse:>8.4f} {mean_err:>12.4e} {std_err:>10.4e}"
         )
+
+    # ADDED: pooled (micro-averaged) metrics — sum numerators/denominators across all locations
+    # before dividing, instead of averaging per-location ratios. Keeps every location (including
+    # near-zero-signal ones) in the result without a single one dominating via a tiny denominator.
+    if pooled_metrics is not None:
+        lines.append("\nPooled validation metrics (sum-then-divide across observation locations):")
+        header2 = f"{'Output':<20} {'R2 (pooled)':>12} {'RMSE (pooled)':>14} {'NRMSE (range)':>14} {'Mean Err':>12} {'Std Err':>10}"
+        lines.append(header2)
+        lines.append("-" * len(header2))
+        for out in output_names:
+            if out not in pooled_metrics.get('r2_pooled', {}):
+                continue
+            r2p     = pooled_metrics['r2_pooled'][out]
+            rmsep   = pooled_metrics['rmse_pooled'][out]
+            nrmse   = pooled_metrics['nrmse_range'][out]
+            me_p    = pooled_metrics['mean_error_pooled'][out]
+            se_p    = pooled_metrics['std_error_pooled'][out]
+            lines.append(
+                f"{out:<20} {r2p:>12.4f} {rmsep:>14.4e} {nrmse:>14.4%} {me_p:>12.4e} {se_p:>10.4e}"
+            )
     return lines
 
 
@@ -292,11 +312,15 @@ def train_surrogate(
             valid_y_phys = valid_y
         # Compute metrics
         val_metrics = validation_error(true_y=valid_y_phys, sim_y=y_pred_phys, sim_std=y_std_phys, std_metrics=True)
+        # ADDED: pooled (sum-then-divide) metrics — see pooled_validation_error() docstring
+        pooled_metrics = pooled_validation_error(true_y=valid_y_phys, sim_y=y_pred_phys)
+    else:
+        pooled_metrics = None
 
     # ADDED: build, print, and save structured training summary; _get_unique_path prevents overwriting
     method_str   = f"{getattr(engine.meta_model, 'meta_model_type', 'PCE')} / {getattr(engine.meta_model, 'pce_reg_method', '')}"
     n_tp         = engine.exp_design.x.shape[0]
-    lines        = _build_summary_lines(method_str, n_tp, t_elapsed, val_metrics, engine.out_names)
+    lines        = _build_summary_lines(method_str, n_tp, t_elapsed, val_metrics, engine.out_names, pooled_metrics)
     if verbose:
         print("\n".join(lines))
     summary_path = _get_unique_path(output_path / "training_summary.txt")

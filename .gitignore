@@ -27,3 +27,7 @@ model_runs/
 /model/
 Outputs_PostProcessing_model/
 Outputs_GSA_calib/
+
+# Generated engines/data from convergence_sweep_train.py (diagnostic-only,
+# reproducible from source samples_*.npz + the sweep scripts)
+convergence_sweep/
