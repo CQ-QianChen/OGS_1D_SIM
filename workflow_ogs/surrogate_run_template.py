@@ -20,7 +20,7 @@ for path in [script_dir_str, project_root_str]:
         sys.path.append(path)
 
 from src_surrogates import train_surrogate
-from experiment import Experiment
+from src_surrogates.experiment import Experiment
 
 # %% 2. Configure: choose the experiment (same yaml stage 1 used to make the data)
 # Every path, size, seed, method, depth list and PCE option is read from this one
@@ -69,7 +69,7 @@ exp.register_engine_dir()
 # %% 6. Drop a manifest receipt next to the engine (provenance + chain to stage 1).
 # The manifest is now the single self-describing record of what's inside the
 # engine — stage 3 reads specs from here, never from the filename.
-from experiment import read_manifest
+from src_surrogates.experiment import read_manifest
 _train_man = read_manifest(exp.training_path)
 exp.write_manifest(exp.engine_path, stage="surrogate", extra={
     "kind": "engine",

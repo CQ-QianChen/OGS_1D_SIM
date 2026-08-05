@@ -24,7 +24,7 @@ disk remembers how it was made.
 
 Usage
 -----
-    from experiment import Experiment
+    from src_surrogates.experiment import Experiment
     exp = Experiment.load("experiments/setup2_n500.yaml")
     print(exp.describe())          # human-readable plan
     exp.training_path              # derived, never re-typed

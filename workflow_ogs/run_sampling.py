@@ -39,7 +39,7 @@ for path in [script_dir_str, project_root_str]:
 
 from ogs_model.sampling_fun import sample_parameters
 from ogs_model.model_fun import run_model
-from experiment import Experiment   # single source of truth for all settings
+from src_surrogates.experiment import Experiment   # single source of truth for all settings
 
 # %% User configuration inputs
 # The ONLY thing to choose here is which experiment to run. Everything else
@@ -169,7 +169,7 @@ import matplotlib  # ADDED: configure before importing pyplot
 matplotlib.use('Agg')  # ADDED: non-interactive backend — no display available on server
 import matplotlib.pyplot as plt
 from matplotlib.patches import ConnectionPatch
-from plots import _reset_rcparams, LAYERS_COLORS
+from src_surrogates.plots import _reset_rcparams, LAYERS_COLORS
 _reset_rcparams()
 
 

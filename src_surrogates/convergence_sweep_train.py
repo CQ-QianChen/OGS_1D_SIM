@@ -148,7 +148,7 @@ def _subsample_npz(src_path, n, dst_path, expected_n):
 
 # %% 3. Resolve config (yaml or manual) into one common set of variables -----
 if USE_EXPERIMENT_YAML:
-    from experiment import Experiment
+    from src_surrogates.experiment import Experiment
     exp = Experiment.load(EXPERIMENT)
     print(exp.describe())
     exp.require_training_data()

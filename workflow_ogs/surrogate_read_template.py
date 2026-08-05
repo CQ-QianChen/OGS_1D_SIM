@@ -48,7 +48,7 @@ for p in [str(script_dir), str(script_dir.parent)]:
     if p not in sys.path:
         sys.path.append(p)
 
-from experiment import Experiment
+from src_surrogates.experiment import Experiment
 from src_surrogates.reader import SurrogateReader
 
 # %% 1b. (optional) browse every engine on disk. Not needed — the engine path is

@@ -23,15 +23,16 @@ from pathlib import Path
 from src_surrogates import validation as _validation
 from src_surrogates.scaling import descale_data, descale_std
 
-# plots and ogs_bvr_adapter live in workflow_ogs/ — the calling script is expected
-# to add that directory to sys.path before importing this module.
+# plots and report now live alongside this module in src_surrogates/, so import
+# them relatively. ogs_bvr_adapter still lives in workflow_ogs/ — the calling
+# script is expected to add that directory to sys.path before importing this module.
 try:
-    import plots as _plots
+    from . import plots as _plots
 except ImportError:
     _plots = None
 
 try:
-    import report as _report
+    from . import report as _report
 except ImportError:
     _report = None
 
@@ -101,7 +102,7 @@ class SurrogateReader:
             return method, reg, qoi, n_nodes, n_tp, None
 
         def _specs(p):
-            from experiment import read_manifest
+            from .experiment import read_manifest
             man = read_manifest(p)
             return _specs_from_manifest(man) if man else _specs_from_stem(p.stem)
 
@@ -154,7 +155,7 @@ class SurrogateReader:
         Returns:
             SurrogateReader — ready for run_all() or individual plot calls.
         """
-        from experiment import Experiment
+        from .experiment import Experiment
 
         plots    = exp.plots
         qoi_unit = plots.get("qoi_unit") or exp.qoi_unit
@@ -299,7 +300,7 @@ class SurrogateReader:
              (fallback for engines whose training script was interrupted before write_manifest ran)
         """
         try:
-            from experiment import read_manifest, REGISTRY_FILENAME
+            from .experiment import read_manifest, REGISTRY_FILENAME
             m = read_manifest(self.engine_path)
             if m:
                 return m
