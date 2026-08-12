@@ -26,7 +26,7 @@ Run the case's sampling script in [`sampling/input/`](./sampling/input/):
 ```
 
 - Adjust `sample_size` and `sampling_method` in the script as needed.
-- Samples are written to an HDF5 file. A helper function reads the HDF5 file
+- Samples are written to an HDF5 file. A [helper function](./sampling/readme.md#read-saved-sampled-data-back-to-python-dictionary-use-load_sampled_data-function-from-sampling_funcpy-eg) reads the HDF5 file
   back into a Python dictionary.
 - Full details: [`sampling/readme.md`](./sampling/readme.md).
 
@@ -40,8 +40,8 @@ Run the matching model script in [`model/input/`](./model/input/):
 
 - Point `sampled_data_file_path` in the model script in [`model/input/`](./model/input/) to the HDF5 file produced in step 1.
 - To save only the z component of a field, set
-  `get_field_component_index' to '[2]` in the model script in [`model/input/`](./model/input/).
-- Results are written to an HDF5 file. A helper function reads the results
+  `get_field_component_index' to '[2]` in the model script in [`model/input/`](./model/input/). Please refer to [more details](./model/readme.md#get_field_component_index-examples)
+- Results are written to an HDF5 file. A [helper function](./model/readme.md#read-saved-simulation-data-back-to-python-dictionary-use-load_results_from_hdf5-function-from-yaml2nuctransread_resultsread_ogs_model_results-eg) reads the results
   back into a Python dictionary.
 - Full details: [`model/readme.md`](./model/readme.md).
 

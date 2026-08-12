@@ -69,8 +69,8 @@ The input arguments are as follows:
 | --path_to_save_results_hdf5_file        | path      | No            | default   | default                                                                 | Where to write the results HDF5; default = inside output_directory                 |   |
 | --save_sampled_data                     | bool      | ensemble only | True      | True                                                                    | Include sampled input parameters in the results HDF5 file                          |   |
 
-- Note:
-  - get_field_component_index examples: 
+#### Note:
+##### get_field_component_index examples: 
   
 | get_field_component_index | key example  | keys shape  | I-129 values shape  | concentration values example               | I-129Flux values shape | Flux values example                                                                 |
 |---------------------------|--------------|-------------|---------------------|--------------------------------------------|------------------------|-------------------------------------------------------------------------------------|
@@ -78,12 +78,12 @@ The input arguments are as follows:
 | [0, 2]                    | (x, z, t)    | (n_keys, 3) | (n_keys, n_samples) | {(k0, k2, t): [s0, s1, None, s3], ...}     | (n_keys, n_samples, 2) | {(k0, k2, t): [[s0_0, s0_2], None, [...], ..., [...], [sn_0, sn_2]]}                |
 | [0, 1, 2]                 | (x, y, z, t) | (n_keys, 4) | (n_keys, n_samples) | {(k0, k1, k2, t): [s0, s1, None, s3], ...} | (n_keys, n_samples, 3) | {(k0, k1, k2, t): [[s0_0, s0_1, s0_2], None, [...], ..., [...], [sn_0,sn_1, sn_2]]} |
 
-  - path_to_save_results_hdf5_file:
-    - If not specified, the results HDF5 file will be saved in the output_directory, with the name:
-      - f"ensemble_results_with_{Path(sampled_data_file_path).stem}.h5" for ensemble run and containing sampled data, or
-      - f"ensemble_results_using_{Path(sampled_data_file_path).stem}.h5" for ensemble run using sampled data but not saving sampled data, or
-      - f"single_best_estimate_results.h5" for single run using the best estimate values of the uncertain parameters.
-    - If specified, the results HDF5 file will be saved in the specified path.
+##### path_to_save_results_hdf5_file:
+- If not specified, the results HDF5 file will be saved in the output_directory, with the name:
+  - f"ensemble_results_with_{Path(sampled_data_file_path).stem}.h5" for ensemble run and containing sampled data, or
+  - f"ensemble_results_using_{Path(sampled_data_file_path).stem}.h5" for ensemble run using sampled data but not saving sampled data, or
+  - f"single_best_estimate_results.h5" for single run using the best estimate values of the uncertain parameters.
+- If specified, the results HDF5 file will be saved in the specified path.
 
 ### Read saved simulation data back to Python dictionary, use load_results_from_hdf5 function from yaml2nuctrans.read_results.read_ogs_model_results e.g.:
 
