@@ -1,0 +1,106 @@
+Quaternary_top:
+- source: merged
+  type: scalar
+  value: -0.004
+  value_min: -10.0
+  value_max: 10.0
+  value_std: 5.78
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.uniform(loc=-10.0, scale=20.0).rvs(size=1000000, random_state=21)
+  unit_str: m
+  unit_base: [0, 1, 0, 0, 0, 0, 0]
+  description: A uniform distribution fitted from the given data values.
+  tag:
+    ID: 818651be-7a1c-56ba-a5d1-76c8684c5230
+Quaternary_bottom:
+- source: merged
+  type: scalar
+  value: -50.0
+  value_min: -60.0
+  value_max: -40.0
+  value_std: 5.78
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.uniform(loc=-60.0, scale=20.0).rvs(size=1000000, random_state=21)
+  unit_str: m
+  unit_base: [0, 1, 0, 0, 0, 0, 0]
+  description: A uniform distribution fitted from the given data values.
+  tag:
+    ID: 67bf8831-8aa3-5a8b-bf68-20feff847e61
+Tertiary_bottom:
+- source: merged
+  type: scalar
+  value: -220.01
+  value_min: -245.0
+  value_max: -195.0
+  value_std: 14.44
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.uniform(loc=-245.0, scale=50.0).rvs(size=1000000, random_state=21)
+  unit_str: m
+  unit_base: [0, 1, 0, 0, 0, 0, 0]
+  description: A uniform distribution fitted from the given data values.
+  tag:
+    ID: 1fb00f9a-3ce8-5222-bf97-11319e2e7294
+Buntsandstein_bottom:
+- source: merged
+  type: scalar
+  value: -1215.01
+  value_min: -1240.0
+  value_max: -1190.0
+  value_std: 14.44
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.uniform(loc=-1240.0, scale=50.0).rvs(size=1000000, random_state=21)
+  unit_str: m
+  unit_base: [0, 1, 0, 0, 0, 0, 0]
+  description: A uniform distribution fitted from the given data values.
+  tag:
+    ID: 3c327897-5671-588d-abed-d4e61495c9f8
+Host_rock_bottom:
+- source: merged
+  type: scalar
+  value: -1390.01
+  value_min: -1415.0
+  value_max: -1365.0
+  value_std: 14.44
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.uniform(loc=-1415.0, scale=50.0).rvs(size=1000000, random_state=21)
+  unit_str: m
+  unit_base: [0, 1, 0, 0, 0, 0, 0]
+  description: A uniform distribution fitted from the given data values.
+  tag:
+    ID: e3206408-4eb5-58be-ac61-be5458612c4c
+Rotliegend_bottom:
+- source: merged
+  type: scalar
+  value: -1500.01
+  value_min: -1525.0
+  value_max: -1475.0
+  value_std: 14.44
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.uniform(loc=-1525.0, scale=50.0).rvs(size=1000000, random_state=21)
+  unit_str: m
+  unit_base: [0, 1, 0, 0, 0, 0, 0]
+  description: A uniform distribution fitted from the given data values.
+  tag:
+    ID: 7de0568a-4a33-57c6-812e-9ca305e893f9
+basement_bottom:
+- source: merged
+  type: scalar
+  value: -1800.04
+  value_min: -1900.0
+  value_max: -1700.0
+  value_std: 57.75
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.uniform(loc=-1900.0, scale=200.0).rvs(size=1000000,
+      random_state=21)
+  unit_str: m
+  unit_base: [0, 1, 0, 0, 0, 0, 0]
+  description: A uniform distribution fitted from the given data values.
+  tag:
+    ID: 3018ba10-6a43-5ed3-bcd6-71ef9791ae3e

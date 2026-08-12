@@ -16,3 +16,6 @@ Zechstein:
 Host_rock:
   source: weitkamp2021
   simplified_lithology: [Crystalline]
+basement:
+  source: weitkamp2021
+  simplified_lithology: [Crystalline]

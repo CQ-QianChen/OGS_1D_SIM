@@ -16,3 +16,6 @@ Host_rock:
 Rotliegend:
   source: liu2017 and voelkner2017
   simplified_lithology: [Sandstone]
+basement:
+  source: liu2017 and voelkner2017
+  simplified_lithology: [Sandstone]

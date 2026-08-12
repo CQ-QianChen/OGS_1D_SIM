@@ -1,0 +1,16 @@
+I-129:
+- source: merged
+  type: scalar
+  value: 1.99e-09
+  value_min: 1.13e-09
+  value_max: 3.39e-09
+  value_std: 2.4e-10
+  probability_distribution:
+    sample_size: 1000000
+    sampled_data: scipy.stats.lognorm(s=0.12, scale=1.98e-09, loc=0.0).rvs(size=1000000,
+      random_state=21)
+  unit_str: m^2/s
+  unit_base: [0, 2, -1, 0, 0, 0, 0]
+  description: 'A lognormal distribution fitted from 1 dataset with id: 01fd31e2-fb99-5889-a374-aab68efce9f8.'
+  tag:
+    ID: 218cfec4-16d8-5b3b-8b3b-235c1a448cdc

@@ -1,7 +1,0 @@
-quantity_of_interests:
-  - I-129
-  - I-129Flux
-
-num_threads: 5
-
-samples_path: ../sampling/output/samples.yaml

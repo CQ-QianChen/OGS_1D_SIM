@@ -1,37 +1,94 @@
-site_name: DE_South_Claystone
+site_name: DE_North_Claystone
 
 tag_dict:
   location: 
-    - Germany
+    - Lower-Saxony
 
+# optional 
 sampling_functions_by_property: # we support generate_lognorm, generate_PERT, generate_truncnorm, generate_uniform, generate_norm
   electrical_resistivity: generate_lognorm
   intrinsic_permeability: generate_lognorm
 
-#------------ Optional -------------#
+# optional
+merge_unit_rock_prop:
+  Quaternary: [Quaternary]
+  Albian: [Albian]
+  Aptian: [Aptian]
+  Host_rock: [Barremian, Hauterivian]
+  Valanginian_Wealden: [Valanginian, Wealden]
+  Jurassic_Upper: [Jurassic_Upper]
+  Jurassic_Middle: [Jurassic_Middle]
+  Jurassic_Lower: [Jurassic_Lower]
+  Keuper: [Keuper]
+  Buntsandstein_Muschelkalk: [Buntsandstein_Muschelkalk, Muschelkalk]
+  Zechstein: [Zechstein]
+  basement: [Zechstein]
 
-# merge_unit_rock_prop: 
-#   Quaternary: [Quaternary]
-#   Tertiary: [Tertiary]
-#   Jurassic_Upper: [Jurassic_Upper]
-#   Jurassic_Middle: [Jurassic_Middle_sequence1, Jurassic_Middle_sequence2]
-#   Host_rock: [Opalinus_Clay]
-#   Jurassic_Lower: [Jurassic_Lower_sequence1, Jurassic_Lower_sequence2]
-#   Keuper: [Keuper_sequence1, Keuper_sequence2, Keuper_sequence3]
-#   Muschelkalk: [Muschelkalk_Upper, Muschelkalk_Middle, Muschelkalk_Lower]
-# merge_unit_depth:
-#   Quaternary_top: 580.0
-#   Quaternary_bottom: 515.0
-#   Tertiary_bottom: 475.0
-#   Jurassic_Upper_bottom: 0.0
-#   Jurassic_Middle_bottom: -85.0
-#   Opalinus_Clay_bottom: -200.0
-#   Jurassic_Lower_bottom: -280.0
-#   Keuper_bottom: -450.0
-#   Muschelkalk_bottom: -575.0
+# optional
+merge_unit_depth: 
+  Quaternary_top:
+    value: 0.0
+    value_min: -10.0
+    value_max: 10.0
+    sampling_function: generate_uniform
+  Quaternary_bottom: 
+    value: -50.0
+    value_min: -60.0
+    value_max: -40.0
+    sampling_function: generate_uniform
+  Albian_bottom: 
+    value: -100.0
+    value_min: -110.0
+    value_max: -90.0
+    sampling_function: generate_uniform
+  Aptian_bottom: 
+    value: -400.0
+    value_min: -415.0
+    value_max: -385.0
+    sampling_function: generate_uniform
+  Host_rock_bottom: 
+    value: -525.0
+    value_min: -535.0
+    value_max: -510.0
+    sampling_function: generate_uniform
+  Valanginian_Wealden_bottom: 
+    value: -650.0
+    value_min: -675.0
+    value_max: -625.0
+    sampling_function: generate_uniform
+  Jurassic_Upper_bottom: 
+    value: -800.0
+    value_min: -825.0
+    value_max: -775.0
+    sampling_function: generate_uniform
+  Jurassic_Middle_bottom: 
+    value: -900.0
+    value_min: -925.0
+    value_max: -875.0
+    sampling_function: generate_uniform
+  Jurassic_Lower_bottom: 
+    value: -1000.0
+    value_min: -1025.0
+    value_max: -975.0
+    sampling_function: generate_uniform
+  Keuper_bottom: 
+    value: -1100.0
+    value_min: -1125.0
+    value_max: -1100.0
+    sampling_function: generate_uniform
+  Buntsandstein_Muschelkalk_bottom:
+    value: -1500.0
+    value_min: -1525.0
+    value_max: -1475.0
+    sampling_function: generate_uniform
+  Zechstein_bottom: 
+    value: -1600.0
+    value_min: -1625.0
+    value_max: -1575.0
+    sampling_function: generate_uniform
+  basement_bottom: 
+    value: -1800.0
+    value_min: -1900.0
+    value_max: -1700.0
+    sampling_function: generate_uniform
 
-# path_to_save_rock_yaml: output/rock_data/DE_South_Claystone
-
-# path_to_save_site_yaml: output/site_data/DE_South_Claystone
-
-# path_to_save_site_geometry: output/geometry/DE_South_Claystone

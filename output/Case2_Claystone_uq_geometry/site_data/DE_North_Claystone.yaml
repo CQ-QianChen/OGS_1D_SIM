@@ -1,0 +1,39 @@
+name: DE_North_Claystone
+description: A generic geological model for final repository system in clay host rock
+  in northern Germany.
+Quaternary:
+  source: reinhold2013
+  simplified_lithology: [Sandstone, Conglomerate, Mudstone]
+Albian:
+  source: reinhold2013
+  simplified_lithology: [Mudstone, Limestone]
+Aptian:
+  source: reinhold2013
+  simplified_lithology: [Mudstone, Limestone]
+Host_rock:
+  source: reinhold2013
+  simplified_lithology: [Mudstone, Limestone]
+Valanginian_Wealden:
+  source: reinhold2013
+  simplified_lithology: [Mudstone, Limestone, Sandstone]
+Jurassic_Upper:
+  source: reinhold2013
+  simplified_lithology: [Limestone]
+Jurassic_Middle:
+  source: reinhold2013
+  simplified_lithology: [Mudstone, Limestone]
+Jurassic_Lower:
+  source: reinhold2013
+  simplified_lithology: [Mudstone, Limestone]
+Keuper:
+  source: reinhold2013
+  simplified_lithology: [Mudstone]
+Buntsandstein_Muschelkalk:
+  source: reinhold2013
+  simplified_lithology: [Mudstone, Rocksalt, Limestone, Dolostone]
+Zechstein:
+  source: reinhold2013
+  simplified_lithology: [Rocksalt]
+basement:
+  source: reinhold2013
+  simplified_lithology: [Rocksalt]

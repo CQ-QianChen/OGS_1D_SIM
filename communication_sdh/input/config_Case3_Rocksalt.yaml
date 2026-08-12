@@ -2,8 +2,65 @@ site_name: DE_Rocksalt
 
 tag_dict:
   location: 
-    - Germany
+    - Saxony-Anhalt
 
+# optional 
 sampling_functions_by_property: # we support generate_lognorm, generate_PERT, generate_truncnorm, generate_uniform, generate_norm
   electrical_resistivity: generate_lognorm
   intrinsic_permeability: generate_lognorm
+
+# optional
+merge_unit_rock_prop:
+  Quaternary: [Quaternary]
+  Tertiary: [Tertiary]
+  Buntsandstein: [Buntsandstein]
+  Host_rock: [
+      Aller,
+      Leine_Anhydritmittelsalz,
+      Leine_Potash,
+      Leine_Rocksalt,
+      Leine_Hauptanhydrit,
+      Strassfurt_Potash,
+      Strassfurt_Rocksalt,
+      Stassfurt_Anhydrite_Carbonate,
+  ]
+  Rotliegend: [Rotliegend]
+  basement: [Rotliegend]
+
+# optional
+merge_unit_depth: 
+  Quaternary_top:
+    value: 0.0
+    value_min: -10.0
+    value_max: 10.0
+    sampling_function: generate_uniform
+  Quaternary_bottom: 
+    value: -50.0
+    value_min: -60.0
+    value_max: -40.0
+    sampling_function: generate_uniform
+  Tertiary_bottom: 
+    value: -220.0
+    value_min: -245.0
+    value_max: -195.0
+    sampling_function: generate_uniform
+  Buntsandstein_bottom: 
+    value: -1215.0
+    value_min: -1240.0
+    value_max: -1190.0
+    sampling_function: generate_uniform
+  Host_rock_bottom: 
+    value: -1390.0
+    value_min: -1415.0
+    value_max: -1365.0
+    sampling_function: generate_uniform
+  Rotliegend_bottom: 
+    value: -1500.0
+    value_min: -1525.0
+    value_max: -1475.0
+    sampling_function: generate_uniform
+  basement_bottom: 
+    value: -1800.0
+    value_min: -1900.0
+    value_max: -1700.0
+    sampling_function: generate_uniform
