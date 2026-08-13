@@ -1,0 +1,42 @@
+[project]
+name = "ogs-1d-sim"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "astropy>=7.0.0",
+    "chaospy>=4.3.21",
+    "corner>=2.2.3",
+    "emcee>=3.1.6",
+    "gpytorch>=1.15.2",
+    "ipykernel>=7.2.0",
+    "joblib>=1.5.3",
+    "multiprocess>=0.70.19",
+    "numpy>=2.0.0",
+    "ogs>=6.5.6",
+    "ogstools>=0.7.1",
+    "radioactivedecay>=0.6.1",
+    "scikit-learn>=1.8.0",
+    "scipy",
+    "seaborn>=0.13.2",
+    "torch>=2.11.0",
+    "umbridge>=1.2.4",
+    "vtuinterface>=0.704",
+    "yaml2nuctrans@git+https://github.com/CQ-QianChen/yaml2nuctrans.git@v1.0.0",
+]
+
+[build-system]
+requires = ["setuptools>=61.0.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+
+[tool.uv]
+package = false
+override-dependencies = ["astropy>=7.0.0"]
+
+[[tool.uv.index]]
+url = "https://download.pytorch.org/whl/cpu"
+

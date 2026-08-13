@@ -1,0 +1,36 @@
+# Python virtual environments
+.venv/
+env/
+venv/
+ENV/
+
+# Python bytecode & cache files
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Packaging & Distribution
+build/
+devel/
+dist/
+downloads/
+eggs/
+.eggs/
+*.egg-info/
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints
+
+# Environment & IDEs
+.env
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Results 
+model_results/
+sampled_data/
