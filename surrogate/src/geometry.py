@@ -115,23 +115,37 @@ def layer_colors(case_dir, layers=None):
     return {layer["name"]: layer["color"] for layer in layers}
 
 
-def resolve_depth(name, case_dir=None, interfaces=None):
+def resolve_depth(name, case_dir=None, interfaces=None, layers=None):
     """Resolve an interface name such as 'Host_rock_bottom' to a depth.
 
     Accepts a number (returned unchanged) or an interface name, so plot options
     can be written either way.
+
+    A layer's *_top is usually not stored - the file mostly lists *_bottom
+    interfaces, and a layer starts where the one above it ends. So 'Host_rock_top'
+    is resolved from the layer table rather than rejected, because asking for the
+    top of a layer is the natural way to name its upper boundary.
     """
     try:
         return float(name)
     except (TypeError, ValueError):
         pass
 
-    interfaces = interfaces or read_interfaces(case_dir)
+    interfaces = interfaces if interfaces is not None else read_interfaces(case_dir)
     if name in interfaces:
         return interfaces[name]
 
+    if str(name).endswith("_top"):
+        layer_name = str(name)[: -len("_top")]
+        layers = layers if layers is not None else read_layers(case_dir, interfaces)
+        for layer in layers:
+            if layer["name"] == layer_name:
+                return layer["top"]
+
     raise KeyError(
-        f"Unknown depth '{name}'. Available interfaces: {sorted(interfaces)}"
+        f"Unknown depth '{name}'. Available interfaces: {sorted(interfaces)}\n"
+        f"A layer's top can also be named '<Layer>_top' even when only "
+        f"'<Layer>_bottom' is stored."
     )
 
 

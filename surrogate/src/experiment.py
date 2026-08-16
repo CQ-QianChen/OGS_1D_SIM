@@ -345,17 +345,44 @@ class Experiment:
 
     @property
     def z_interest(self):
+        """Depths the surrogate is trained at, resolved to numbers.
+
+        Entries may be plain depths (-522.51) or layer-boundary NAMES from the
+        case's geometry/rock_interface.yaml, e.g. 'Host_rock_bottom'. Names are
+        preferred: they mean the same thing in every case even though the actual
+        depth differs (the host rock sits at -400 m in Case1 and -1000 m in
+        Case3_Crystalline), and they express the quantity that is actually of
+        interest - how much is leaving a given boundary.
+
+        Do NOT train at the source depth: concentration there is imposed by the
+        boundary condition, so it does not vary across samples and nothing can be
+        fitted to it (train_surrogate refuses, with an explanation).
+        """
         z = self.surrogate.get("z_interest")
         if z is None:
             raise KeyError(f"Experiment '{self.name}' requires surrogate.z_interest")
-        # Setups 1/2 use numeric depths; setups 3/4 may use symbolic layer-boundary
-        # names (e.g. "Opalinus_Clay_bottom") that the adapter resolves per sample.
+
+        interfaces = None
         out = []
         for v in z:
             try:
                 out.append(float(v))
+                continue
             except (ValueError, TypeError):
-                out.append(v)
+                pass
+            # a name: look it up in this case's geometry. resolve_depth also
+            # understands '<Layer>_top', which the file usually does not store
+            # (a layer starts where the one above it ends).
+            if interfaces is None:
+                from .geometry import read_interfaces
+                interfaces = read_interfaces(self.case_dir)
+            from .geometry import resolve_depth
+            try:
+                out.append(float(resolve_depth(v, self.case_dir, interfaces)))
+            except KeyError as exc:
+                raise KeyError(
+                    f"z_interest '{v}' is not a boundary of case '{self.case}'. {exc}"
+                ) from None
         return out
 
     @property
@@ -638,11 +665,17 @@ class Experiment:
             )
 
     @staticmethod
-    def validate_subset(requested, available, label="depth"):
+    def validate_subset(requested, available, label="depth", tol=1.0):
         """Raise a clear error if any requested value is not in `available`.
 
-        Values may be numeric depths (setups 1/2) or symbolic layer-boundary
-        names (setups 3/4); numbers match by tolerance, names by string equality.
+        Values may be numeric depths or symbolic layer-boundary names; numbers
+        match by tolerance, names by string equality.
+
+        The tolerance is deliberately loose (1 m by default). Depths are snapped
+        to the nearest MESH NODE when the data is read, so a config asking for
+        -461.62 m trains an output labelled -461.6235407758471 - the actual node.
+        Requiring an exact match would reject every realistic config, since the
+        user cannot know the node positions in advance.
         """
         if requested is None:
             return
@@ -656,15 +689,18 @@ class Experiment:
         def _matches(r, a):
             rn, an = _num(r), _num(a)
             if rn is not None and an is not None:
-                return abs(rn - an) < 1e-6
+                return abs(rn - an) <= tol
             return str(r) == str(a)
 
         missing = [r for r in requested
                    if not any(_matches(r, a) for a in available)]
         if missing:
             raise ValueError(
-                f"Requested {label}(s) {missing} were not in the trained set.\n"
-                f"Available {label}s: {sorted(str(a) for a in available)}"
+                f"Requested {label}(s) {missing} were not in the trained set "
+                f"(within {tol}).\n"
+                f"Available {label}s: {sorted(str(a) for a in available)}\n"
+                f"Depths are snapped to the nearest mesh node, so ask for a "
+                f"depth close to one of the above."
             )
 
     # ---- human-readable plan --------------------------------------------- #

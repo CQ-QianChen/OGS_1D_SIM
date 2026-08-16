@@ -36,10 +36,7 @@ try:
 except ImportError:
     _report = None
 
-try:
-    from ogs_bvr_adapter import load_and_extract_data as _load_data
-except ImportError:
-    _load_data = None
+from .data_io import load_and_extract_data as _load_data
 
 
 class SurrogateReader:
@@ -162,6 +159,13 @@ class SurrogateReader:
 
         reader = cls(exp.engine_path, config_path=exp.config_path, qoi_unit=qoi_unit)
         reader.plots = plots
+        reader.case_dir = exp.case_dir
+
+        # The stratigraphy used to live in the model config; it now comes from
+        # the case's own geometry/rock_interface.yaml, so plots read layer names
+        # and depths from there instead of a hard-coded list.
+        from .plots import units_from_geometry
+        reader.base_config = {"units": units_from_geometry(exp.case_dir)}
 
         # the depths asked for in the yaml must be a subset of the engine's depths
         z_interest = plots.get("z_interest") or exp.z_interest

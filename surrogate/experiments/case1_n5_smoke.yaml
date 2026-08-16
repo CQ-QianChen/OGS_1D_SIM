@@ -31,11 +31,18 @@ surrogate:
   degree: [2]                        # low degree: only 5 training points
   parallel: false
   t_interest: null                   # null -> all time steps
-  z_interest:                        # depths to train on
-    # NOTE: never put a depth at the source (-462.5 m here). Concentration there
-    # is pinned by the boundary condition, so it does not vary across samples and
-    # nothing can be fitted to it - training will refuse.
-    [-461.62, -461.80]
+  # Depths to train on. Prefer layer-boundary NAMES from the case's
+  # geometry/rock_interface.yaml over raw numbers: they mean the same thing in
+  # every case (the host rock is at -400 m here, -1000 m in Case3_Crystalline),
+  # and they are the physically interesting quantity - how much leaves the host
+  # rock across each of its boundaries.
+  #
+  # NOTE: never train at the source depth (-462.5 m here, inside the host rock).
+  # Concentration there is imposed by the boundary condition, so it does not vary
+  # across samples and nothing can be fitted to it - training will refuse.
+  z_interest:
+    - Aptian_bottom       # = Host_rock_top, the upper boundary of the host rock
+    - Host_rock_bottom    # the lower boundary
 
 # ---- reading + plotting ----------------------------------------------------
 plots:

@@ -59,6 +59,29 @@ def _units_of(base_config):
     return base_config
 
 
+def _source_of(base_config):
+    """Normalise the source description into {'type', 'start_loc', 'end_loc'}.
+
+    The model config writes a point source as {'type': 'point', 'loc': -462.5},
+    while the plotting code was written against {'start_loc', 'end_loc'}. Accept
+    either, and return None when no source is given so a plot can simply skip
+    drawing it rather than raising.
+    """
+    if not base_config:
+        return None
+    src = base_config.get('source') if isinstance(base_config, dict) else None
+    if not src:
+        return None
+
+    start = src.get('start_loc', src.get('loc'))
+    end = src.get('end_loc', src.get('loc', start))
+    if start is None:
+        return None
+    return {'type': src.get('type', 'point'),
+            'start_loc': float(start),
+            'end_loc': float(end if end is not None else start)}
+
+
 def _colors_for(base_config):
     """Colour per layer for this case, assigned by stratigraphic order.
 
@@ -123,10 +146,13 @@ def _display_name(z):
         return str(z).replace("_", " ")
 
 
+# The old aliases mapped a hard-coded host-rock name (Opalinus_Clay) onto the
+# neighbouring layer's interface. Every case now names its repository layer
+# Host_rock, and the interfaces are read from the case's rock_interface.yaml, so
+# the only aliases still worth keeping are the lower-case spellings.
 _BOUNDARY_ALIASES = {
-    'Opalinus_Clay_top':  'Jurassic_Middle_sequence2_bottom',
-    'host_rock_top':      'Jurassic_Middle_sequence2_bottom',
-    'host_rock_bottom':   'Opalinus_Clay_bottom',
+    'host_rock_top':    'Host_rock_top',
+    'host_rock_bottom': 'Host_rock_bottom',
 }
 
 
@@ -285,7 +311,7 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
     _reset_rcparams()
     if layers_colors is None:
         layers_colors = _colors_for(base_config)
-    source = base_config['source']
+    source = _source_of(base_config)
     saved = []
 
     # apply t_start clip to the time axis and all output arrays
@@ -331,10 +357,10 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
                 ax1.text(0, (z_top + z_bot) / 2, name,
                          ha='center', va='center', fontsize=9, alpha=0.8)
 
-        if source['type'] == 'line' and source['start_loc'] != source['end_loc']:
+        if source and source['type'] == 'line' and source['start_loc'] != source['end_loc']:
             ax1.fill_betweenx([source['start_loc'], source['end_loc']], -1, 1,
                               color='red', alpha=0.4, zorder=5, label='Source')
-        elif source['type'] in ('line', 'point'):
+        elif source and source['type'] in ('line', 'point'):
             ax1.plot([-1, 1], [source['start_loc'], source['start_loc']],
                      color='red', linestyle='--', linewidth=2, alpha=0.8,
                      zorder=5, label='Source')
@@ -426,7 +452,7 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
     if layers_colors is None:
         layers_colors = _colors_for(base_config)
 
-    source = base_config['source']
+    source = _source_of(base_config)
 
     t_arr = np.asarray(t_values_array)
     if t_start is not None:
@@ -468,10 +494,10 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
             ax_strat.text(0, (z_top + z_bot) / 2, name,
                           ha='center', va='center', fontsize=8, alpha=0.8)
 
-    if source['type'] == 'line' and source['start_loc'] != source['end_loc']:
+    if source and source['type'] == 'line' and source['start_loc'] != source['end_loc']:
         ax_strat.fill_betweenx([source['start_loc'], source['end_loc']], -1, 1,
                                color='red', alpha=0.4, zorder=5, label='Source')
-    elif source['type'] in ('line', 'point'):
+    elif source and source['type'] in ('line', 'point'):
         ax_strat.plot([-1, 1], [source['start_loc'], source['start_loc']],
                       color='red', linestyle='--', linewidth=2, alpha=0.8,
                       zorder=5, label='Source')
@@ -829,7 +855,7 @@ def _draw_depth_profile_frame(ax, stats, base_config, z_available,
     x_lim : (left, right) tuple — fixed so frames don't jump in a GIF
     """
     depths = stats['depths']
-    source = base_config['source']
+    source = _source_of(base_config)
     units_sorted    = sorted(_units_of(base_config).items(), key=lambda x: x[1], reverse=True)
     unit_names_list = [u[0].replace("_bottom", "").replace("_top", "") for u in units_sorted]
     unit_z_list     = [u[1] for u in units_sorted]
@@ -848,7 +874,7 @@ def _draw_depth_profile_frame(ax, stats, base_config, z_available,
                     transform=ax.get_yaxis_transform())
 
     # source zone indicator
-    if source['type'] in ('line', 'point'):
+    if source and source['type'] in ('line', 'point'):
         ax.axhspan(source['end_loc'], source['start_loc'],
                    color='red', alpha=0.25, linewidth=0, label='_nolegend_')
         for spine_y in (source['start_loc'], source['end_loc']):
