@@ -1,0 +1,48 @@
+# ============================================================================
+# One experiment = one config, shared by the surrogate, UQ and report boxes.
+# Edit values HERE, never in the scripts: every path and filename is derived
+# from this file, so the boxes cannot disagree about which data they are using.
+#
+#   surrogate box  reads: case, surrogate
+#   report box     reads: case, plots
+#
+# The sampling and model boxes are run FIRST and separately (they are Qian's);
+# this file points at the files they produced. Training and validation are two
+# separate model runs, so each names its own size/method/seed.
+# ============================================================================
+
+case: Case1_Claystone_Lower-Saxony   # -> output/Case1_Claystone_Lower-Saxony/
+qois: [I-129, I-129Flux]             # what the model box simulated
+node_tag: null                       # optional suffix on the surrogate output dir
+
+# ---- which model runs to train and validate on -----------------------------
+# Each entry must match a file the model box already wrote into
+#   output/{case}/model_results/ensemble_results_with_sample_{method}_size{N}_seed{S}.h5
+sampling:
+  train: {size: 5, method: sobol, seed: 21}
+  val: null                          # no validation run yet; null skips it
+
+# ---- surrogate training ----------------------------------------------------
+surrogate:
+  output_qoi: I-129                  # which QoI to build the surrogate for
+  type: aPCE
+  reg_method: FastARDExtended
+  q_norm: 0.5
+  degree: [2]                        # low degree: only 5 training points
+  parallel: false
+  t_interest: null                   # null -> all time steps
+  z_interest:                        # depths to train on
+    # NOTE: never put a depth at the source (-462.5 m here). Concentration there
+    # is pinned by the boundary condition, so it does not vary across samples and
+    # nothing can be fitted to it - training will refuse.
+    [-461.62, -461.80]
+
+# ---- reading + plotting ----------------------------------------------------
+plots:
+  z_interest: null                   # null -> all trained depths
+  scatter_t: null                    # null -> last time step
+  dist_z: null
+  dist_t: null
+  t_start: null                      # skip early time steps in metrics; null -> all
+  profile_t: null
+  gif: {n_interp: 10, fps: 8}

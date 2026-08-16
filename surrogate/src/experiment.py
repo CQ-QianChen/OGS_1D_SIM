@@ -3,15 +3,14 @@ experiment.py - Single source of truth for one OGS-surrogate experiment.
 
 The problem this solves
 -----------------------
-The three workflow stages (run_sampling -> surrogate_run -> surrogate_read) each
-used to carry their OWN copy of the same settings: SETUP, sample size, seed,
-sampling method, the z depths, the PCE options, ... The only thing linking a
-stage's output to the next stage's input was a filename string rebuilt by hand
-in every script, e.g.
+The workflow stages (sampling -> model -> surrogate -> report) each used to carry
+their OWN copy of the same settings: case, sample size, seed, sampling method,
+the z depths, the PCE options, ... The only thing linking a stage's output to the
+next stage's input was a filename string rebuilt by hand in every script, e.g.
 
-    samples_500_seed21_sobol.npz
+    ensemble_results_with_sample_sobol_size500_seed21.h5
 
-If any copy drifted (you bumped the size in stage 1 but not stage 2) the next
+If any copy drifted (you bumped the size in one place but not another) the next
 stage either crashed with "file not found" or - worse - silently loaded a stale
 file and you trained on the wrong data without knowing.
 
@@ -44,9 +43,10 @@ from pathlib import Path
 
 import yaml
 
-# workflow_ogs/ - the directory that holds inputs/, Setup*/, experiments/, and
-# this module. All derived paths hang off it, so an experiment file is portable.
-WORKFLOW_DIR = Path(__file__).resolve().parent
+# Repo root - the folder holding the boxes (sampling/, model/, surrogate/, ...)
+# and output/. This module lives in surrogate/src/, so the root is two levels up.
+# All derived paths hang off it, so an experiment file is portable.
+WORKFLOW_DIR = Path(__file__).resolve().parents[2]
 
 _MANIFEST_SUFFIX = ".manifest.json"
 
@@ -162,15 +162,30 @@ def read_manifest(target_file):
 # --------------------------------------------------------------------------- #
 @dataclass(frozen=True)
 class SampleSet:
-    """One sampling design (size + method + seed) and its canonical filename."""
+    """One sampling design (size + method + seed) and its canonical filenames.
+
+    The names must match what the sampling and model boxes actually write:
+        sampling box -> sample_{method}_size{N}_seed{S}.h5
+        model box    -> ensemble_results_with_{sample stem}.h5
+    Both are defined here, so a rename only has to happen in one place.
+    """
     size: int
     method: str
     seed: int
 
     @property
+    def sample_filename(self):
+        """What the sampling box writes into output/{Case}/sampled_data/."""
+        return f"sample_{self.method}_size{self.size}_seed{self.seed}.h5"
+
+    @property
     def filename(self):
-        # The ONE place the samples_*.npz naming convention is defined.
-        return f"samples_{self.size}_seed{self.seed}_{self.method}.npz"
+        """What the model box writes into output/{Case}/model_results/.
+
+        This is the file the surrogate actually trains on: it holds BOTH the
+        design (sampled_data) and the response (simulation_results).
+        """
+        return f"ensemble_results_with_{Path(self.sample_filename).stem}.h5"
 
 
 # --------------------------------------------------------------------------- #
@@ -193,7 +208,9 @@ class Experiment:
         """
         p = Path(path)
         if not p.is_absolute():
-            for cand in (WORKFLOW_DIR / p, WORKFLOW_DIR / "experiments" / p):
+            for cand in (WORKFLOW_DIR / p,
+                         WORKFLOW_DIR / "surrogate" / "experiments" / p,
+                         WORKFLOW_DIR / "experiments" / p):
                 if cand.exists():
                     p = cand
                     break
@@ -201,7 +218,7 @@ class Experiment:
         if not p.exists():
             raise FileNotFoundError(
                 f"Experiment file not found: {path}\n"
-                f"Looked in: {WORKFLOW_DIR / 'experiments'}"
+                f"Looked in: {WORKFLOW_DIR / 'surrogate' / 'experiments'}"
             )
         with open(p, "r") as f:
             raw = yaml.safe_load(f) or {}
@@ -214,27 +231,40 @@ class Experiment:
 
     # ---- top-level settings ---------------------------------------------- #
     @property
-    def setup(self):
-        return int(self._req("setup"))
+    def case(self):
+        """The case name, e.g. 'Case1_Claystone_Lower-Saxony'.
+
+        Replaces the old numeric `setup`. Every path below is derived from it,
+        and it must match a folder under output/.
+        """
+        return str(self._req("case"))
 
     @property
     def qois(self):
-        """Quantities simulated in stage 1 (the OGS run)."""
+        """Quantities the model box simulated."""
         return list(self.raw.get("qois", ["I-129", "I-129Flux"]))
 
     @property
     def node_tag(self):
-        """Optional surrogate-output suffix, e.g. '12_nodes' -> Setup2_12_nodes."""
+        """Optional surrogate-output suffix, e.g. '12_nodes' -> {Case}_12_nodes."""
         return self.raw.get("node_tag")
 
     # ---- input files ------------------------------------------------------ #
     @property
     def parameters_path(self):
-        return self.workflow_dir / "inputs" / f"setup_{self.setup}_parameters.yaml"
+        """The sampling config: which parameters are uncertain for this case."""
+        return (self.workflow_dir / "sampling" / "input"
+                / f"sampling_config_{self.case}.yaml")
 
     @property
     def config_path(self):
-        return self.workflow_dir / "inputs" / "config_python_bc.yaml"
+        """The model config. Not needed to train, kept for provenance."""
+        return self.workflow_dir / "model" / "input" / f"config_{self.case}.yaml"
+
+    @property
+    def case_dir(self):
+        """output/{Case}/ - holds rock_data/, geometry/, nuclide_*_data/, ..."""
+        return self.workflow_dir / "output" / self.case
 
     # ---- sampling --------------------------------------------------------- #
     def _sample_set(self, which):
@@ -264,17 +294,21 @@ class Experiment:
     # ---- directories (model data is shared across node variants) ---------- #
     @property
     def model_setup_dir(self):
-        # Stage-1 data always lives under Setup{N}; node variants reuse it.
-        return self.workflow_dir / f"Setup{self.setup}"
+        # Model data always lives under output/{Case}; node variants reuse it.
+        return self.case_dir
 
     @property
     def surrogate_setup_dir(self):
         suffix = f"_{self.node_tag}" if self.node_tag else ""
-        return self.workflow_dir / f"Setup{self.setup}{suffix}"
+        return self.workflow_dir / "output" / f"{self.case}{suffix}"
+
+    @property
+    def sampled_data_dir(self):
+        return self.case_dir / "sampled_data"
 
     @property
     def model_results_dir(self):
-        return self.model_setup_dir / "model_results"
+        return self.case_dir / "model_results"
 
     @property
     def training_path(self):
@@ -394,7 +428,7 @@ class Experiment:
         NOTE: the key order / contents here define surrogate_fingerprint(); changing
         them changes every fingerprint. Keep in sync with the surviving engines.json."""
         return {
-            "setup": self.setup,
+            "case": self.case,
             "node_tag": self.node_tag,
             "output_qoi": self.output_qoi,
             "type": self.surrogate_type,
@@ -565,7 +599,7 @@ class Experiment:
         payload = {
             "experiment": self.name,
             "stage": stage,
-            "setup": self.setup,
+            "case": self.case,
             "created": datetime.now().isoformat(timespec="seconds"),
             "config_hash": self.config_hash(),
             "git_sha": _git_sha(self.workflow_dir),
@@ -586,11 +620,11 @@ class Experiment:
                 f"(EXPERIMENT = '{self.path.name}' in run_sampling.py)."
             )
         man = read_manifest(self.training_path)
-        if man and man.get("setup") not in (None, self.setup):
+        if man and man.get("case") not in (None, self.case):
             raise ValueError(
-                f"Training data {self.training_path.name} was produced for setup "
-                f"{man.get('setup')}, but this experiment is setup {self.setup}. "
-                f"Re-run stage 1 or fix the config."
+                f"Training data {self.training_path.name} was produced for case "
+                f"'{man.get('case')}', but this experiment is '{self.case}'. "
+                f"Re-run the sampling and model boxes, or fix the config."
             )
 
     def require_engine(self):
@@ -638,7 +672,7 @@ class Experiment:
         val = self.val
         lines = [
             f"Experiment : {self.name}   ({self.path})",
-            f"Setup      : {self.setup}   qois={self.qois}",
+            f"Case       : {self.case}   qois={self.qois}",
             f"Train      : {self.train.size} {self.train.method} seed={self.train.seed}"
             f"  -> {self.training_path.relative_to(self.workflow_dir)}",
         ]

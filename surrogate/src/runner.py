@@ -86,6 +86,45 @@ def _build_summary_lines(method, n_tp, t_elapsed, val_metrics, output_names, poo
     return lines
 
 
+def _check_outputs_vary(outputs, min_varying_fraction=0.05):
+    """Raise if a requested output is (near-)constant across the samples.
+
+    Args:
+        outputs: {label: array(n_samples, n_timesteps)}.
+        min_varying_fraction: an output must vary in at least this fraction of
+            its time steps to be trainable.
+
+    Raises:
+        ValueError naming the offending outputs, with the likely cause.
+    """
+    dead = []
+    for label, arr in outputs.items():
+        a = np.asarray(arr)
+        if a.ndim == 1:
+            a = a[:, None]
+        varying = (a.var(axis=0) > 0).mean() if a.size else 0.0
+        if varying <= min_varying_fraction:
+            dead.append((label, varying))
+
+    if not dead:
+        return
+
+    lines = [
+        "These outputs barely vary across the training samples, so a surrogate "
+        "cannot be fitted to them:",
+    ]
+    for label, frac in dead:
+        lines.append(f"    {label}: only {frac:.1%} of time steps vary")
+    lines += [
+        "",
+        "The usual cause is a depth pinned by a boundary condition - the source "
+        "location is fixed by construction, so changing the parameters does not "
+        "move it. Pick depths away from the source, where the response actually "
+        "responds to the inputs.",
+    ]
+    raise ValueError("\n".join(lines))
+
+
 def train_surrogate(
     meta_model_opts,
     exp_design_opts=None,
@@ -147,7 +186,17 @@ def train_surrogate(
             )
         else:
             sys.exit("Training path does not exist. Provide valid input training data or modify sampling_method in exp_design_opts.")
-        
+
+    # Refuse to train on an output that does not vary across the samples.
+    # PCE cannot fit a constant: its leave-one-out error is inf, and BVR then
+    # averages those infinities and dies with an opaque
+    # "ZeroDivisionError: Weights sum to zero" from inside numpy. The usual cause
+    # is a depth pinned by a boundary condition - e.g. the source location, where
+    # concentration is fixed no matter what the parameters do - so say that
+    # plainly instead.
+    if train_output_at_x is not None:
+        _check_outputs_vary(train_output_at_x)
+
     # Fit target scaling/transformation if scaling is requested
     scaling_config = None
     if transform is not None and transform != 'none':
