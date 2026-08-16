@@ -22,18 +22,63 @@ _STYLE_PATH = Path(__file__).resolve().parent / "ogs.mplstyle"
 
 
 # Default geological layer colours for the stratigraphic column
-LAYERS_COLORS = {
-    'Quaternary': 'peru',
-    'Tertiary': 'tan',
-    'Jurassic_Upper': 'seagreen',
-    'Jurassic_Middle_sequence1': 'mediumaquamarine',
-    'Jurassic_Middle_sequence2': 'turquoise',
-    'Opalinus_Clay': 'lemonchiffon',
-    'Jurassic_Lower_sequence1': 'steelblue',
-    'Jurassic_Lower_sequence2': 'cornflowerblue',
-    'Keuper_sequence3': 'rosybrown',
-    'Muschelkalk_Lower': 'lightsteelblue',
-}
+# Layer colours are no longer hard-coded per rock name: every case has its own
+# vocabulary (Case1 has Aptian/Valanginian_Wealden, Case3_Crystalline has
+# Zechstein/basement), so a fixed map cannot work. geometry.layer_colors()
+# assigns colours by stratigraphic ORDER instead, read from the case's own
+# rock_interface.yaml.
+#
+# This dict is kept only as a fallback for a layer we have no geometry for, and
+# for callers that still pass an explicit layers_colors mapping.
+LAYERS_COLORS = {}
+
+
+def units_from_geometry(case_dir):
+    """Build the {interface_name: depth} mapping plots expect, from a case folder.
+
+    Replaces the old base_config['units'] block, which no longer exists: the
+    stratigraphy now lives in output/{Case}/geometry/rock_interface.yaml.
+    """
+    from .geometry import read_interfaces
+    return read_interfaces(case_dir)
+
+
+def _units_of(base_config):
+    """Get the interface mapping from whatever the caller passed.
+
+    Accepts either the new shape ({'units': {...}} built by units_from_geometry,
+    or a bare {interface: depth} dict) so plot functions keep one code path.
+    """
+    if base_config is None:
+        raise ValueError(
+            "No geometry provided. Pass base_config=units_from_geometry(case_dir) "
+            "or a {interface_name: depth} mapping."
+        )
+    if 'units' in base_config:
+        return base_config['units']
+    return base_config
+
+
+def _colors_for(base_config):
+    """Colour per layer for this case, assigned by stratigraphic order.
+
+    Derived from the interfaces the caller passed, so a case with rock names we
+    have never seen still gets a sensible column. Falls back to LAYERS_COLORS
+    for anything the geometry does not cover.
+    """
+    from .geometry import LAYER_PALETTE
+    try:
+        units = _units_of(base_config)
+    except ValueError:
+        return dict(LAYERS_COLORS)
+
+    # deepest interfaces last -> colours run light (surface) to dark (depth)
+    ordered = sorted(units.items(), key=lambda kv: kv[1], reverse=True)
+    colors = dict(LAYERS_COLORS)
+    for i, (name, _z) in enumerate(ordered):
+        layer = name.replace("_bottom", "").replace("_top", "")
+        colors.setdefault(layer, LAYER_PALETTE[i % len(LAYER_PALETTE)])
+    return colors
 
 
 def _reset_rcparams():
@@ -136,7 +181,7 @@ def _get_numeric_depth(z, base_config):
         pass
     
     if base_config is not None and 'units' in base_config:
-        units = base_config['units']
+        units = _units_of(base_config)
         z_str = str(z)
         if z_str in units:
             return float(units[z_str])
@@ -239,7 +284,7 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
     """
     _reset_rcparams()
     if layers_colors is None:
-        layers_colors = LAYERS_COLORS
+        layers_colors = _colors_for(base_config)
     source = base_config['source']
     saved = []
 
@@ -272,7 +317,7 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
                                         gridspec_kw={'width_ratios': [1, 3]})
 
         # Left: stratigraphic column
-        units_sorted    = sorted(base_config['units'].items(), key=lambda x: x[1], reverse=True)
+        units_sorted    = sorted(_units_of(base_config).items(), key=lambda x: x[1], reverse=True)
         unit_names_list = [u[0].replace("_bottom", "").replace("_top", "") for u in units_sorted]
         unit_z_list     = [u[1] for u in units_sorted]
 
@@ -379,7 +424,7 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
     """
     _reset_rcparams()
     if layers_colors is None:
-        layers_colors = LAYERS_COLORS
+        layers_colors = _colors_for(base_config)
 
     source = base_config['source']
 
@@ -409,7 +454,7 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
     ax_strat = fig.add_subplot(gs[:, 0])   # spans all rows
 
     # ── Left: single stratigraphic column with one marker per depth ──────────
-    units_sorted    = sorted(base_config['units'].items(), key=lambda x: x[1], reverse=True)
+    units_sorted    = sorted(_units_of(base_config).items(), key=lambda x: x[1], reverse=True)
     unit_names_list = [u[0].replace("_bottom", "").replace("_top", "") for u in units_sorted]
     unit_z_list     = [u[1] for u in units_sorted]
 
@@ -699,7 +744,7 @@ def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
     """
     _reset_rcparams()
     if layers_colors is None:
-        layers_colors = LAYERS_COLORS
+        layers_colors = _colors_for(base_config)
 
     t_arr = np.asarray(t_values_array)
 
@@ -785,7 +830,7 @@ def _draw_depth_profile_frame(ax, stats, base_config, z_available,
     """
     depths = stats['depths']
     source = base_config['source']
-    units_sorted    = sorted(base_config['units'].items(), key=lambda x: x[1], reverse=True)
+    units_sorted    = sorted(_units_of(base_config).items(), key=lambda x: x[1], reverse=True)
     unit_names_list = [u[0].replace("_bottom", "").replace("_top", "") for u in units_sorted]
     unit_z_list     = [u[1] for u in units_sorted]
 
@@ -871,7 +916,7 @@ def plot_depth_profile_gif(valid_y, y_pred, t_values_array, base_config, z_inter
     from matplotlib.animation import FuncAnimation, PillowWriter
 
     if layers_colors is None:
-        layers_colors = LAYERS_COLORS
+        layers_colors = _colors_for(base_config)
 
     t_arr = np.asarray(t_values_array)
 
