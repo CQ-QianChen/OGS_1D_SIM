@@ -78,8 +78,21 @@ def _walk_design(group):
                 yield f"{folder}_{layer}_{prop}", np.asarray(props[prop][()]).ravel()
 
 
-def read_design(h5file):
-    """Flatten the sampled parameters into X (n_samples, n_params) + names."""
+def read_design(h5file, param_names=None):
+    """Flatten the sampled parameters into X (n_samples, n_params) + names.
+
+    Args:
+        param_names: the exact column order to produce, normally from
+            prepare_data.get_param_names_from_config(). PASS THIS whenever the
+            design feeds a surrogate.
+
+            Without it the columns fall back to alphabetical order, which does
+            NOT match the order the config declares properties in (a config
+            listing "porosity, density" yields density first alphabetically).
+            The marginals in the BVR input space follow the config, so a
+            mismatch would silently pair every column with the wrong
+            distribution - the surrogate still trains, and is quietly wrong.
+    """
     if DESIGN_KEY not in h5file:
         raise KeyError(
             f"'{DESIGN_KEY}' not found in the file. Available: {list(h5file.keys())}"
@@ -87,15 +100,22 @@ def read_design(h5file):
     root = h5file[DESIGN_KEY]
     root = root[UNCERTAIN_KEY] if UNCERTAIN_KEY in root else root
 
-    names, cols = [], []
-    for name, values in _walk_design(root):
-        names.append(name)
-        cols.append(values)
-
-    if not cols:
+    found = dict(_walk_design(root))
+    if not found:
         raise ValueError("No uncertain parameters found in the design.")
 
-    X = np.column_stack(cols)
+    if param_names is None:
+        names = list(found)
+    else:
+        missing = [n for n in param_names if n not in found]
+        if missing:
+            raise KeyError(
+                f"Parameters requested by the config are absent from the data "
+                f"file: {missing}\nFile contains: {sorted(found)}"
+            )
+        names = list(param_names)
+
+    X = np.column_stack([found[n] for n in names])
     return X, names
 
 
@@ -174,10 +194,17 @@ def read_response(h5file, output_qoi, z_interest=None, t_interest=None,
 # public API - same signature as the old NPZ loader
 # --------------------------------------------------------------------------- #
 def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=None,
-                          transform_config=None, flux_component=2):
+                          transform_config=None, flux_component=2,
+                          param_names=None):
     """Load an HDF5 file from the model box, formatted for BayesValidRox.
 
     Drop-in replacement for the old ogs_bvr_adapter.load_and_extract_data().
+
+    Args:
+        param_names: column order for X, from
+            prepare_data.get_param_names_from_config(). Always pass it when the
+            data feeds a surrogate, so the columns line up with the marginals of
+            the input space (see read_design for why this matters).
 
     Returns:
         X           : np.ndarray (n_samples, n_params)
@@ -192,7 +219,7 @@ def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=Non
 
     print(f"Loading samples from: {path}")
     with h5py.File(path, "r") as f:
-        X, param_names = read_design(f)
+        X, param_names = read_design(f, param_names=param_names)
         y, t_values = read_response(
             f, output_qoi, z_interest, t_interest, flux_component=flux_component
         )

@@ -1,10 +1,22 @@
 """File formats input/output data for training surrogate models with BayesValidRox"""
 
-# Imports 
+# Imports
 import numpy as np
 from pathlib import Path
 import re
 import yaml
+
+# The order uncertain-parameter groups are walked in. Each name is BOTH the key
+# used in sampling_config_{Case}.yaml and the folder name under output/{Case}/ -
+# that equivalence is what removed the old hard-coded layer-name lookup table.
+# Keep this in sync with data_io.GROUP_ORDER so the columns of X built from the
+# HDF5 design and the distributions built from the YAMLs stay aligned.
+GROUP_ORDER = (
+    "geometry",
+    "rock_data",
+    "nuclide_sorption_data",
+    "nuclide_water_diffusivity_data",
+)
 
 
 # Input data 
@@ -122,17 +134,43 @@ def parse_lognorm(spec: str):
     
     return s, scale, loc, size, seed
 
+def parse_uniform(spec: str):
+    """Parses a uniform distribution spec from scipy.stats.
+
+    Format: "scipy.stats.uniform(loc=..., scale=...).rvs(size=..., random_state=...)"
+    In scipy, uniform spans [loc, loc + scale] - NOT [loc, scale].
+    Used by the geometry (rock_interface) bounds.
+    """
+    pattern = (
+        r"(?:scipy\.stats\.)?uniform\s*\(\s*"
+        r"loc\s*=\s*([^,]+)\s*,\s*"
+        r"scale\s*=\s*([^)]+)\s*\)"
+        r"(?:\.rvs\(\s*size\s*=\s*(\d+)\s*,\s*random_state\s*=\s*(\d+)\s*\))?"
+    )
+    match = re.search(pattern, spec)
+    if not match:
+        raise ValueError(f"String format does not match expected uniform pattern: {spec}")
+
+    loc, scale = float(match.group(1)), float(match.group(2))
+    return loc, scale
+
+
 def get_params_chaospy(spec: str):
-    """Extracts the parameters the input distribution from a string specification 
+    """Extracts the parameters the input distribution from a string specification
     and returns them in a format suitable for chaospy.
     Args:
         spec (str): String specifying the truncated normal distribution in the format:
             "truncnorm(a, b, loc=mean, scale=std).rvs(size=N, random_state=seed)"
             "lognorm(s=..., scale=..., loc=...).rvs(size=..., random_state=...)"
+            "uniform(loc=..., scale=...).rvs(size=..., random_state=...)"
     Returns:
         tuple: A tuple containing (lower, upper, loc, scale) for chaospy.
     """
-    if "truncnorm" in spec:
+    if "uniform" in spec:
+        # scipy's uniform spans [loc, loc + scale]; BVR wants the two bounds.
+        loc, scale = parse_uniform(spec)
+        return loc, loc + scale, None, None, "uniform"
+    elif "truncnorm" in spec:
         dist_name = "truncnorm"
         a_scipy, b_scipy, loc, scale, orig_size, orig_seed = parse_truncnorm(spec)
 
@@ -153,107 +191,121 @@ def get_params_chaospy(spec: str):
         
         return m, std_dev, None, None, dist_name
     else:
-        raise ValueError("Unsupported distribution type in spec. Only 'truncnorm' and 'lognorm' are supported.")
+        raise ValueError(
+            "Unsupported distribution type in spec. Only 'uniform', 'truncnorm' "
+            f"and 'lognorm' are supported. Got: {spec[:80]}"
+        )
 
-def extract_distributions(param_names, base_config, rock_data_dir, nuclide_data_dir, parameters_dict=None):
-    """
-    Extracts distribution specifications for a list of parameter names from rock and nuclide data files.
-    This preserves the exact ordering and naming returned by dict_to_array.
-    
-    Added for aligning parameter key ordering and naming consistency between sampling and surrogate training.
-    """
+def _load_yaml(path):
+    with open(path, "r", encoding="utf-8") as f:
+        return yaml.safe_load(f)
 
-    rock_data_dir = Path(rock_data_dir)
-    nuclide_data_dir = Path(nuclide_data_dir)
-    
-    sequence_map = {
-        'Quaternary': 'Quaternary',
-        'Tertiary': 'Tertiary',
-        'Jurassic_Upper': 'Jurassic_Upper',
-        'Jurassic_Middle_sequence1': 'Jurassic_Middle',
-        'Jurassic_Middle_sequence2': 'Jurassic_Middle_Zillhausen',
-        'Opalinus_Clay': 'Jurassic_Middle_Teufelsloch',
-        'Jurassic_Lower_sequence1': 'Jurassic_Lower_Posidonienschiefer',
-        'Jurassic_Lower_sequence2': 'Jurassic_Lower',
-        'Keuper_sequence3': 'Keuper',
-        'Muschelkalk_Lower': 'Muschelkalk'
-    }
-    
-    # Get all potential nuclides in the config
-    nuclides = base_config.get('process_variables', {}).get('concentration', [])
-    
+
+def _spec_from_entry(entry):
+    """Pull the scipy distribution string out of a data-hub YAML entry.
+
+    Entries are normally a list with one dict; tolerate a bare dict too.
+    """
+    if isinstance(entry, list):
+        if not entry:
+            raise ValueError("Empty property entry in data file.")
+        entry = entry[0]
+    return entry["probability_distribution"]["sampled_data"]
+
+
+def iter_uncertain(uncertain_parameters):
+    """Walk the `uncertain_parameters` block in a fixed, documented order.
+
+    Yields (param_name, folder, layer, prop) where
+
+        folder  is BOTH the config key and the directory name under the case
+                folder - that equivalence is the whole point of the new layout,
+                and it is why no lookup table is needed any more.
+        layer   is the YAML file name inside that folder (minus .yaml)
+        prop    is the key to read inside that file
+
+    `geometry` nests one level differently: geometry -> rock_interface -> [names],
+    where the names are keys inside geometry/rock_interface.yaml.
+
+    The ordering here defines the column order of X, so get_param_names() and
+    extract_distributions() must both use it and cannot drift apart.
+    """
+    block = uncertain_parameters.get("uncertain_parameters", uncertain_parameters)
+
+    ordered = [g for g in GROUP_ORDER if g in block]
+    ordered += sorted(g for g in block if g not in GROUP_ORDER)
+
+    for folder in ordered:
+        layers = block[folder] or {}
+        for layer in sorted(layers.keys()):
+            props = layers[layer] or []
+            for prop in props:
+                yield f"{folder}_{layer}_{prop}", folder, layer, prop
+
+
+def get_param_names_from_config(uncertain_parameters):
+    """Parameter names in the same order the columns of X use."""
+    return [name for name, _, _, _ in iter_uncertain(uncertain_parameters)]
+
+
+def extract_distributions(uncertain_parameters, case_dir):
+    """Read each uncertain parameter's distribution from the case data folders.
+
+    Fully generic: nothing about layer or property names is hard-coded, so the
+    same code works for any case even though the rock names differ completely
+    between them (Case1 has Aptian/Valanginian_Wealden, Case3_Crystalline has
+    Zechstein/basement, ...).
+
+    Args:
+        uncertain_parameters (dict): parsed sampling_config_{Case}.yaml.
+        case_dir (str|Path): output/{Case}/ - the folder holding rock_data/,
+            geometry/, nuclide_*_data/ ...
+
+    Returns:
+        list[dict]: one {name, dist_type, parameters} per uncertain parameter,
+        in the same order as get_param_names_from_config().
+    """
+    case_dir = Path(case_dir)
     distributions = []
-    
-    for name in param_names:
-        # Case 1: Geometry (units)
-        if name.startswith("units_"):
-            layer = name[6:]
-            # Look up bounds in parameters_dict if available
-            bounds = None
-            if parameters_dict and "units" in parameters_dict and layer in parameters_dict["units"]:
-                bounds = parameters_dict["units"][layer]
-            else:
-                # Default fallback or try to infer bounds
-                bounds = [-100, -75]
-            
-            distributions.append({
-                "name": name,
-                "dist_type": "uniform",
-                "parameters": [bounds[0], bounds[1]]
-            })
-            
-        # Case 2: Nuclide properties (e.g. Quaternary_I-129_effective_diffusion_coefficient)
-        elif any(f"_{nuc}_" in name for nuc in nuclides):
-            nuc = next(nuc for nuc in nuclides if f"_{nuc}_" in name)
-            prefix, suffix = name.split(f"_{nuc}_", 1)
-            layer = prefix
-            prop = suffix
-            
-            # Load nuclide distribution from YAML
-            nuc_file = nuclide_data_dir / f"{sequence_map[layer]}.yaml"
-            with open(nuc_file, "r", encoding="utf-8") as f:
-                nuc_data = yaml.safe_load(f)
-                
-            # Get the sampled_data spec string
-            spec = next(item["probability_distribution"]["sampled_data"] for item in nuc_data[prop] if item["nuclide"] == nuc)
-            
-            # Extract chaospy params
-            params_ret = get_params_chaospy(spec)
-            dist_name = params_ret[4]
-            # Filter out None values
-            clean_params = [p for p in params_ret[:4] if p is not None]
-            
-            distributions.append({
-                "name": name,
-                "dist_type": dist_name,
-                "parameters": clean_params
-            })
-            
-        # Case 3: Medium properties (e.g. Quaternary_porosity)
+    cache = {}
+
+    for name, folder, layer, prop in iter_uncertain(uncertain_parameters):
+        if folder == "geometry":
+            # one shared file whose keys are the interface names
+            path = case_dir / folder / f"{layer}.yaml"
+            key = prop
         else:
-            # Find the rock layer prefix
-            layer = next(l for l in sequence_map.keys() if name.startswith(f"{l}_"))
-            prop = name[len(layer)+1:] # remove prefix "{layer}_"
-            
-            # Load rock properties
-            rock_file = rock_data_dir / f"{layer}.yaml"
-            with open(rock_file, "r", encoding="utf-8") as f:
-                rock_data = yaml.safe_load(f)
-                
-            spec = rock_data[prop][0]["probability_distribution"]["sampled_data"]
-            
-            # Extract chaospy params
-            params_ret = get_params_chaospy(spec)
-            dist_name = params_ret[4]
-            # Filter out None values
-            clean_params = [p for p in params_ret[:4] if p is not None]
-            
-            distributions.append({
-                "name": name,
-                "dist_type": dist_name,
-                "parameters": clean_params
-            })
-            
+            # folder/{layer}.yaml, property is a key inside
+            path = case_dir / folder / f"{layer}.yaml"
+            key = prop
+
+        if not path.exists():
+            raise FileNotFoundError(
+                f"Data file for '{name}' not found: {path}\n"
+                f"The config key '{folder}' must match a folder under {case_dir}."
+            )
+
+        if path not in cache:
+            cache[path] = _load_yaml(path)
+        data = cache[path]
+
+        if key not in data:
+            raise KeyError(
+                f"Property '{key}' not found in {path}. "
+                f"Available: {sorted(data.keys())[:10]}"
+            )
+
+        spec = _spec_from_entry(data[key])
+        params_ret = get_params_chaospy(spec)
+        dist_name = params_ret[4]
+        clean_params = [v for v in params_ret[:4] if v is not None]
+
+        distributions.append({
+            "name": name,
+            "dist_type": dist_name,
+            "parameters": clean_params,
+        })
+
     return distributions
 
 # Output data functions have been moved to the specific OGS BVR adapter (ogs_bvr_adapter.py)
@@ -326,35 +378,26 @@ def get_output_names(z_interest=None, t_interest=None, output_qoi="I-129"):
         return [output_qoi]
 
 
-def create_input_space(param_names, base_config, rock_data_dir, nuclide_data_dir, uncertain_parameters=None):
+def create_input_space(uncertain_parameters, case_dir):
     """
     Creates and initializes a BayesValidRox Input object with marginal distributions
-    extracted from the database, applying physical correction constraints.
-    
+    read from the case's data folders, applying physical correction constraints.
+
     Args:
-        param_names (list): List of aligned parameter names.
-        base_config (dict): Loaded config_python_bc.yaml dictionary.
-        rock_data_dir (str/Path): Path to rock properties data folder.
-        nuclide_data_dir (str/Path): Path to nuclide properties data folder.
-        uncertain_parameters (dict, optional): The dictionary containing uncertain parameters definition.
-        
+        uncertain_parameters (dict): parsed sampling_config_{Case}.yaml.
+        case_dir (str/Path): output/{Case}/ - holds rock_data/, geometry/, ...
+
     Returns:
         Input: The initialized BayesValidRox Input object.
     """
     from .bayesvalidrox import Input
     from .bayesvalidrox.surrogate_models.input_space import InputSpace
-    
+
     inputs = Input()
-    
-    # Extract distribution configurations
-    distributions = extract_distributions(
-        param_names=param_names,
-        base_config=base_config,
-        rock_data_dir=rock_data_dir,
-        nuclide_data_dir=nuclide_data_dir,
-        parameters_dict=uncertain_parameters
-    )
-    
+
+    # Extract distribution configurations (generic - no hard-coded layer names)
+    distributions = extract_distributions(uncertain_parameters, case_dir)
+
     # Add marginal distributions to BVR Input Space sequentially
     for dist in distributions:
         name = dist["name"]
