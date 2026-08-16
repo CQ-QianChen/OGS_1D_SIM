@@ -88,43 +88,128 @@ def _data_uri(path: Path) -> str:
 
 
 _CSS = """
-:root { --bg:#f6f8fa; --card:#ffffff; --ink:#1f2328; --muted:#656d76;
-        --line:#d0d7de; --accent:#1f6feb; --good:#1a7f37; --warn:#9a6700; }
+/* ---------------------------------------------------------------------------
+   Visual language: a laboratory record, not a dashboard.
+
+   Deliberately avoids the card/tile/shadow idiom - no rounded boxes, no big
+   coloured number tiles, no drop shadows. Structure is carried by hairline
+   rules, numbered sections and whitespace, the way a printed technical report
+   is. Type does the work: a serif for prose and headings because this is a
+   document meant to be read, monospace for every number and identifier so
+   figures line up and can be checked at a glance.
+
+   The single accent is an iron-oxide red - a mineral tone, chosen to sit with
+   the subject (rock, oxidation, radionuclide transport) rather than the usual
+   interface blue. It is used sparingly: section numbers, rules, and nothing
+   else.
+   --------------------------------------------------------------------------- */
+:root {
+  --paper:#FBFAF8;      /* warm paper white */
+  --ink:#171512;        /* near-black, slightly warm */
+  --ink-2:#3D3833;      /* secondary prose */
+  --muted:#6E675E;      /* labels, captions */
+  --rule:#DDD8D0;       /* hairlines */
+  --rule-2:#B9B2A8;     /* stronger rules */
+  --accent:#8C4A2F;     /* iron oxide */
+  --good:#3F6B4A;       /* muted moss */
+  --warn:#8A6A25;       /* ochre */
+  --serif: "Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --mono: ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+}
 * { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:var(--ink);
-       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
-       line-height:1.5; }
-.wrap { max-width:1040px; margin:0 auto; padding:32px 20px 64px; }
-header h1 { margin:0 0 4px; font-size:26px; }
-header .sub { color:var(--muted); font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
-              font-size:13px; word-break:break-all; }
-.cards { display:flex; flex-wrap:wrap; gap:14px; margin:24px 0; }
-.card { background:var(--card); border:1px solid var(--line); border-radius:12px;
-        padding:16px 20px; min-width:160px; flex:1; box-shadow:0 1px 2px rgba(0,0,0,.04); }
-.card .label { color:var(--muted); font-size:12px; text-transform:uppercase;
-               letter-spacing:.04em; }
-.card .value { font-size:28px; font-weight:700; margin-top:4px; }
+body { margin:0; background:var(--paper); color:var(--ink);
+       font-family:var(--serif); font-size:16px; line-height:1.62;
+       -webkit-font-smoothing:antialiased; }
+.wrap { max-width:860px; margin:0 auto; padding:60px 28px 90px; }
+
+/* masthead ---------------------------------------------------------------- */
+header { border-bottom:2px solid var(--ink); padding-bottom:18px; margin-bottom:6px; }
+header h1 { margin:0 0 8px; font-size:30px; font-weight:600; letter-spacing:-.01em;
+            line-height:1.15; }
+header .sub { color:var(--muted); font-family:var(--mono); font-size:12px;
+              word-break:break-all; letter-spacing:.01em; }
+
+/* sections: numbered, ruled, flat ---------------------------------------- */
+section { border:0; background:none; padding:0; margin:44px 0 0;
+          counter-increment:sec; }
+section h2 { margin:0 0 4px; font-size:19px; font-weight:600; letter-spacing:-.005em;
+             padding-bottom:8px; border-bottom:1px solid var(--rule-2);
+             display:flex; align-items:baseline; gap:12px; }
+section h2::before { content:"§" counter(sec); font-family:var(--mono);
+                     font-size:12px; font-weight:400; color:var(--accent);
+                     letter-spacing:.06em; }
+p.blurb { color:var(--ink-2); font-size:15px; margin:12px 0 22px; max-width:68ch; }
+p.empty { color:var(--muted); font-size:14.5px; font-style:italic;
+          margin:0; padding:14px 0 0; border-top:1px dotted var(--rule-2); }
+
+/* headline figures: a ruled row, not tiles -------------------------------- */
+.cards { display:flex; flex-wrap:wrap; gap:0; margin:26px 0 4px;
+         border-top:1px solid var(--rule-2); border-bottom:1px solid var(--rule-2); }
+.card { background:none; border:0; border-right:1px solid var(--rule);
+        border-radius:0; box-shadow:none; padding:14px 22px 13px; min-width:130px;
+        flex:1; }
+.card:last-child { border-right:0; }
+.card .label { color:var(--muted); font-size:10.5px; text-transform:uppercase;
+               letter-spacing:.11em; font-family:var(--mono); }
+.card .value { font-size:23px; font-weight:600; margin-top:5px;
+               font-family:var(--mono); font-variant-numeric:tabular-nums;
+               letter-spacing:-.02em; }
 .card.good .value { color:var(--good); } .card.warn .value { color:var(--warn); }
-.card.good { border-color:#aadfb6; } .card.warn { border-color:#e8d59a; }
-section { background:var(--card); border:1px solid var(--line); border-radius:12px;
-          padding:20px 24px; margin:22px 0; box-shadow:0 1px 2px rgba(0,0,0,.04); }
-section h2 { margin:0 0 14px; font-size:17px; }
-table { border-collapse:collapse; width:100%; font-size:13px; }
-table.meta td:first-child { color:var(--muted); width:170px; }
-table.metrics th, table.metrics td { padding:7px 10px; text-align:right;
-        border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
-table.metrics th:first-child, table.metrics td:first-child { text-align:left; }
-table.metrics thead th { border-bottom:2px solid var(--line); color:var(--muted); }
-table.meta td { padding:5px 8px; vertical-align:top; }
-figure { margin:0 0 26px; }
-figure img { width:100%; height:auto; border:1px solid var(--line); border-radius:10px;
-             background:#fff; }
-figcaption { color:var(--muted); font-size:13px; margin-top:8px; font-weight:600; }
-footer { color:var(--muted); font-size:12px; margin-top:30px; text-align:center; }
-dl.prov { display:grid; grid-template-columns:170px 1fr; gap:6px 14px;
-          font-size:13px; margin:0; }
-dl.prov dt { color:var(--muted); } dl.prov dd { margin:0; word-break:break-all;
-          font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+
+/* tables: ruled data, no zebra, tabular figures --------------------------- */
+table { border-collapse:collapse; width:100%; font-size:13px;
+        font-family:var(--mono); }
+table.meta td { padding:6px 10px 6px 0; vertical-align:top;
+                border-bottom:1px solid var(--rule); }
+table.meta td:first-child { color:var(--muted); width:190px;
+                            text-transform:uppercase; font-size:10.5px;
+                            letter-spacing:.09em; padding-top:8px; }
+table.metrics { margin-top:6px; }
+table.metrics th, table.metrics td { padding:7px 12px; text-align:right;
+        border-bottom:1px solid var(--rule); font-variant-numeric:tabular-nums; }
+table.metrics th:first-child, table.metrics td:first-child { text-align:left;
+        padding-left:0; }
+table.metrics thead th { border-bottom:1px solid var(--ink); color:var(--muted);
+        font-weight:400; font-size:10.5px; text-transform:uppercase;
+        letter-spacing:.09em; }
+
+/* figures: plate numbering, generous margins ------------------------------ */
+.wrap { counter-reset:sec fig; }
+figure { margin:30px 0 0; counter-increment:fig; }
+figure img { width:100%; height:auto; border:1px solid var(--rule);
+             border-radius:0; background:#fff; }
+figcaption { color:var(--ink-2); font-size:13px; margin-top:9px; font-weight:400;
+             font-family:var(--serif); padding-left:0; }
+figcaption::before { content:"Fig. " counter(fig) " \2014 "; font-family:var(--mono);
+             font-size:11px; color:var(--accent); letter-spacing:.04em; }
+
+/* provenance -------------------------------------------------------------- */
+dl.prov { display:grid; grid-template-columns:180px 1fr; gap:0;
+          font-size:12.5px; margin:6px 0 0; font-family:var(--mono); }
+dl.prov dt { color:var(--muted); text-transform:uppercase; font-size:10.5px;
+             letter-spacing:.09em; padding:7px 0; border-bottom:1px solid var(--rule); }
+dl.prov dd { margin:0; word-break:break-all; padding:7px 0;
+             border-bottom:1px solid var(--rule); }
+
+footer { color:var(--muted); font-size:11.5px; margin-top:56px; padding-top:14px;
+         border-top:1px solid var(--rule-2); text-align:left;
+         font-family:var(--mono); letter-spacing:.02em; }
+
+/* Print / "Save as PDF": the browser dialog is the most reliable way to get a
+   PDF from a self-contained page. The screen design is already flat and
+   paper-like, so printing mostly means fixing page breaks. */
+@media print {
+  @page { margin:18mm 16mm; }
+  body { background:#fff; font-size:10.5pt; }
+  .wrap { max-width:none; padding:0; }
+  header { border-bottom:1.5pt solid #000; }
+  section { break-inside:auto; page-break-inside:auto; margin-top:22pt; }
+  section h2 { break-after:avoid; page-break-after:avoid; }
+  figure { break-inside:avoid; page-break-inside:avoid; margin-top:16pt; }
+  figure img { border:0.5pt solid #999; }
+  table.meta, table.metrics, .cards { break-inside:avoid; page-break-inside:avoid; }
+  footer { border-top:0.5pt solid #999; }
+}
 """
 
 
@@ -173,14 +258,65 @@ def _provenance_html(prov):
     return f'<section><h2>Provenance</h2><dl class="prov">{items}</dl></section>'
 
 
+# Which analysis each figure belongs to. Requested in review: the report should
+# separate "how good is the surrogate" from "what does it tell us", because a
+# reader judges those two things differently - the first is a quality gate, the
+# second is the actual result.
+_SECTIONS = [
+    ("validation", "Surrogate validation",
+     "How closely the surrogate reproduces the OGS model. These need a "
+     "validation set: a second model run the surrogate never trained on.",
+     ("scatter", "distribution")),
+    ("uq", "Forward uncertainty quantification",
+     "What the surrogate predicts once its inputs are sampled - the spread of "
+     "outcomes and which parameters drive them.",
+     ("timeseries_grid", "timeseries", "sobol_ST", "sobol_S1", "sobol",
+      "depth_profile_anim", "depth_profile", "surrogate_uncertainty")),
+]
+
+
+def _section_of(name: str) -> str:
+    """Which report section a figure belongs to, from its filename prefix."""
+    stem = Path(name).stem
+    for key, _title, _blurb, prefixes in _SECTIONS:
+        if any(stem.startswith(p) for p in prefixes):
+            return key
+    return "uq"          # unknown plots land with the results, not the checks
+
+
 def _figures_html(images):
     if not images:
-        return '<section><h2>Figures</h2><p>No plots found in this folder.</p></section>'
-    figs = ""
+        return ('<section><h2>Figures</h2>'
+                '<p>No plots found in this folder.</p></section>')
+
+    grouped = {key: [] for key, *_ in _SECTIONS}
     for caption, path in images:
-        figs += (f'<figure><img alt="{escape(caption)}" src="{_data_uri(Path(path))}">'
-                 f'<figcaption>{escape(caption)}</figcaption></figure>')
-    return f'<section><h2>Figures</h2>{figs}</section>'
+        grouped[_section_of(Path(path).name)].append((caption, path))
+
+    html = ""
+    for key, title, blurb, _prefixes in _SECTIONS:
+        entries = grouped.get(key) or []
+        html += f'<section><h2>{escape(title)}</h2>'
+        html += f'<p class="blurb">{escape(blurb)}</p>'
+        if entries:
+            # .figs carries the figure counter, so plates are numbered
+            # continuously (Fig. 1, Fig. 2, ...) across the whole report.
+            html += '<div class="figs">'
+            for caption, path in entries:
+                html += (f'<figure><img alt="{escape(caption)}" '
+                         f'src="{_data_uri(Path(path))}">'
+                         f'<figcaption>{escape(caption)}</figcaption></figure>')
+            html += '</div>'
+        else:
+            # Say why a section is empty. Silence reads as "nothing to report",
+            # which is misleading when the real reason is missing input data.
+            reason = ("No validation figures: this experiment has no validation "
+                      "set, so the surrogate has not been checked against OGS."
+                      if key == "validation" else
+                      "No figures in this section.")
+            html += f'<p class="empty">{escape(reason)}</p>'
+        html += '</section>'
+    return html
 
 
 def build_html(context, images, out_path) -> Path:
