@@ -1,0 +1,659 @@
+"""
+experiment.py - Single source of truth for one OGS-surrogate experiment.
+
+The problem this solves
+-----------------------
+The three workflow stages (run_sampling -> surrogate_run -> surrogate_read) each
+used to carry their OWN copy of the same settings: SETUP, sample size, seed,
+sampling method, the z depths, the PCE options, ... The only thing linking a
+stage's output to the next stage's input was a filename string rebuilt by hand
+in every script, e.g.
+
+    samples_500_seed21_sobol.npz
+
+If any copy drifted (you bumped the size in stage 1 but not stage 2) the next
+stage either crashed with "file not found" or - worse - silently loaded a stale
+file and you trained on the wrong data without knowing.
+
+This module replaces those scattered copies with ONE yaml file per experiment.
+Every stage loads the same `Experiment` and asks it for paths and settings, so
+the stages can no longer disagree. Each stage also drops a *manifest* (a small
+JSON "receipt") next to its output recording exactly what produced it -
+config hash, git sha, timestamp, how many samples succeeded - so every file on
+disk remembers how it was made.
+
+Usage
+-----
+    from surrogate.src.experiment import Experiment
+    exp = Experiment.load("experiments/setup2_n500.yaml")
+    print(exp.describe())          # human-readable plan
+    exp.training_path              # derived, never re-typed
+    exp.engine_path                # derived from the same settings
+
+This module deliberately imports nothing heavy (no BayesValidRox), so stage 1
+stays fast. The PCE / ExpDesigns builders import BVR lazily, only when called.
+"""
+from __future__ import annotations
+
+import json
+import hashlib
+import subprocess
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+import yaml
+
+# workflow_ogs/ - the directory that holds inputs/, Setup*/, experiments/, and
+# this module. All derived paths hang off it, so an experiment file is portable.
+WORKFLOW_DIR = Path(__file__).resolve().parent
+
+_MANIFEST_SUFFIX = ".manifest.json"
+
+# Short, supervisor-friendly engine layout (replaces the old descriptive folder
+# name). Every trained engine lives in its own `engine_v{N}/` directory holding a
+# plain `engine.pkl`; what's *inside* it is recorded in the manifest receipt and
+# the per-setup registry/index below — nothing is parsed out of the filename.
+ENGINE_FILENAME   = "engine.pkl"
+REGISTRY_FILENAME = "engines.json"   # machine source of truth: config -> version
+INDEX_FILENAME    = "engines.txt"    # human-readable table rendered from the registry
+
+
+def _depth_sort_key(v):
+    """Stable sort key for depths: numerics first (by value), symbolic names last
+    (by string). Lets z_interest contain mixed numeric/symbolic values (setups 3/4)
+    without TypeError, while leaving an all-numeric list (setups 1/2) ordered exactly
+    as plain sorted() would — so the surrogate fingerprint stays unchanged."""
+    try:
+        return (0, float(v), "")
+    except (ValueError, TypeError):
+        return (1, 0.0, str(v))
+
+
+# --------------------------------------------------------------------------- #
+# Provenance helpers
+# --------------------------------------------------------------------------- #
+def _git_sha(cwd):
+    """Short git SHA of the repo containing `cwd`, or None if unavailable."""
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(cwd), "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, timeout=5,
+        )
+        if out.returncode == 0:
+            return out.stdout.strip()
+    except Exception:
+        pass
+    return None
+
+
+def _hash_files(paths):
+    """Short content hash over a set of files (used to detect stale outputs)."""
+    h = hashlib.sha256()
+    for p in sorted(str(Path(x)) for x in paths):
+        try:
+            h.update(Path(p).read_bytes())
+        except OSError:
+            h.update(b"<missing>")
+    return h.hexdigest()[:12]
+
+
+def manifest_path_for(target_file):
+    """Path of the receipt that sits next to an output file."""
+    return Path(str(target_file) + _MANIFEST_SUFFIX)
+
+
+def render_engine_index(results_root, registry, setup_label):
+    """Render the human-readable engines.txt table for one setup from its registry.
+
+    Shared by Experiment.write_engine_index() (stage 2) and the one-off migration
+    script, so the per-setup summary always has one format. Returns the written path.
+    """
+    results_root = Path(results_root)
+    entries = sorted(registry.get("engines", {}).values(),
+                     key=lambda e: e.get("version", 0))
+    header = (f"{'Ver':<5}{'Dir':<12}{'QoI':<10}{'Nodes':>6}{'TP':>7}  "
+              f"{'Type':<6}{'Reg':<18}{'q':>5}{'Deg':>8}  "
+              f"{'Transform':<14}{'Sample':<18}{'Created':<20}")
+    lines = [
+        f"Engine index — {setup_label} (surrogate_results/)",
+        f"generated {datetime.now().isoformat(timespec='seconds')}",
+        "",
+        header,
+        "-" * len(header),
+    ]
+    for e in entries:
+        s = e.get("specs", {})
+        deg = s.get("degree")
+        deg_str = "-".join(str(d) for d in deg) if isinstance(deg, list) else str(deg)
+        transform = s.get("transform")
+        transform_str = str(transform) if transform not in (None, "", "none") else "-"
+        tr = s.get("train", {})
+        method, seed = tr.get("method"), tr.get("seed")
+        sample = f"{method} seed{seed}" if method else "unknown"
+        lines.append(
+            f"v{e.get('version', '?'):<4}{e.get('dir', '?'):<12}"
+            f"{str(s.get('output_qoi', '?')):<10}{str(s.get('n_nodes', '?')):>6}"
+            f"{str(tr.get('size', '?')):>7}  "
+            f"{str(s.get('type', '?')):<6}{str(s.get('reg_method', '') or '-'):<18}"
+            f"{str(s.get('q_norm', '?')):>5}{deg_str:>8}  "
+            f"{transform_str:<14}"
+            f"{sample:<18}{str(e.get('created', '?')):<20}"
+        )
+    results_root.mkdir(parents=True, exist_ok=True)
+    out = results_root / INDEX_FILENAME
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return out
+
+
+def read_manifest(target_file):
+    """Return the receipt dict for an output file, or None if there is none."""
+    man = manifest_path_for(target_file)
+    if man.exists():
+        try:
+            return json.loads(man.read_text())
+        except (OSError, json.JSONDecodeError):
+            return None
+    return None
+
+
+# --------------------------------------------------------------------------- #
+# Sampling sets
+# --------------------------------------------------------------------------- #
+@dataclass(frozen=True)
+class SampleSet:
+    """One sampling design (size + method + seed) and its canonical filename."""
+    size: int
+    method: str
+    seed: int
+
+    @property
+    def filename(self):
+        # The ONE place the samples_*.npz naming convention is defined.
+        return f"samples_{self.size}_seed{self.seed}_{self.method}.npz"
+
+
+# --------------------------------------------------------------------------- #
+# Experiment
+# --------------------------------------------------------------------------- #
+@dataclass
+class Experiment:
+    """A fully-resolved experiment, loaded from one yaml file."""
+    name: str
+    path: Path
+    raw: dict
+    workflow_dir: Path = WORKFLOW_DIR
+
+    # ---- loading ---------------------------------------------------------- #
+    @classmethod
+    def load(cls, path):
+        """
+        Load an experiment yaml. `path` may be absolute, relative to the
+        workflow dir, or a bare name resolved under experiments/.
+        """
+        p = Path(path)
+        if not p.is_absolute():
+            for cand in (WORKFLOW_DIR / p, WORKFLOW_DIR / "experiments" / p):
+                if cand.exists():
+                    p = cand
+                    break
+        p = p.resolve()
+        if not p.exists():
+            raise FileNotFoundError(
+                f"Experiment file not found: {path}\n"
+                f"Looked in: {WORKFLOW_DIR / 'experiments'}"
+            )
+        with open(p, "r") as f:
+            raw = yaml.safe_load(f) or {}
+        return cls(name=p.stem, path=p, raw=raw)
+
+    def _req(self, key):
+        if key not in self.raw:
+            raise KeyError(f"Experiment '{self.name}' is missing required key: '{key}'")
+        return self.raw[key]
+
+    # ---- top-level settings ---------------------------------------------- #
+    @property
+    def setup(self):
+        return int(self._req("setup"))
+
+    @property
+    def qois(self):
+        """Quantities simulated in stage 1 (the OGS run)."""
+        return list(self.raw.get("qois", ["I-129", "I-129Flux"]))
+
+    @property
+    def node_tag(self):
+        """Optional surrogate-output suffix, e.g. '12_nodes' -> Setup2_12_nodes."""
+        return self.raw.get("node_tag")
+
+    # ---- input files ------------------------------------------------------ #
+    @property
+    def parameters_path(self):
+        return self.workflow_dir / "inputs" / f"setup_{self.setup}_parameters.yaml"
+
+    @property
+    def config_path(self):
+        return self.workflow_dir / "inputs" / "config_python_bc.yaml"
+
+    # ---- sampling --------------------------------------------------------- #
+    def _sample_set(self, which):
+        node = (self.raw.get("sampling") or {}).get(which)
+        if node is None:
+            return None
+        return SampleSet(size=int(node["size"]),
+                         method=str(node["method"]),
+                         seed=int(node["seed"]))
+
+    @property
+    def train(self):
+        ts = self._sample_set("train")
+        if ts is None:
+            raise KeyError(f"Experiment '{self.name}' requires sampling.train")
+        return ts
+
+    @property
+    def val(self):
+        """The validation SampleSet, or None if sampling.val is null/absent."""
+        return self._sample_set("val")
+
+    @property
+    def cleanup(self):
+        return bool((self.raw.get("sampling") or {}).get("cleanup", True))
+
+    # ---- directories (model data is shared across node variants) ---------- #
+    @property
+    def model_setup_dir(self):
+        # Stage-1 data always lives under Setup{N}; node variants reuse it.
+        return self.workflow_dir / f"Setup{self.setup}"
+
+    @property
+    def surrogate_setup_dir(self):
+        suffix = f"_{self.node_tag}" if self.node_tag else ""
+        return self.workflow_dir / f"Setup{self.setup}{suffix}"
+
+    @property
+    def model_results_dir(self):
+        return self.model_setup_dir / "model_results"
+
+    @property
+    def training_path(self):
+        return self.model_results_dir / self.train.filename
+
+    @property
+    def validation_path(self):
+        return None if self.val is None else self.model_results_dir / self.val.filename
+
+    # ---- scratch dirs for the parallel OGS runs (kept at original defaults) #
+    @property
+    def model_base_dir(self):
+        d = (self.raw.get("run_dirs") or {}).get("model_base")
+        return Path(d) if d else self.workflow_dir.parent / "model" / "material_geometry_sampling_batch_runs"
+
+    @property
+    def output_base_dir(self):
+        d = (self.raw.get("run_dirs") or {}).get("output_base")
+        return Path(d) if d else self.workflow_dir.parent / "results" / "material_geometry_sampling_batch_runs"
+
+    # ---- surrogate -------------------------------------------------------- #
+    @property
+    def surrogate(self):
+        return self.raw.get("surrogate") or {}
+
+    @property
+    def output_qoi(self):
+        return self.surrogate.get("output_qoi", "I-129")
+
+    @property
+    def qoi_unit(self):
+        """Derive the physical unit from output_qoi: flux → mol/(m²·year), else mol/L."""
+        return "mol/(m²·year)" if "flux" in self.output_qoi.lower() else "mol/L"
+
+    @property
+    def z_interest(self):
+        z = self.surrogate.get("z_interest")
+        if z is None:
+            raise KeyError(f"Experiment '{self.name}' requires surrogate.z_interest")
+        # Setups 1/2 use numeric depths; setups 3/4 may use symbolic layer-boundary
+        # names (e.g. "Opalinus_Clay_bottom") that the adapter resolves per sample.
+        out = []
+        for v in z:
+            try:
+                out.append(float(v))
+            except (ValueError, TypeError):
+                out.append(v)
+        return out
+
+    @property
+    def transform(self):
+        """Optional output transform used during surrogate training."""
+        t = self.surrogate.get("transform")
+        if t in (None, "", "none"):
+            return None
+        return str(t)
+
+    @property
+    def t_interest(self):
+        t = self.surrogate.get("t_interest")
+        return None if t is None else [float(v) for v in t]
+
+    @property
+    def _q_tag(self):
+        """Short suffix encoding q_norm and degree, e.g. '_q05d5'. Included in run_name
+        so changing either value in the yaml automatically produces a different folder
+        name — no silent overwrites."""
+        s = self.surrogate
+        q   = s.get("q_norm", 0.5)
+        deg = s.get("degree", [5])
+        if isinstance(deg, list):
+            deg_str = "-".join(str(d) for d in deg)   # [4,5,6] -> "4-5-6"
+        else:
+            deg_str = str(int(deg))
+        q_str = str(float(q)).replace(".", "")   # 0.5->"05", 0.75->"075", 1.0->"10"
+        return f"_q{q_str}d{deg_str}"
+
+    @property
+    def _transform_tag(self):
+        """Short suffix for the training-time transform, if any."""
+        return f"_x{self.transform}" if self.transform else ""
+
+    @property
+    def surrogate_type(self):
+        return self.surrogate.get("type", "aPCE")
+
+    @property
+    def reg_method(self):
+        return self.surrogate.get("reg_method", "")
+
+    @property
+    def q_norm(self):
+        return self.surrogate.get("q_norm", 0.5)
+
+    @property
+    def degree(self):
+        return self.surrogate.get("degree", [5])
+
+    @property
+    def n_nodes(self):
+        return len(self.z_interest)
+
+    @property
+    def run_name(self):
+        """Descriptive label for this surrogate config: {type}_{reg}_{qoi}_{N}N_{n}TP_q{q}d{deg}{x}.
+        This is NO LONGER the folder name (engines now live in short engine_v{N}/ dirs);
+        it is kept as a human-readable label stored in the manifest and the per-setup
+        index, and as a secondary key for resolving legacy engines (see resolve_engine_dir)."""
+        base = (f"{self.surrogate_type}{'_' + self.reg_method if self.reg_method else ''}"
+                f"_{self.output_qoi}_{self.n_nodes}N_{self.train.size}TP")
+        return base + self._q_tag + self._transform_tag
+
+    def surrogate_specs(self):
+        """The surrogate-defining settings, as a plain dict. Used both for the
+        fingerprint and as the human-readable `specs` block in the registry/index.
+
+        NOTE: the key order / contents here define surrogate_fingerprint(); changing
+        them changes every fingerprint. Keep in sync with the surviving engines.json."""
+        return {
+            "setup": self.setup,
+            "node_tag": self.node_tag,
+            "output_qoi": self.output_qoi,
+            "type": self.surrogate_type,
+            "reg_method": self.reg_method,
+            "q_norm": self.q_norm,
+            "degree": self.degree,
+            "n_nodes": self.n_nodes,
+            "z_interest": sorted(self.z_interest, key=_depth_sort_key),
+            "t_interest": self.t_interest,
+            "transform": self.transform,
+            "train": {"size": self.train.size,
+                      "method": self.train.method,
+                      "seed": self.train.seed},
+        }
+
+    def surrogate_fingerprint(self):
+        """Short, stable hash of the settings that determine the trained engine.
+
+        Plot options and the validation set are deliberately excluded — they do
+        not change the surrogate model, so tweaking them must not spawn a new
+        engine version. Same surrogate config -> same fingerprint -> same engine_v{N}.
+        """
+        canonical = json.dumps(self.surrogate_specs(), sort_keys=True, default=str)
+        return hashlib.sha256(canonical.encode()).hexdigest()[:12]
+
+    # ---- per-setup engine registry (config -> engine_v{N}) ---------------- #
+    @property
+    def surrogate_results_root(self):
+        """The folder that holds all engine_v{N}/ dirs + the registry/index for
+        this setup (and node variant)."""
+        return self.surrogate_setup_dir / "surrogate_results"
+
+    @property
+    def _registry_path(self):
+        return self.surrogate_results_root / REGISTRY_FILENAME
+
+    def _load_registry(self):
+        """Load the per-setup registry, or an empty one if it doesn't exist yet."""
+        p = self._registry_path
+        if p.exists():
+            try:
+                data = json.loads(p.read_text())
+            except (OSError, json.JSONDecodeError):
+                data = {}
+        else:
+            data = {}
+        data.setdefault("engines", {})
+        data.setdefault("next_version", 1)
+        return data
+
+    def _save_registry(self, data):
+        self.surrogate_results_root.mkdir(parents=True, exist_ok=True)
+        self._registry_path.write_text(json.dumps(data, indent=2, default=str) + "\n")
+
+    def _find_registry_entry(self, registry):
+        """Return the registry entry for this experiment's config, or None.
+        Match on the fingerprint first; fall back to the descriptive run_name so
+        legacy engines (migrated, real fingerprint unknown) still resolve."""
+        engines = registry.get("engines", {})
+        fp = self.surrogate_fingerprint()
+        if fp in engines:
+            return engines[fp]
+        if self.transform is None:
+            for entry in engines.values():
+                specs = entry.get("specs", {})
+                if entry.get("run_name") == self.run_name and specs.get("transform") in (None, "", "none"):
+                    return entry
+        for entry in engines.values():
+            if entry.get("run_name") == self.run_name:
+                return entry
+        return None
+
+    def resolve_engine_dir(self, create=False):
+        """Resolve this experiment's `engine_v{N}/` directory via the registry.
+
+        Version numbers are a GLOBAL per-setup counter (engine_v1 = first config
+        trained in this setup, engine_v2 = second, ...), NOT per-experiment. So the
+        right engine is found by matching THIS config's fingerprint in engines.json,
+        never by "latest version".
+
+        - existing config (fingerprint or run_name hit) -> its engine_v{N} dir.
+        - miss + create=True  -> reserve the next version number and return the new
+          dir WITHOUT writing to the registry yet; call register_engine_dir() after
+          training succeeds to persist the entry.
+        - miss + create=False -> return the *prospective* dir without persisting,
+          so describe() can show it; existence is checked by require_engine().
+        """
+        registry = self._load_registry()
+        entry = self._find_registry_entry(registry)
+        if entry is not None:
+            return self.surrogate_results_root / entry["dir"]
+
+        return self.surrogate_results_root / f"engine_v{registry['next_version']}"
+
+    def register_engine_dir(self):
+        """Persist this config's engine_v{N}/ entry in the registry.
+
+        Call this AFTER engine.pkl has been successfully saved, so that a crashed
+        training run never leaves a ghost entry in engines.json / engines.txt.
+        Idempotent: if the fingerprint is already registered, does nothing.
+        """
+        registry = self._load_registry()
+        if self._find_registry_entry(registry) is not None:
+            return  # already registered (e.g. re-run after partial failure)
+
+        version = registry["next_version"]
+        dirname = f"engine_v{version}"
+        registry["engines"][self.surrogate_fingerprint()] = {
+            "version": version,
+            "dir": dirname,
+            "run_name": self.run_name,
+            "experiment": self.name,
+            "created": datetime.now().isoformat(timespec="seconds"),
+            "specs": self.surrogate_specs(),
+        }
+        registry["next_version"] = version + 1
+        self._save_registry(registry)
+        self.write_engine_index(registry)
+
+    def write_engine_index(self, registry=None):
+        """(Re)render the human-readable engines.txt table from the registry."""
+        registry = registry or self._load_registry()
+        return render_engine_index(self.surrogate_results_root, registry,
+                                   self.surrogate_setup_dir.name)
+
+    @property
+    def surrogate_results_dir(self):
+        """The engine_v{N}/ dir for this config (read-only resolve; never persists)."""
+        return self.resolve_engine_dir(create=False)
+
+    @property
+    def engine_path(self):
+        return self.surrogate_results_dir / ENGINE_FILENAME
+
+    # ---- BVR option builders (lazy import - keeps stage 1 light) ---------- #
+    def build_meta_model_opts(self):
+        from .bayesvalidrox import PCE
+        s = self.surrogate
+        return lambda inputs: PCE(
+            input_obj=inputs,
+            meta_model_type=s.get("type", "aPCE"),
+            pce_reg_method=s.get("reg_method", "FastARDExtended"),
+            pce_q_norm=s.get("q_norm", 0.5),
+            pce_deg=s.get("degree", [5]),
+        )
+
+    def build_exp_design_opts(self, training_path):
+        from .bayesvalidrox import ExpDesigns
+        n = self.train.size
+        return lambda inputs: ExpDesigns(
+            input_object=inputs,
+            sampling_method="user" if training_path is not None else "sobol",
+            n_init_samples=n,
+        )
+
+    # ---- plot settings (read directly by stage 3) ------------------------- #
+    @property
+    def plots(self):
+        return self.raw.get("plots") or {}
+
+    # ---- manifests / provenance ------------------------------------------ #
+    def config_hash(self):
+        """Content hash of the experiment file + the two input yamls it points to."""
+        return _hash_files([self.path, self.parameters_path, self.config_path])
+
+    def write_manifest(self, target_file, stage, extra=None):
+        """Write a JSON receipt next to `target_file` and return its path."""
+        payload = {
+            "experiment": self.name,
+            "stage": stage,
+            "setup": self.setup,
+            "created": datetime.now().isoformat(timespec="seconds"),
+            "config_hash": self.config_hash(),
+            "git_sha": _git_sha(self.workflow_dir),
+        }
+        if extra:
+            payload.update(extra)
+        man = manifest_path_for(target_file)
+        man.parent.mkdir(parents=True, exist_ok=True)
+        man.write_text(json.dumps(payload, indent=2) + "\n")
+        return man
+
+    # ---- guards (friendly errors instead of cryptic downstream crashes) --- #
+    def require_training_data(self):
+        if not self.training_path.exists():
+            raise FileNotFoundError(
+                f"Training data not found:\n  {self.training_path}\n\n"
+                f"Run stage 1 first with this experiment "
+                f"(EXPERIMENT = '{self.path.name}' in run_sampling.py)."
+            )
+        man = read_manifest(self.training_path)
+        if man and man.get("setup") not in (None, self.setup):
+            raise ValueError(
+                f"Training data {self.training_path.name} was produced for setup "
+                f"{man.get('setup')}, but this experiment is setup {self.setup}. "
+                f"Re-run stage 1 or fix the config."
+            )
+
+    def require_engine(self):
+        if not self.engine_path.exists():
+            raise FileNotFoundError(
+                f"Trained engine not found:\n  {self.engine_path}\n\n"
+                f"No engine_v* in {self.surrogate_results_root.relative_to(self.workflow_dir)} "
+                f"matches this config ({self.run_name}).\n"
+                f"Run stage 2 first with this experiment "
+                f"(EXPERIMENT = '{self.path.name}' in surrogate_run_template.py)."
+            )
+
+    @staticmethod
+    def validate_subset(requested, available, label="depth"):
+        """Raise a clear error if any requested value is not in `available`.
+
+        Values may be numeric depths (setups 1/2) or symbolic layer-boundary
+        names (setups 3/4); numbers match by tolerance, names by string equality.
+        """
+        if requested is None:
+            return
+
+        def _num(v):
+            try:
+                return float(v)
+            except (ValueError, TypeError):
+                return None
+
+        def _matches(r, a):
+            rn, an = _num(r), _num(a)
+            if rn is not None and an is not None:
+                return abs(rn - an) < 1e-6
+            return str(r) == str(a)
+
+        missing = [r for r in requested
+                   if not any(_matches(r, a) for a in available)]
+        if missing:
+            raise ValueError(
+                f"Requested {label}(s) {missing} were not in the trained set.\n"
+                f"Available {label}s: {sorted(str(a) for a in available)}"
+            )
+
+    # ---- human-readable plan --------------------------------------------- #
+    def describe(self):
+        val = self.val
+        lines = [
+            f"Experiment : {self.name}   ({self.path})",
+            f"Setup      : {self.setup}   qois={self.qois}",
+            f"Train      : {self.train.size} {self.train.method} seed={self.train.seed}"
+            f"  -> {self.training_path.relative_to(self.workflow_dir)}",
+        ]
+        if val is not None:
+            lines.append(
+                f"Validation : {val.size} {val.method} seed={val.seed}"
+                f"  -> {self.validation_path.relative_to(self.workflow_dir)}"
+            )
+        else:
+            lines.append("Validation : (none)")
+        engine_rel = self.engine_path.relative_to(self.workflow_dir)
+        status = "exists" if self.engine_path.exists() else "not trained yet"
+        lines += [
+            f"Surrogate  : {self.run_name}",
+            f"Engine     -> {engine_rel}  ({status})",
+            f"Depths     : {self.z_interest}",
+        ]
+        return "\n".join(lines)
