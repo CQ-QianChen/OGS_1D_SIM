@@ -13,13 +13,9 @@ from . import prepare_data
 from .scaling import fit_scaling, scale_data, descale_data, descale_std
 from .validation import validation_error, pooled_validation_error
 
-# Import adapter from sys.path (since ogs_bvr_adapter.py remains in Surrogate_tests)
-try:
-    from ogs_bvr_adapter import load_and_extract_data
-except ImportError:
-    # If run in an environment where Surrogate_tests is not on sys.path, 
-    # the calling script is expected to add it.
-    load_and_extract_data = None
+# Data layer: reads the model box's HDF5 output (replaces the old NPZ adapter).
+from .data_io import load_and_extract_data
+from .sequential import warn_if_sequential_requested
 
 from .bayesvalidrox import (PyLinkForwardModel, ExpDesigns, Engine)
 
@@ -93,11 +89,10 @@ def _build_summary_lines(method, n_tp, t_elapsed, val_metrics, output_names, poo
 def train_surrogate(
     meta_model_opts,
     exp_design_opts=None,
-    parameters_path="inputs/setup_1_parameters.yaml",
-    config_path="inputs/config_python_bc.yaml",
-    results_folder="Setup1",
-    rock_data_dir="../data/rock_data",
-    nuclide_data_dir="../data/nuclide_data",
+    parameters_path="sampling/input/sampling_config.yaml",
+    case_dir=None,          # output/{Case}/ - holds rock_data/, geometry/, ...
+    config_path=None,       # optional model config; kept for provenance only
+    results_folder="output",
     training_path=None,
     validation_path=None,
     output_qoi="I-129",
@@ -121,39 +116,36 @@ def train_surrogate(
         Engine: The trained BayesValidRox Engine object.
     """
     parameters_path = Path(parameters_path)
-    config_path = Path(config_path)
     results_folder = Path(results_folder)
-    
-    # Resolve data directories dynamically if they do not exist relative to current working directory
-    rock_data_dir = Path(rock_data_dir)
-    nuclide_data_dir = Path(nuclide_data_dir)
-    if not rock_data_dir.exists():
-        inferred_root = parameters_path.resolve()
-        for _ in range(5):
-            inferred_root = inferred_root.parent
-            candidate_rock = inferred_root / "data" / "rock_data"
-            candidate_nuclide = inferred_root / "data" / "nuclide_data"
-            if candidate_rock.exists():
-                rock_data_dir = candidate_rock
-                nuclide_data_dir = candidate_nuclide
-                break
-    
-    # 1. Load configuration files
+    if case_dir is None:
+        raise ValueError(
+            "case_dir is required: pass output/{Case}/, the folder holding "
+            "rock_data/, geometry/ and the nuclide_*_data/ folders."
+        )
+    case_dir = Path(case_dir)
+
+    # 1. Load the sampling config (which parameters are uncertain)
     with open(parameters_path, "r") as f:
         uncertain_parameters = yaml.safe_load(f)
-    with open(config_path, "r") as f:
-        base_config = yaml.safe_load(f)
-        
+    base_config = None
+    if config_path is not None and Path(config_path).exists():
+        with open(config_path, "r") as f:
+            base_config = yaml.safe_load(f)
+
+    # The config defines the canonical parameter order. Everything downstream -
+    # the columns of X and the marginals of the input space - follows it, so the
+    # two can never pair a column with the wrong distribution.
+    param_names = prepare_data.get_param_names_from_config(uncertain_parameters)
+
     # 2. Load training and validation datasets if paths are provided and files exist
     X_train, train_output_at_x, t_values_array = None, None, None
-    if training_path is not None: 
+    if training_path is not None:
         if Path(training_path).exists():
-            if load_and_extract_data is None:
-                raise ImportError("Could not import ogs_bvr_adapter. Please ensure its directory is in sys.path.")
-            X_train, train_output_at_x, param_names, t_values_array = load_and_extract_data(
-                training_path, output_qoi, z_interest, t_interest
+            X_train, train_output_at_x, _, t_values_array = load_and_extract_data(
+                training_path, output_qoi, z_interest, t_interest,
+                param_names=param_names
             )
-        else: 
+        else:
             sys.exit("Training path does not exist. Provide valid input training data or modify sampling_method in exp_design_opts.")
         
     # Fit target scaling/transformation if scaling is requested
@@ -166,10 +158,9 @@ def train_surrogate(
     X_val, valid_y = None, None
     if validation_path is not None:
         if Path(validation_path).exists():
-            if load_and_extract_data is None:
-                raise ImportError("Could not import ogs_bvr_adapter. Please ensure its directory is in sys.path.")
             X_val, valid_y, _, _ = load_and_extract_data(
-                validation_path, output_qoi, z_interest, t_interest
+                validation_path, output_qoi, z_interest, t_interest,
+                param_names=param_names
             )
             if valid_y is not None and scaling_config is not None:
                 valid_y = scale_data(valid_y, scaling_config)
@@ -179,44 +170,35 @@ def train_surrogate(
                 UserWarning
             )
 
-    # 3. Setup the Forward Model Link
+    # 3. Setup the Forward Model Link.
+    # Sequential design is disabled in this workflow, so the model is never
+    # actually called - running OGS belongs to the model box, and importing it
+    # here would break box isolation. The link is still declared because BVR's
+    # Engine expects one. See sequential.py.
     model = PyLinkForwardModel()
     model.link_type = "Function"
-    model.py_file = "ogs_bvr_adapter"
+    model.py_file = "sequential"
     model.name = "OGSModel"
-    
+
     # Identify output names dynamically
     if X_train is not None:
         output_names = list(train_output_at_x.keys())
     else:
         output_names = prepare_data.get_output_names(z_interest, t_interest, output_qoi)
-        
-    param_names = prepare_data.get_param_names(uncertain_parameters)
+
     model.output.names = output_names
-    
-    # Pass execution arguments to the adapter
     model.func_args = {
-        "quantity_of_interests": [output_qoi],
-        "final_config": base_config,
         "uncertain_parameters": uncertain_parameters,
         "param_names": param_names,
         "z_interest": z_interest,
         "t_interest": t_interest,
         "default_qoi": output_qoi,
-        "parallel": parallel,
-        "cleanup": cleanup,
-        "transform_config": scaling_config
     }
 
-    # 4. Create the Input parameter space (marginal distributions)
-    inputs = prepare_data.create_input_space(
-        param_names=param_names,
-        base_config=base_config,
-        rock_data_dir=rock_data_dir,
-        nuclide_data_dir=nuclide_data_dir,
-        uncertain_parameters=uncertain_parameters
-    )
-    
+    # 4. Create the Input parameter space (marginal distributions), read straight
+    # from the case's data folders - no hard-coded layer names.
+    inputs = prepare_data.create_input_space(uncertain_parameters, case_dir)
+
     # Bind the inputs to the metamodel options
     if callable(meta_model_opts):
         meta_model_opts = meta_model_opts(inputs)
@@ -263,16 +245,19 @@ def train_surrogate(
         exp_design.x_valid = X_val
         exp_design.y_valid = valid_y
 
-    # User message before training
+    # User message before training. Sequential design is disabled in this
+    # workflow: if the config asks for extra points, warn and carry on with what
+    # we have rather than silently pretending to do active learning.
     init_n_samples = getattr(exp_design, 'n_init_samples', n_init)
     n_max_samples = getattr(exp_design, 'n_max_samples', init_n_samples)
     if n_max_samples is None:
         n_max_samples = init_n_samples
-    n_itrs = n_max_samples - init_n_samples
-    if n_itrs > 0:
-        print(f"Sequential training will be done. Number of sequential steps: {n_itrs}")
-    else: 
-        print(f'Training surrogate with {n_init} points.')
+
+    warn_if_sequential_requested(init_n_samples, n_max_samples)
+    if n_max_samples > init_n_samples:
+        exp_design.n_max_samples = init_n_samples   # stop BVR entering the loop
+
+    print(f'Training surrogate with {init_n_samples} points.')
 
     # 6. Train the Metamodel
     engine = Engine(meta_model_opts, model, exp_design)
