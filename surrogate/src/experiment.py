@@ -204,13 +204,15 @@ class Experiment:
     def load(cls, path):
         """
         Load an experiment yaml. `path` may be absolute, relative to the
-        workflow dir, or a bare name resolved under experiments/.
+        workflow dir, or a bare name resolved under surrogate/input/ - the
+        same folder the matching .sh script lives in, same convention as
+        the sampling box's sampling_config_{case}.yaml sitting next to its
+        .sh in sampling/input/.
         """
         p = Path(path)
         if not p.is_absolute():
             for cand in (WORKFLOW_DIR / p,
-                         WORKFLOW_DIR / "surrogate" / "experiments" / p,
-                         WORKFLOW_DIR / "experiments" / p):
+                         WORKFLOW_DIR / "surrogate" / "input" / p):
                 if cand.exists():
                     p = cand
                     break
@@ -218,7 +220,7 @@ class Experiment:
         if not p.exists():
             raise FileNotFoundError(
                 f"Experiment file not found: {path}\n"
-                f"Looked in: {WORKFLOW_DIR / 'surrogate' / 'experiments'}"
+                f"Looked in: {WORKFLOW_DIR / 'surrogate' / 'input'}"
             )
         with open(p, "r") as f:
             raw = yaml.safe_load(f) or {}

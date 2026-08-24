@@ -1,6 +1,6 @@
 # ============================================================================
 # Config for the DECISION_SUPPORT_UQ box only - plotting/validation/UQ
-# settings. Paired with surrogate/experiments/surrogate_config_case1_n5_smoke.yaml
+# settings. Paired with surrogate/input/surrogate_config_case2_train100_val20_sobol.yaml
 # by name, but never reads it: everything about how the engine was trained
 # (case, qoi, z_interest, training size) is read back from the engine's own
 # engine.pkl.manifest.json, next to surrogate_file below.
@@ -9,7 +9,7 @@
 # working directory the .sh scripts in input/ run from.
 # ============================================================================
 
-surrogate_file: ../output/Case1_Claystone_Lower-Saxony/surrogate_results/engine_v1/engine.pkl
+surrogate_file: ../output/Case2_Claystone_uq_geometry/surrogate_results/engine_v1/engine.pkl
 
 uq:
   n_samples: 10000        # forward-UQ prior sample count, used only if sample_path is empty
@@ -17,9 +17,9 @@ uq:
   what_to_plot: [scatter, timeseries, timeseries_grid, sobol, distribution, depth_profile, surrogate_uncertainty]
 
 validation:
-  validation_file: null    # no validation set for the smoke test -> forward_uq()
-  t_start: null
-  scatter_t: null
+  validation_file: ../output/Case2_Claystone_uq_geometry/model_results/ensemble_results_with_sample_random_size20_seed21.h5
+  t_start: null            # skip early time steps in metrics; null -> all
+  scatter_t: 100000        # null -> last time step
   dist_z: null
   dist_t: null
   profile_t: null

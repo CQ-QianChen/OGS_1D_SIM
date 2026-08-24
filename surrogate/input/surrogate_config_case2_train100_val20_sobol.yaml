@@ -4,7 +4,7 @@
 #
 # Plotting/UQ/validation settings live in a SEPARATE file, read by the
 # decision_support_uq box:
-#   decision_support_uq/uq_configs/uq_config_{same name}.yaml
+#   decision_support_uq/input/uq_config_{same name}.yaml
 # That file points back at whichever engine.pkl this one produces - the two
 # boxes never share one config, since decision_support_uq only ever needs
 # "which engine to load," which it reads from the engine's own manifest.

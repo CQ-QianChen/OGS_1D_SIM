@@ -30,10 +30,12 @@ class UQConfig:
     @classmethod
     def load(cls, path):
         """Load a uq_config yaml. `path` may be absolute, relative to the
-        box dir, or a bare name resolved under uq_configs/."""
+        box dir, or a bare name resolved under input/ - the same folder the
+        matching .sh script lives in, same convention as the sampling box's
+        sampling_config_{case}.yaml sitting next to its .sh in sampling/input/."""
         p = Path(path)
         if not p.is_absolute():
-            for cand in (BOX_DIR / p, BOX_DIR / "uq_configs" / p):
+            for cand in (BOX_DIR / p, BOX_DIR / "input" / p):
                 if cand.exists():
                     p = cand
                     break
@@ -41,7 +43,7 @@ class UQConfig:
         if not p.exists():
             raise FileNotFoundError(
                 f"UQ config not found: {path}\n"
-                f"Looked in: {BOX_DIR / 'uq_configs'}"
+                f"Looked in: {BOX_DIR / 'input'}"
             )
         with open(p, "r") as f:
             raw = yaml.safe_load(f) or {}

@@ -4,7 +4,7 @@
 #
 # Plotting/UQ/validation settings live in a SEPARATE file, read by the
 # decision_support_uq box:
-#   decision_support_uq/uq_configs/uq_config_{same name}.yaml
+#   decision_support_uq/input/uq_config_{same name}.yaml
 # That file points back at whichever engine.pkl this one produces - the two
 # boxes never share one config, since decision_support_uq only ever needs
 # "which engine to load," which it reads from the engine's own manifest.
@@ -22,8 +22,8 @@ node_tag: null                       # optional suffix on the surrogate output d
 # Each entry must match a file the model box already wrote into
 #   output/{case}/model_results/ensemble_results_with_sample_{method}_size{N}_seed{S}.h5
 sampling:
-  train: {size: 5, method: sobol, seed: 21}
-  val: null                          # no validation run yet; null skips it
+  train: {size: 100, method: random, seed: 21}
+  val: {size: 20, method: sobol, seed: 21}   # null skips validation entirely
 
 # ---- surrogate training ----------------------------------------------------
 surrogate:
@@ -31,8 +31,8 @@ surrogate:
   type: aPCE
   reg_method: FastARDExtended        # optional - has a code default if omitted
   q_norm: 0.5                        # optional - has a code default if omitted
-  degree: [2]                        # low degree: only 5 training points
-  parallel: false
+  degree: [2]                        # optional - has a code default if omitted
+  parallel: True
   t_interest: null                   # null -> all time steps
   n_init: null                       # "NTP": cap on training points actually
                                       # used. null/omitted -> use ALL points
@@ -47,5 +47,5 @@ surrogate:
   # Concentration there is imposed by the boundary condition, so it does not vary
   # across samples and nothing can be fitted to it - training will refuse.
   z_interest:
-    - Aptian_bottom       # = Host_rock_top, the upper boundary of the host rock
-    - Host_rock_bottom    # the lower boundary
+    - Host_rock_top        # the upper boundary of the host rock
+    - Host_rock_bottom     # the lower boundary
