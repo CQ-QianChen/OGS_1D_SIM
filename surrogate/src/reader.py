@@ -478,17 +478,26 @@ class SurrogateReader:
             if not vpath.exists():
                 raise FileNotFoundError(f"Validation file not found: {vpath}")
             print(f"Loading validation data from: {vpath}")
+            # param_names MUST match the order the engine was trained on (see
+            # data_io.read_design) - the engine's own input space is the source
+            # of truth for that order, so validation columns can never drift
+            # from what marginal each one is actually evaluated against.
+            param_names = [m.name for m in self.engine.exp_design.input_object.marginals]
             self.X_val, self.valid_y, _, _ = _load_data(
-                vpath, self.output_qoi, z_interest=self.z_interest
+                vpath, self.output_qoi, z_interest=self.z_interest,
+                param_names=param_names
             )
-            # stash per-sample boundary depths so timeseries plots can draw
-            # the hatched uncertainty band for moving-boundary setups (setup 3/4)
-            try:
-                _raw = np.load(vpath, allow_pickle=True)
-                _inputs = _raw['inputs'].item()
-                self.sampled_units = _inputs.get('units') or None
-            except Exception:
-                self.sampled_units = None
+            # stash per-sample boundary depths so timeseries plots can draw the
+            # hatched uncertainty band for moving-boundary cases (e.g. Case2).
+            # {boundary_name: array(n_samples)}, pulled straight from the design
+            # columns already loaded above - no second file read needed. Empty
+            # (not None) for a fixed-geometry case, same as "nothing to draw".
+            geometry_prefix = "geometry_rock_interface_"
+            self.sampled_units = {
+                name[len(geometry_prefix):]: self.X_val[:, i]
+                for i, name in enumerate(param_names)
+                if name.startswith(geometry_prefix)
+            } or None
             print(f"  {self.X_val.shape[0]} validation samples loaded.")
 
         elif (hasattr(self.engine.exp_design, 'x_valid') and
@@ -1021,8 +1030,8 @@ class SurrogateReader:
         self.plot_distribution(output_dir=d, show=show)
         print("\nGenerating Plot 5: depth profile...")
         self.plot_depth_profile(output_dir=d, show=show)
-        print("\nGenerating Plot 5b: animated depth profile (GIF)...")
-        self.plot_depth_profile_gif(output_dir=d, show=show)
+        # print("\nGenerating Plot 5b: animated depth profile (GIF)...")
+        # self.plot_depth_profile_gif(output_dir=d, show=show)
         print("\nGenerating Plot 6: surrogate uncertainty for one sample...")
         self.plot_surrogate_uncertainty(output_dir=d, show=show)
 

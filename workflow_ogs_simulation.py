@@ -37,9 +37,9 @@ def print_results_summary(d, indent=0, max_items=5):
 
 # %% 2. Run OGS Simulation Model
 def run_simulation(
-    case_name: str = "Case1_Claystone_Lower-Saxony",
-    sample_file_name: str = "sample_random_size5_seed21.h5",
-    n_jobs: int = 4,
+    case_name: str = "Case2_Claystone_uq_geometry",
+    sample_file_name: str = "sample_random_size20_seed21.h5",
+    n_jobs: int = 20,
     parallel: bool = True,
 ):
     """Execute OGS simulation model for the specified sample file."""
@@ -89,13 +89,13 @@ def run_simulation(
 
 
 # Run simulation cell
-case_name = "Case1_Claystone_Lower-Saxony"
-sample_file_name = "sample_random_size5_seed21.h5"
+case_name = "Case2_Claystone_uq_geometry"
+sample_file_name = "sample_random_size20_seed21.h5"
 
 results_file_path = run_simulation(
     case_name=case_name,
     sample_file_name=sample_file_name,
-    n_jobs=4,
+    n_jobs=20,
     parallel=True,
 )
 

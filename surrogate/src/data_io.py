@@ -38,6 +38,11 @@ from pathlib import Path
 import h5py
 import numpy as np
 
+# The model box stores t in seconds (OGS's native time unit); everything in the
+# surrogate box - plots, training_summary, t_start/t_interest filters - assumes
+# years. 31,557,600 = 365.25 * 86400, the Julian year used throughout OGS.
+SECONDS_PER_YEAR = 31_557_600.0
+
 # The order groups are walked in. Fixing it here is what guarantees the columns of
 # X always line up with param_names, no matter what the config lists first.
 GROUP_ORDER = (
@@ -157,7 +162,7 @@ def read_response(h5file, output_qoi, z_interest=None, t_interest=None,
     if values.ndim == 3:
         values = values[:, :, flux_component]
 
-    x, yc, z, t = keys[:, 0], keys[:, 1], keys[:, 2], keys[:, 3]
+    x, yc, z, t = keys[:, 0], keys[:, 1], keys[:, 2], keys[:, 3] / SECONDS_PER_YEAR
     if not (np.allclose(x, 0.0) and np.allclose(yc, 0.0)):
         raise NotImplementedError(
             "Non-zero x/y found: this file is 2D/3D. read_response() currently "
@@ -190,6 +195,153 @@ def read_response(h5file, output_qoi, z_interest=None, t_interest=None,
     return y, t_keep
 
 
+def resolve_boundary_z(z_name, sample_geometry):
+    """Resolve a boundary name to ITS DEPTH FOR ONE SAMPLE.
+
+    Ported from the old ogs_bvr_adapter.resolve_boundary_z (NPZ workflow) - same
+    idea, new naming. sample_geometry is {interface_name: depth} for one sample,
+    built from that sample's own geometry_rock_interface_* columns of X (see
+    read_response_moving_boundary). Falls back to resolving '<Layer>_top' as the
+    interface immediately above it, same convention as geometry.resolve_depth.
+
+    Args:
+        z_name          : e.g. 'Host_rock_bottom' or 'Host_rock_top'.
+        sample_geometry : {interface_name: depth} for this one sample.
+
+    Returns:
+        float depth for this sample.
+    """
+    if z_name in sample_geometry:
+        return float(sample_geometry[z_name])
+
+    if z_name.endswith("_top"):
+        layer_name = z_name[: -len("_top")]
+        # the layer's top is the bottom of whichever interface sits just above it -
+        # i.e. the next interface up (smallest depth greater than this layer's own
+        # bottom), same ordering geometry.read_layers() uses for the nominal case.
+        bottom_name = f"{layer_name}_bottom"
+        if bottom_name in sample_geometry:
+            own_bottom = sample_geometry[bottom_name]
+            above = [z for name, z in sample_geometry.items()
+                     if name.endswith("_bottom") and z > own_bottom]
+            if above:
+                return float(min(above))
+
+    raise KeyError(
+        f"Cannot resolve boundary '{z_name}' for this sample. "
+        f"Available interfaces: {sorted(sample_geometry)}"
+    )
+
+
+def read_response_moving_boundary(h5file, output_qoi, z_interest, param_names, X,
+                                  t_interest=None, flux_component=2):
+    """Like read_response(), but for cases where geometry itself is sampled
+    (e.g. Case2): each sample's mesh has its own z-nodes, so a single shared
+    nearest-node lookup does not mean the same physical thing across samples -
+    depth -400.01 m sits inside the host rock for one sample and inside the
+    layer above it for another. See CONCEPT.md sec. on the moving-boundary
+    problem, and QianChen_OGS/workflow_ogs/ogs_bvr_adapter.py
+    (interpolate_geometry_varying_data), which this ports from NPZ to HDF5.
+
+    Per sample: take just that sample's own (z, t) rows (identified by which
+    rows are non-NaN in that sample's column - a ragged mesh, not a shared
+    grid), linearly interpolate its z -> value curve at each time step, then
+    evaluate at THAT SAMPLE'S OWN resolved boundary depth (from its own
+    geometry_rock_interface_* columns of X, via resolve_boundary_z). Every
+    sample's entry means the same physical thing - "at this layer's boundary,
+    wherever this sample's boundary landed" - even though the raw z differs
+    sample to sample.
+
+    Args:
+        z_interest  : list of boundary NAMES (e.g. 'Host_rock_top') - numeric
+                      depths are not meaningful here, since the whole point is
+                      that the depth is sample-dependent. Every entry must be
+                      a name.
+        param_names : column order of X, from read_design() - used to find
+                      each sample's own geometry_rock_interface_* values.
+        X           : (n_samples, n_params) design matrix from read_design(),
+                      same file, same param_names order.
+
+    Returns:
+        (y, t_values) - same shape as read_response(): y is
+        {boundary_name: array(n_samples, n_timesteps)}.
+    """
+    from scipy.interpolate import interp1d
+
+    for z in z_interest:
+        if not isinstance(z, str):
+            raise ValueError(
+                f"read_response_moving_boundary requires boundary NAMES, "
+                f"not numeric depths (geometry is sampled - a fixed depth "
+                f"is not one physical location across samples). Got: {z!r}"
+            )
+
+    results = h5file[RESPONSE_KEY]
+    if output_qoi not in results:
+        raise KeyError(
+            f"QoI '{output_qoi}' not in the results. Available: {list(results.keys())}"
+        )
+
+    keys = results[output_qoi]["keys"][:]
+    values = results[output_qoi]["values"][:]
+    if values.ndim == 3:
+        values = values[:, :, flux_component]
+
+    x, yc, z, t = keys[:, 0], keys[:, 1], keys[:, 2], keys[:, 3] / SECONDS_PER_YEAR
+    if not (np.allclose(x, 0.0) and np.allclose(yc, 0.0)):
+        raise NotImplementedError(
+            "Non-zero x/y found: this file is 2D/3D. "
+            "read_response_moving_boundary() currently assumes a 1D column."
+        )
+
+    t_all = np.unique(t)
+    t_keep = t_all if t_interest is None else np.array(
+        [t_all[_nearest(t_all, tv)] for tv in np.atleast_1d(t_interest)]
+    )
+    n_samples = values.shape[1]
+
+    geometry_prefix = "geometry_rock_interface_"
+    geometry_cols = {
+        name[len(geometry_prefix):]: i
+        for i, name in enumerate(param_names) if name.startswith(geometry_prefix)
+    }
+    if not geometry_cols:
+        raise ValueError(
+            "No geometry_rock_interface_* columns found in param_names - "
+            "this file's uncertain_parameters has no sampled geometry, so "
+            "read_response() (nearest-node, shared depth) is what you want "
+            "instead, not read_response_moving_boundary()."
+        )
+
+    y = {str(zname): np.full((n_samples, len(t_keep)), np.nan) for zname in z_interest}
+
+    for i in range(n_samples):
+        sample_geometry = {name: float(X[i, col]) for name, col in geometry_cols.items()}
+
+        # this sample's own mesh: rows where its column has real (non-NaN) data
+        has_data = ~np.isnan(values[:, i])
+        z_sample = z[has_data]
+        t_sample = t[has_data]
+        v_sample = values[has_data, i]
+
+        for t_target in t_keep:
+            t_idx = np.flatnonzero(t_sample == t_target)
+            if len(t_idx) < 2:
+                continue  # need >=2 points on the z-axis to interpolate
+            z_at_t = z_sample[t_idx]
+            v_at_t = v_sample[t_idx]
+            order = np.argsort(z_at_t)
+            f_interp = interp1d(z_at_t[order], v_at_t[order], kind="linear",
+                                fill_value="extrapolate")
+
+            t_col = int(np.flatnonzero(t_keep == t_target)[0])
+            for zname in z_interest:
+                z_val_sample = resolve_boundary_z(zname, sample_geometry)
+                y[str(zname)][i, t_col] = float(f_interp(z_val_sample))
+
+    return y, t_keep
+
+
 # --------------------------------------------------------------------------- #
 # public API - same signature as the old NPZ loader
 # --------------------------------------------------------------------------- #
@@ -217,12 +369,28 @@ def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=Non
     if not path.exists():
         raise FileNotFoundError(f"Data file not found: {path}")
 
+    # z_interest made of NAMES (not floats) is how Experiment.z_interest signals
+    # "this case samples its own geometry" (see Experiment.has_sampled_geometry) -
+    # a fixed depth would not mean the same physical location across samples, so
+    # each boundary must be resolved per-sample instead of via one shared
+    # nearest-node lookup.
+    z_list = list(np.atleast_1d(z_interest)) if z_interest is not None else []
+    is_moving_boundary = bool(z_list) and all(isinstance(v, str) for v in z_list)
+
     print(f"Loading samples from: {path}")
     with h5py.File(path, "r") as f:
         X, param_names = read_design(f, param_names=param_names)
-        y, t_values = read_response(
-            f, output_qoi, z_interest, t_interest, flux_component=flux_component
-        )
+        if RESPONSE_KEY not in f:
+            y, t_values = None, None
+        elif is_moving_boundary:
+            y, t_values = read_response_moving_boundary(
+                f, output_qoi, z_interest, param_names, X,
+                t_interest=t_interest, flux_component=flux_component
+            )
+        else:
+            y, t_values = read_response(
+                f, output_qoi, z_interest, t_interest, flux_component=flux_component
+            )
 
     if y is not None:
         # Concentrations below this are numerical noise, not physical signal.

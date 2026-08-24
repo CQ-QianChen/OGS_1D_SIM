@@ -35,8 +35,8 @@ def print_dict_summary(d, indent=0):
 
 # %% 2. Generate Parameter Samples
 def generate_samples(
-    case_name: str = "Case1_Claystone_Lower-Saxony",
-    sample_size: int = 5,
+    case_name: str = "Case2_Claystone_uq_geometry",
+    sample_size: int = 20,
     sampling_method: str = "random",  # Options: 'random', 'sobol', 'latin_hypercube'
     seed: int = 21,
     save_file_type: str = "hdf5",
@@ -73,11 +73,11 @@ def generate_samples(
 
 
 # Run sampling generator cell
-case_name = "Case1_Claystone_Lower-Saxony"
+case_name = "Case2_Claystone_uq_geometry"
 sample_file_path, sampled_data = generate_samples(
     case_name=case_name,
-    sample_size=5,
-    sampling_method="random",
+    sample_size=20,
+    sampling_method="random",  # Options: 'random', 'sobol', 'latin_hypercube'
     seed=21,
 )
 

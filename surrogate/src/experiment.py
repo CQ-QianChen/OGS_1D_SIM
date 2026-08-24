@@ -262,6 +262,25 @@ class Experiment:
         return self.workflow_dir / "model" / "input" / f"config_{self.case}.yaml"
 
     @property
+    def has_sampled_geometry(self):
+        """True when this case's own sampling config lists 'geometry' as
+        uncertain (e.g. Case2_Claystone_uq_geometry) - i.e. layer boundary
+        depths themselves vary per sample, not just rock properties.
+
+        Changes how z_interest must be read: a single nominal depth does not
+        mean the same physical location across samples when the boundary
+        itself moves, so z_interest stays as NAMES (not resolved to one
+        float) and data_io.read_response_moving_boundary() is used instead
+        of the shared-nearest-node read_response().
+        """
+        if not self.parameters_path.exists():
+            return False
+        with open(self.parameters_path, "r", encoding="utf-8") as f:
+            uncertain_parameters = yaml.safe_load(f) or {}
+        block = uncertain_parameters.get("uncertain_parameters", uncertain_parameters)
+        return bool(block.get("geometry"))
+
+    @property
     def case_dir(self):
         """output/{Case}/ - holds rock_data/, geometry/, nuclide_*_data/, ..."""
         return self.workflow_dir / "output" / self.case
@@ -345,7 +364,7 @@ class Experiment:
 
     @property
     def z_interest(self):
-        """Depths the surrogate is trained at, resolved to numbers.
+        """Depths the surrogate is trained at.
 
         Entries may be plain depths (-522.51) or layer-boundary NAMES from the
         case's geometry/rock_interface.yaml, e.g. 'Host_rock_bottom'. Names are
@@ -354,6 +373,14 @@ class Experiment:
         Case3_Crystalline), and they express the quantity that is actually of
         interest - how much is leaving a given boundary.
 
+        When this case samples geometry itself (has_sampled_geometry - the
+        boundary depth is a different, uncertain quantity per sample), names
+        are returned AS STRINGS, not resolved to one nominal float: a single
+        fixed depth does not mean the same physical location across samples
+        once the boundary moves, so data_io.read_response_moving_boundary()
+        must resolve each name per-sample instead. For a fixed-geometry case,
+        names ARE resolved to nominal floats here, same as before.
+
         Do NOT train at the source depth: concentration there is imposed by the
         boundary condition, so it does not vary across samples and nothing can be
         fitted to it (train_surrogate refuses, with an explanation).
@@ -361,6 +388,22 @@ class Experiment:
         z = self.surrogate.get("z_interest")
         if z is None:
             raise KeyError(f"Experiment '{self.name}' requires surrogate.z_interest")
+
+        if self.has_sampled_geometry:
+            out = []
+            for v in z:
+                try:
+                    float(v)
+                except (ValueError, TypeError):
+                    out.append(v)
+                    continue
+                raise ValueError(
+                    f"z_interest '{v}' is a plain depth, but case '{self.case}' "
+                    f"samples its own geometry (has_sampled_geometry=True) - a "
+                    f"fixed depth is not one physical location across samples "
+                    f"here. Use boundary NAMES (e.g. 'Host_rock_top') instead."
+                )
+            return out
 
         interfaces = None
         out = []

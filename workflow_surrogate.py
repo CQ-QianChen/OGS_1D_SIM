@@ -27,7 +27,7 @@ from surrogate.src.runner import train_surrogate
 # The ONLY line to edit. Everything else - case, paths, depths, PCE options,
 # plot settings - is read from this one file in surrogate/experiments/, so the
 # boxes cannot disagree about what is being run.
-EXPERIMENT = "case1_n5_smoke.yaml"
+EXPERIMENT = "case1_train100_val20_random.yaml"
 
 exp = Experiment.load(EXPERIMENT)
 print(exp.describe())
