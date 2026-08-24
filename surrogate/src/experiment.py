@@ -442,6 +442,14 @@ class Experiment:
         return None if t is None else [float(v) for v in t]
 
     @property
+    def n_init(self):
+        """"NTP" - training points actually used, capped from the training
+        file. null/omitted in the yaml -> use every point in the training
+        file (self.train.size), same as the previous unconfigurable default."""
+        n = self.surrogate.get("n_init")
+        return self.train.size if n is None else int(n)
+
+    @property
     def _q_tag(self):
         """Short suffix encoding q_norm and degree, e.g. '_q05d5'. Included in run_name
         so changing either value in the yaml automatically produces a different folder
@@ -488,7 +496,7 @@ class Experiment:
         it is kept as a human-readable label stored in the manifest and the per-setup
         index, and as a secondary key for resolving legacy engines (see resolve_engine_dir)."""
         base = (f"{self.surrogate_type}{'_' + self.reg_method if self.reg_method else ''}"
-                f"_{self.output_qoi}_{self.n_nodes}N_{self.train.size}TP")
+                f"_{self.output_qoi}_{self.n_nodes}N_{self.n_init}TP")
         return base + self._q_tag + self._transform_tag
 
     def surrogate_specs(self):
@@ -509,6 +517,7 @@ class Experiment:
             "z_interest": sorted(self.z_interest, key=_depth_sort_key),
             "t_interest": self.t_interest,
             "transform": self.transform,
+            "n_init": self.n_init,
             "train": {"size": self.train.size,
                       "method": self.train.method,
                       "seed": self.train.seed},
@@ -647,11 +656,10 @@ class Experiment:
 
     def build_exp_design_opts(self, training_path):
         from .bayesvalidrox import ExpDesigns
-        n = self.train.size
         return lambda inputs: ExpDesigns(
             input_object=inputs,
             sampling_method="user" if training_path is not None else "sobol",
-            n_init_samples=n,
+            n_init_samples=self.n_init,
         )
 
     # ---- plot settings (read directly by stage 3) ------------------------- #

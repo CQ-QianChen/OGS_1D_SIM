@@ -99,7 +99,7 @@ class SurrogateReader:
             return method, reg, qoi, n_nodes, n_tp, None
 
         def _specs(p):
-            from .experiment import read_manifest
+            from .manifest import read_manifest
             man = read_manifest(p)
             return _specs_from_manifest(man) if man else _specs_from_stem(p.stem)
 
@@ -131,55 +131,46 @@ class SurrogateReader:
 
         return all_paths
 
-    @classmethod
-    def from_experiment(cls, exp, forward_uq_n=10000):
+    @staticmethod
+    def validate_subset(requested, available, label="depth", tol=1.0):
+        """Raise a clear error if any requested value is not in `available`.
+
+        Values may be numeric depths or symbolic layer-boundary names; numbers
+        match by tolerance, names by string equality. Ported from the surrogate
+        box's Experiment.validate_subset (no dependency on Experiment itself -
+        it only ever compared two plain lists).
+
+        The tolerance is deliberately loose (1 m by default). Depths are snapped
+        to the nearest MESH NODE when the data is read, so a config asking for
+        -461.62 m trains an output labelled -461.6235407758471 - the actual node.
+        Requiring an exact match would reject every realistic config, since the
+        user cannot know the node positions in advance.
         """
-        Build a fully-configured reader from an Experiment — the single entry
-        point for the read template. Everything (engine path, config, qoi unit,
-        plot options, and validation vs forward-UQ mode) is derived from the one
-        experiment yaml, so the calling script never hand-types any of it.
+        if requested is None:
+            return
 
-        Steps performed:
-          1. construct the reader from exp.engine_path / config_path / qoi_unit
-          2. stash the yaml `plots:` block on self.plots for the plot methods
-          3. validate that the requested plot depths are a subset of the trained ones
-          4. load validation data (exp.validation_path) or, if absent, forward_uq()
+        def _num(v):
+            try:
+                return float(v)
+            except (ValueError, TypeError):
+                return None
 
-        Args:
-            exp          : experiment.Experiment — an already-loaded experiment.
-            forward_uq_n : int — prior samples to draw when no validation data exists.
+        def _matches(r, a):
+            rn, an = _num(r), _num(a)
+            if rn is not None and an is not None:
+                return abs(rn - an) <= tol
+            return str(r) == str(a)
 
-        Returns:
-            SurrogateReader — ready for run_all() or individual plot calls.
-        """
-        from .experiment import Experiment
-
-        plots    = exp.plots
-        qoi_unit = plots.get("qoi_unit") or exp.qoi_unit
-
-        reader = cls(exp.engine_path, config_path=exp.config_path, qoi_unit=qoi_unit)
-        reader.plots = plots
-        reader.case_dir = exp.case_dir
-
-        # The stratigraphy used to live in the model config; it now comes from
-        # the case's own geometry/rock_interface.yaml, so plots read layer names
-        # and depths from there instead of a hard-coded list.
-        from .plots import units_from_geometry
-        reader.base_config = {"units": units_from_geometry(exp.case_dir)}
-
-        # the depths asked for in the yaml must be a subset of the engine's depths
-        z_interest = plots.get("z_interest") or exp.z_interest
-        Experiment.validate_subset(z_interest, reader.z_interest, label="depth")
-
-        validation_path = exp.validation_path
-        if validation_path is not None and Path(validation_path).exists():
-            reader.load_validation(validation_path, t_start=plots.get("t_start"))
-        else:
-            # No OGS validation set: generate prior samples and evaluate the surrogate.
-            # Scatter and distribution plots (which need reference data) are skipped.
-            reader.forward_uq(n=forward_uq_n)
-
-        return reader
+        missing = [r for r in requested
+                   if not any(_matches(r, a) for a in available)]
+        if missing:
+            raise ValueError(
+                f"Requested {label}(s) {missing} were not in the trained set "
+                f"(within {tol}).\n"
+                f"Available {label}s: {sorted(str(a) for a in available)}\n"
+                f"Depths are snapped to the nearest mesh node, so ask for a "
+                f"depth close to one of the above."
+            )
 
     def __init__(self, engine_path, config_path=None, qoi_unit="mol/L"):
         """
@@ -304,7 +295,7 @@ class SurrogateReader:
              (fallback for engines whose training script was interrupted before write_manifest ran)
         """
         try:
-            from .experiment import read_manifest, REGISTRY_FILENAME
+            from .manifest import read_manifest, REGISTRY_FILENAME
             m = read_manifest(self.engine_path)
             if m:
                 return m

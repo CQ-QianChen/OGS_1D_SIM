@@ -1,0 +1,106 @@
+"""
+train_surrogate.py - CLI entry point for the surrogate box.
+
+Trains a surrogate on the model box's output and registers the trained
+engine. Plotting/reporting is a separate box (decision_support_uq) - this
+script only trains and saves engine.pkl; nothing here imports matplotlib or
+any plotting code.
+
+Usage (from inside surrogate/, same convention as the sampling and model
+boxes' .sh scripts):
+
+    python train_surrogate.py --config ./experiments/surrogate_config_Case1_....yaml
+
+Everything about the run - case, training/validation files, PCE options,
+z_interest - is read from the one --config yaml. Nothing else to type.
+"""
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parent.parent))
+
+from surrogate.src.experiment import Experiment
+from surrogate.src.runner import train_surrogate
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Train a surrogate from a surrogate_config_{case}.yaml.",
+    )
+    parser.add_argument(
+        "--config",
+        type=str,
+        required=True,
+        help="Path to the surrogate_config_{case}.yaml file.",
+    )
+    return parser.parse_args()
+
+
+def train(exp):
+    """Train and save the engine, then register it in the per-case index."""
+    engine_dir = exp.resolve_engine_dir()
+    print(f"\nEngine directory: {engine_dir.relative_to(exp.workflow_dir)}  "
+          f"({exp.run_name})")
+
+    engine = train_surrogate(
+        meta_model_opts=exp.build_meta_model_opts(),
+        exp_design_opts=exp.build_exp_design_opts(exp.training_path),
+        parameters_path=exp.parameters_path,
+        case_dir=exp.case_dir,
+        config_path=exp.config_path,
+        training_path=exp.training_path,
+        validation_path=exp.validation_path,   # None if the experiment has no val set
+        output_qoi=exp.output_qoi,
+        z_interest=exp.z_interest,
+        t_interest=exp.t_interest,
+        parallel=exp.surrogate.get("parallel", False),
+        transform=exp.surrogate.get("transform"),
+        engine_path=exp.engine_path,
+        verbose=True,
+    )
+
+    # Only now that engine.pkl exists do we record it: a crashed run must not
+    # leave a ghost entry in engines.json.
+    exp.register_engine_dir()
+    exp.write_manifest(exp.engine_path, stage="surrogate", extra={
+        "kind": "engine",
+        "case": exp.case,
+        "run_name": exp.run_name,
+        "output_qoi": exp.output_qoi,
+        "type": exp.surrogate_type,
+        "reg_method": exp.reg_method,
+        "q_norm": exp.q_norm,
+        "degree": exp.degree,
+        "n_nodes": exp.n_nodes,
+        "z_interest": exp.z_interest,
+        "t_interest": exp.t_interest,
+        "n_init": exp.n_init,
+        "train": {"size": exp.train.size,
+                  "method": exp.train.method,
+                  "seed": exp.train.seed},
+        "trained_on": str(exp.training_path),
+    })
+    exp.write_engine_index()
+    print(f"\nSurrogate saved -> {exp.engine_path}")
+    return engine
+
+
+def main():
+    args = parse_args()
+
+    exp = Experiment.load(args.config)
+    print(exp.describe())
+
+    # Stop early, with a clear message, if the model box has not produced
+    # this experiment's training file yet.
+    exp.require_training_data()
+
+    train(exp)
+
+    print(f"\nTo plot and validate this engine, point a decision_support_uq "
+          f"uq_config's surrogate_file at:\n  {exp.engine_path}")
+
+
+if __name__ == "__main__":
+    main()

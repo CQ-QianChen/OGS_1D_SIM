@@ -1,10 +1,13 @@
 # ============================================================================
-# One experiment = one config, shared by the surrogate, UQ and report boxes.
-# Edit values HERE, never in the scripts: every path and filename is derived
-# from this file, so the boxes cannot disagree about which data they are using.
+# Config for the SURROGATE box only - training settings. Edit values HERE,
+# never in the scripts: every path and filename is derived from this file.
 #
-#   surrogate box  reads: case, surrogate
-#   report box     reads: case, plots
+# Plotting/UQ/validation settings live in a SEPARATE file, read by the
+# decision_support_uq box:
+#   decision_support_uq/uq_configs/uq_config_{same name}.yaml
+# That file points back at whichever engine.pkl this one produces - the two
+# boxes never share one config, since decision_support_uq only ever needs
+# "which engine to load," which it reads from the engine's own manifest.
 #
 # The sampling and model boxes are run FIRST and separately (they are Qian's);
 # this file points at the files they produced. Training and validation are two
@@ -19,18 +22,21 @@ node_tag: null                       # optional suffix on the surrogate output d
 # Each entry must match a file the model box already wrote into
 #   output/{case}/model_results/ensemble_results_with_sample_{method}_size{N}_seed{S}.h5
 sampling:
-  train: {size: 100, method: random, seed: 21}
-  val: {size: 20, method: sobol, seed: 21}         #null                          # no validation run yet; null skips it
+  train: {size: 5, method: sobol, seed: 21}
+  val: null                          # no validation run yet; null skips it
 
 # ---- surrogate training ----------------------------------------------------
 surrogate:
   output_qoi: I-129                  # which QoI to build the surrogate for
   type: aPCE
-  reg_method: FastARDExtended
-  q_norm: 0.5
+  reg_method: FastARDExtended        # optional - has a code default if omitted
+  q_norm: 0.5                        # optional - has a code default if omitted
   degree: [2]                        # low degree: only 5 training points
-  parallel: True
+  parallel: false
   t_interest: null                   # null -> all time steps
+  n_init: null                       # "NTP": cap on training points actually
+                                      # used. null/omitted -> use ALL points
+                                      # in the training file.
   # Depths to train on. Prefer layer-boundary NAMES from the case's
   # geometry/rock_interface.yaml over raw numbers: they mean the same thing in
   # every case (the host rock is at -400 m here, -1000 m in Case3_Crystalline),
@@ -41,15 +47,5 @@ surrogate:
   # Concentration there is imposed by the boundary condition, so it does not vary
   # across samples and nothing can be fitted to it - training will refuse.
   z_interest:
-    - Host_rock_top        # = Host_rock_top, the upper boundary of the host rock
+    - Aptian_bottom       # = Host_rock_top, the upper boundary of the host rock
     - Host_rock_bottom    # the lower boundary
-
-# ---- reading + plotting ----------------------------------------------------
-plots:
-  z_interest: null                   # null -> all trained depths
-  scatter_t: 100000                   # null -> last time step
-  dist_z: null
-  dist_t: null
-  t_start: null                      # skip early time steps in metrics; null -> all
-  profile_t: null
-  gif: {n_interp: 10, fps: 8}
