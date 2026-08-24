@@ -9,10 +9,15 @@ any plotting code.
 Usage (from inside surrogate/, same convention as the sampling and model
 boxes' .sh scripts):
 
-    python train_surrogate.py --config ./experiments/surrogate_config_Case1_....yaml
+    python train_surrogate.py --config ./input/surrogate_config_Case1_....yaml \
+        --train_size 100 --train_method random --train_seed 21 \
+        --val_size 20 --val_method sobol --val_seed 21
 
-Everything about the run - case, training/validation files, PCE options,
-z_interest - is read from the one --config yaml. Nothing else to type.
+--config is the only required flag - case, PCE options, and z_interest stay
+in the yaml (structural, rarely changes for a given case). The train/val
+--flags mirror sampling_func's --sample_size/--sampling_method/--seed: the
+mechanics of THIS run, which you'd naturally vary between runs of the same
+case. Any flag left out falls back to whatever the yaml already has.
 """
 import argparse
 import sys
@@ -33,6 +38,42 @@ def parse_args():
         type=str,
         required=True,
         help="Path to the surrogate_config_{case}.yaml file.",
+    )
+    parser.add_argument(
+        "--train_size",
+        type=int,
+        default=None,
+        help="Training sample count. Overrides sampling.train.size in the yaml.",
+    )
+    parser.add_argument(
+        "--train_method",
+        choices=["random", "sobol", "latin_hypercube"],
+        default=None,
+        help="Training sampling method. Overrides sampling.train.method in the yaml.",
+    )
+    parser.add_argument(
+        "--train_seed",
+        type=int,
+        default=None,
+        help="Training random seed. Overrides sampling.train.seed in the yaml.",
+    )
+    parser.add_argument(
+        "--val_size",
+        type=int,
+        default=None,
+        help="Validation sample count. Overrides sampling.val.size in the yaml.",
+    )
+    parser.add_argument(
+        "--val_method",
+        choices=["random", "sobol", "latin_hypercube"],
+        default=None,
+        help="Validation sampling method. Overrides sampling.val.method in the yaml.",
+    )
+    parser.add_argument(
+        "--val_seed",
+        type=int,
+        default=None,
+        help="Validation random seed. Overrides sampling.val.seed in the yaml.",
     )
     return parser.parse_args()
 
@@ -90,6 +131,10 @@ def main():
     args = parse_args()
 
     exp = Experiment.load(args.config)
+    exp.apply_sampling_overrides(
+        train={"size": args.train_size, "method": args.train_method, "seed": args.train_seed},
+        val={"size": args.val_size, "method": args.val_method, "seed": args.val_seed},
+    )
     print(exp.describe())
 
     # Stop early, with a clear message, if the model box has not produced

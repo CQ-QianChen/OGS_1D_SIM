@@ -21,6 +21,11 @@ node_tag: null                       # optional suffix on the surrogate output d
 # ---- which model runs to train and validate on -----------------------------
 # Each entry must match a file the model box already wrote into
 #   output/{case}/model_results/ensemble_results_with_sample_{method}_size{N}_seed{S}.h5
+#
+# The mechanics of a run - like sampling_func's --sample_size/--method/--seed -
+# so the matching .sh script's --train_*/--val_* flags are the real source of
+# truth and normally override these. Values below are only the fallback used
+# when train_surrogate.py is run without those flags (e.g. --config alone).
 sampling:
   train: {size: 100, method: random, seed: 21}
   val: {size: 20, method: sobol, seed: 21}   # null skips validation entirely

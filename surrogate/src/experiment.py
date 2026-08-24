@@ -308,6 +308,26 @@ class Experiment:
         """The validation SampleSet, or None if sampling.val is null/absent."""
         return self._sample_set("val")
 
+    def apply_sampling_overrides(self, train=None, val=None):
+        """Merge CLI-supplied train/val sampling settings on top of whatever
+        the yaml already has, only overriding the keys actually given (a
+        None value means "not passed on the CLI", not "clear this field").
+        Mirrors sampling_func.build_sample_config()'s CLI-onto-yaml merge:
+        the yaml stays the base, the CLI layers specific overrides on top.
+
+        Args:
+            train : dict subset of {size, method, seed} to override, or None
+            val   : dict subset of {size, method, seed} to override, or None
+        """
+        sampling = self.raw.setdefault("sampling", {})
+        for key, overrides in (("train", train), ("val", val)):
+            given = {k: v for k, v in (overrides or {}).items() if v is not None}
+            if not given:
+                continue
+            node = sampling.get(key) or {}
+            node.update(given)
+            sampling[key] = node
+
     @property
     def cleanup(self):
         return bool((self.raw.get("sampling") or {}).get("cleanup", True))
