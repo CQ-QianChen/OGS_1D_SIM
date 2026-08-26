@@ -11,13 +11,22 @@ boxes' .sh scripts):
 
     python train_surrogate.py --config ./input/surrogate_config_Case1_....yaml \
         --train_size 100 --train_method random --train_seed 21 \
-        --val_size 20 --val_method sobol --val_seed 21
+        --val_size 20 --val_method sobol --val_seed 21 \
+        --n_init 80 --degree 2 --q_norm 0.5
 
---config is the only required flag - case, PCE options, and z_interest stay
-in the yaml (structural, rarely changes for a given case). The train/val
---flags mirror sampling_func's --sample_size/--sampling_method/--seed: the
-mechanics of THIS run, which you'd naturally vary between runs of the same
-case. Any flag left out falls back to whatever the yaml already has.
+--config is the only required flag. The split follows one rule, the same in
+every box: the YAML says what the STUDY is (case, output_qoi, z_interest,
+type, reg_method - change these and it is a different study), while the FLAGS
+say what THIS RUN does - which model runs to read (--train_*/--val_*, mirroring
+sampling_func's --sample_size/--sampling_method/--seed), how many of their
+points to use (--n_init), and which PCE settings to try (--degree/--q_norm).
+Any flag left out falls back to whatever the yaml already has.
+
+Flags never write to the yaml: they are merged onto an in-memory copy of it.
+Because the merged values are what get fingerprinted, a flag-driven run lands
+in its own engine_v{N}/ and records what it actually ran in that engine's
+manifest - the yaml on disk is untouched, and re-running with --config alone
+reproduces the yaml's own configuration.
 """
 import argparse
 import sys
@@ -74,6 +83,28 @@ def parse_args():
         type=int,
         default=None,
         help="Validation random seed. Overrides sampling.val.seed in the yaml.",
+    )
+    parser.add_argument(
+        "--n_init",
+        type=int,
+        default=None,
+        help="Training points actually used, capped from the training file "
+             "(e.g. --train_size 100 --n_init 80 fits on the first 80 of the "
+             "100 samples). Overrides surrogate.n_init in the yaml.",
+    )
+    parser.add_argument(
+        "--degree",
+        type=int,
+        nargs="+",
+        default=None,
+        help="PCE degree(s) to search, e.g. --degree 2 or --degree 2 3 4. "
+             "Overrides surrogate.degree in the yaml.",
+    )
+    parser.add_argument(
+        "--q_norm",
+        type=float,
+        default=None,
+        help="PCE q-norm truncation. Overrides surrogate.q_norm in the yaml.",
     )
     return parser.parse_args()
 
@@ -134,6 +165,9 @@ def main():
     exp.apply_sampling_overrides(
         train={"size": args.train_size, "method": args.train_method, "seed": args.train_seed},
         val={"size": args.val_size, "method": args.val_method, "seed": args.val_seed},
+    )
+    exp.apply_surrogate_overrides(
+        n_init=args.n_init, degree=args.degree, q_norm=args.q_norm,
     )
     print(exp.describe())
 

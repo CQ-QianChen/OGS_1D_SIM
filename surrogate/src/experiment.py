@@ -103,6 +103,30 @@ def manifest_path_for(target_file):
     return Path(str(target_file) + _MANIFEST_SUFFIX)
 
 
+def _tp_label(results_root, entry, specs, train):
+    """The 'TP' cell: "{fitted}/{available}" — points actually fitted over the
+    number in the training file, e.g. "80/100" for a run capped with --n_init.
+
+    n_init only appears in the registry specs for engines trained after that
+    flag existed; for older ones read the engine's own manifest, and if that is
+    unavailable too, assume every point was used.
+    """
+    size = train.get("size")
+    n_init = specs.get("n_init")
+    if n_init is None:
+        manifest = Path(results_root) / entry.get("dir", "") / "engine.pkl.manifest.json"
+        if manifest.is_file():
+            try:
+                n_init = json.loads(manifest.read_text()).get("n_init")
+            except (OSError, json.JSONDecodeError):
+                n_init = None
+    if n_init is None:
+        n_init = size
+    if size is None and n_init is None:
+        return "?"
+    return f"{n_init}/{size}"
+
+
 def render_engine_index(results_root, registry, setup_label):
     """Render the human-readable engines.txt table for one setup from its registry.
 
@@ -112,7 +136,7 @@ def render_engine_index(results_root, registry, setup_label):
     results_root = Path(results_root)
     entries = sorted(registry.get("engines", {}).values(),
                      key=lambda e: e.get("version", 0))
-    header = (f"{'Ver':<5}{'Dir':<12}{'QoI':<10}{'Nodes':>6}{'TP':>7}  "
+    header = (f"{'Ver':<5}{'Dir':<12}{'QoI':<10}{'Nodes':>6}{'TP':>10}  "
               f"{'Type':<6}{'Reg':<18}{'q':>5}{'Deg':>8}  "
               f"{'Transform':<14}{'Sample':<18}{'Created':<20}")
     lines = [
@@ -131,10 +155,16 @@ def render_engine_index(results_root, registry, setup_label):
         tr = s.get("train", {})
         method, seed = tr.get("method"), tr.get("seed")
         sample = f"{method} seed{seed}" if method else "unknown"
+        # TP is "fitted/available": n_init points actually used out of the
+        # training file's size. Without both numbers a capped run (80 of 100)
+        # is indistinguishable from an uncapped one. n_init is absent from
+        # specs for engines trained before that flag existed, so fall back to
+        # the engine's own manifest, then to "all points used".
+        tp = _tp_label(results_root, e, s, tr)
         lines.append(
             f"v{e.get('version', '?'):<4}{e.get('dir', '?'):<12}"
             f"{str(s.get('output_qoi', '?')):<10}{str(s.get('n_nodes', '?')):>6}"
-            f"{str(tr.get('size', '?')):>7}  "
+            f"{tp:>10}  "
             f"{str(s.get('type', '?')):<6}{str(s.get('reg_method', '') or '-'):<18}"
             f"{str(s.get('q_norm', '?')):>5}{deg_str:>8}  "
             f"{transform_str:<14}"
@@ -327,6 +357,26 @@ class Experiment:
             node = sampling.get(key) or {}
             node.update(given)
             sampling[key] = node
+
+    def apply_surrogate_overrides(self, **overrides):
+        """Merge CLI-supplied surrogate settings on top of whatever the yaml
+        already has, only overriding the keys actually given (a None value
+        means "not passed on the CLI", not "clear this field").
+
+        Same contract as apply_sampling_overrides, one level up: this edits
+        the in-memory config only - the yaml file on disk is never written.
+        Because these keys feed surrogate_specs(), overriding one changes the
+        fingerprint, so a flag-driven run lands in its own engine_v{N}/ rather
+        than overwriting the engine the yaml alone would have produced.
+
+        Args:
+            **overrides : subset of {n_init, q_norm, degree, t_interest}
+        """
+        given = {k: v for k, v in overrides.items() if v is not None}
+        if not given:
+            return
+        node = self.raw.setdefault("surrogate", {})
+        node.update(given)
 
     @property
     def cleanup(self):
@@ -577,8 +627,35 @@ class Experiment:
         else:
             data = {}
         data.setdefault("engines", {})
-        data.setdefault("next_version", 1)
+        # next_version is intentionally NOT stored: it is derived from the
+        # registry and the directory listing on every load (see _next_version).
+        # A stored counter only ever climbs, so deleting engine_v3 and training
+        # again produced v1, v2, v4 - a gap with no meaning. Deriving it means
+        # a deleted number is handed out again.
+        data.pop("next_version", None)
         return data
+
+    def _next_version(self, registry):
+        """Lowest version number not currently taken, checking BOTH the registry
+        and the directories on disk.
+
+        Disk matters as well as the registry: a crashed run can leave an
+        engine_v{N}/ dir that was never registered, and reusing that number
+        would overwrite it. Taking the lowest free number fills gaps left by
+        deleted engines instead of counting past them.
+        """
+        used = {e.get("version") for e in registry.get("engines", {}).values()}
+        root = self.surrogate_results_root
+        if root.is_dir():
+            for d in root.glob("engine_v*"):
+                if d.is_dir():
+                    suffix = d.name[len("engine_v"):]
+                    if suffix.isdigit():
+                        used.add(int(suffix))
+        n = 1
+        while n in used:
+            n += 1
+        return n
 
     def _save_registry(self, data):
         self.surrogate_results_root.mkdir(parents=True, exist_ok=True)
@@ -620,9 +697,14 @@ class Experiment:
         registry = self._load_registry()
         entry = self._find_registry_entry(registry)
         if entry is not None:
+            self._reserved_version = entry["version"]
             return self.surrogate_results_root / entry["dir"]
 
-        return self.surrogate_results_root / f"engine_v{registry['next_version']}"
+        # Remember the number handed out: training creates this directory, so
+        # re-deriving it afterwards would see it as taken and pick the next one,
+        # registering a different number than the one on disk.
+        self._reserved_version = self._next_version(registry)
+        return self.surrogate_results_root / f"engine_v{self._reserved_version}"
 
     def register_engine_dir(self):
         """Persist this config's engine_v{N}/ entry in the registry.
@@ -635,7 +717,11 @@ class Experiment:
         if self._find_registry_entry(registry) is not None:
             return  # already registered (e.g. re-run after partial failure)
 
-        version = registry["next_version"]
+        # Prefer the number resolve_engine_dir() already handed out and trained
+        # into; only derive a fresh one if register is somehow called first.
+        version = getattr(self, "_reserved_version", None)
+        if version is None:
+            version = self._next_version(registry)
         dirname = f"engine_v{version}"
         registry["engines"][self.surrogate_fingerprint()] = {
             "version": version,
@@ -645,7 +731,6 @@ class Experiment:
             "created": datetime.now().isoformat(timespec="seconds"),
             "specs": self.surrogate_specs(),
         }
-        registry["next_version"] = version + 1
         self._save_registry(registry)
         self.write_engine_index(registry)
 

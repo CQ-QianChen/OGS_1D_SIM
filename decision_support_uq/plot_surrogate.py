@@ -10,7 +10,14 @@ back from the engine's own engine.pkl.manifest.json.
 Usage (from inside decision_support_uq/, same convention as the sampling
 and model boxes' .sh scripts):
 
-    python plot_surrogate.py --config ./uq_configs/uq_config_Case1_....yaml
+    python plot_surrogate.py --config ./input/uq_config_case1_....yaml \
+        --what_to_plot scatter sobol --scatter_t 100000
+
+--config is the only required flag. Same rule as the other boxes: the YAML
+says what the study is (which engine, which validation file), the FLAGS say
+what this run does (which plots, at which times). Any flag left out falls
+back to the yaml, and flags never write to the yaml - they are merged onto an
+in-memory copy of it.
 """
 import argparse
 import sys
@@ -37,6 +44,48 @@ def parse_args():
         type=str,
         required=True,
         help="Path to the uq_config_{case}.yaml file.",
+    )
+    parser.add_argument(
+        "--case",
+        type=int,
+        default=None,
+        help="Case number to plot, as printed by list_engines.py. Must be given "
+             "with --engine; together they override surrogate_file in the yaml.",
+    )
+    parser.add_argument(
+        "--engine",
+        type=int,
+        default=None,
+        help="Engine version within that case (the 'v' number from "
+             "list_engines.py), e.g. --case 1 --engine 2.",
+    )
+    parser.add_argument(
+        "--what_to_plot",
+        nargs="+",
+        default=None,
+        help="Which plots to generate, e.g. --what_to_plot scatter sobol, or "
+             "--what_to_plot all for every plot. Overrides uq.what_to_plot.",
+    )
+    parser.add_argument(
+        "--n_samples",
+        type=int,
+        default=None,
+        help="Forward-UQ prior sample count. Overrides uq.n_samples in the yaml.",
+    )
+    parser.add_argument(
+        "--scatter_t",
+        type=float,
+        nargs="+",
+        default=None,
+        help="Time(s) in years to draw the scatter plot at, e.g. --scatter_t 50000 "
+             "or --scatter_t 50000 100000 1000000 for one PNG per time. "
+             "Overrides validation.scatter_t.",
+    )
+    parser.add_argument(
+        "--t_start",
+        type=float,
+        default=None,
+        help="Skip time steps before this in metrics. Overrides validation.t_start.",
     )
     return parser.parse_args()
 
@@ -95,6 +144,27 @@ def main():
     args = parse_args()
 
     cfg = UQConfig.load(args.config)
+    # Resolve --case/--engine to a path BEFORE anything reads surrogate_file.
+    # These are user-input errors with actionable messages, so report them
+    # plainly rather than dumping a traceback.
+    try:
+        cfg.select_engine(args.case, args.engine)
+    except (ValueError, FileNotFoundError) as exc:
+        sys.exit(f"error: {exc}")
+    # "all" is a valid what_to_plot, but nargs="+" always hands us a list -
+    # unwrap the single-element ["all"] so cfg.what_to_plot keeps its contract.
+    what_to_plot = args.what_to_plot
+    if what_to_plot == ["all"]:
+        what_to_plot = "all"
+    # nargs="+" always yields a list; unwrap a single value so scatter_t keeps
+    # the same scalar shape the yaml uses when only one time is asked for.
+    scatter_t = args.scatter_t
+    if isinstance(scatter_t, list) and len(scatter_t) == 1:
+        scatter_t = scatter_t[0]
+    cfg.apply_overrides(
+        uq={"what_to_plot": what_to_plot, "n_samples": args.n_samples},
+        validation={"scatter_t": scatter_t, "t_start": args.t_start},
+    )
     print(cfg.describe())
 
     reader = build_reader(cfg)

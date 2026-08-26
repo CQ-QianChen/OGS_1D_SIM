@@ -732,8 +732,11 @@ class SurrogateReader:
 
         Args:
             output_dir : str or Path or None — save location; defaults to engine dir.
-            t          : float or None — time (years) to plot; None falls back to
-                         plots.scatter_t in the yaml, then to the last time step.
+            t          : float, list of floats, or None — time(s) in years to plot.
+                         A list produces one PNG per time; the filename encodes the
+                         time (…_t100000.png), so they do not overwrite each other.
+                         None falls back to plots.scatter_t in the yaml, then to
+                         the last time step.
             show       : callable or None — called with each saved path to display
                          it inline (e.g. the template's _show); None = don't display.
 
@@ -746,11 +749,18 @@ class SurrogateReader:
             return []
         t = t if t is not None else self.plots.get("scatter_t")
         d = self._resolve_output_dir(output_dir)
-        return self._emit(_plots.plot_scatter(
-            self.valid_y, self.y_pred, self.metrics,
-            self.output_qoi, self.n_train, d,
-            t_values_array=self.t_values, scatter_t=t
-        ), show=show)
+
+        # One PNG per requested time. A bare float stays a single plot, so this
+        # is transparent to callers that pass one value (or none).
+        times = t if isinstance(t, (list, tuple)) else [t]
+        saved = []
+        for one_t in times:
+            saved += _plots.plot_scatter(
+                self.valid_y, self.y_pred, self.metrics,
+                self.output_qoi, self.n_train, d,
+                t_values_array=self.t_values, scatter_t=one_t
+            )
+        return self._emit(saved, show=show)
 
     def plot_timeseries(self, z_interest=None, output_dir=None, show=None):
         """

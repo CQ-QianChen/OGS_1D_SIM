@@ -40,8 +40,9 @@ surrogate:
   parallel: false
   t_interest: null                   # null -> all time steps
   n_init: null                       # "NTP": cap on training points actually
-                                      # used. null/omitted -> use ALL points
-                                      # in the training file.
+                                     # used, counted from the START of the
+                                     # training file. Overridden by --n_init
+                                     # in the .sh. null -> use ALL points.
   # Depths to train on. Prefer layer-boundary NAMES from the case's
   # geometry/rock_interface.yaml over raw numbers: they mean the same thing in
   # every case (the host rock is at -400 m here, -1000 m in Case3_Crystalline),

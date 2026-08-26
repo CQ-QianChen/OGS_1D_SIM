@@ -26,6 +26,10 @@ class UQConfig:
     name: str
     path: Path
     raw: dict
+    # Set by select_engine() when the engine was chosen as --case N --engine V,
+    # so describe() can show which pair produced the path. None when the yaml's
+    # own surrogate_file was used.
+    _selected_by_number: str | None = None
 
     @classmethod
     def load(cls, path):
@@ -49,12 +53,59 @@ class UQConfig:
             raw = yaml.safe_load(f) or {}
         return cls(name=p.stem, path=p, raw=raw)
 
+    def apply_overrides(self, uq=None, validation=None):
+        """Merge CLI-supplied settings on top of whatever the yaml already has,
+        only overriding the keys actually given (a None value means "not passed
+        on the CLI", not "clear this field").
+
+        Same contract as the surrogate box's Experiment.apply_sampling_overrides:
+        this edits the in-memory config only - the yaml file on disk is never
+        written. Nothing here feeds a fingerprint (this box does not train), so
+        an override just changes what gets plotted into the engine's directory.
+
+        Args:
+            uq         : dict subset of the uq: block to override, or None
+            validation : dict subset of the validation: block to override, or None
+        """
+        for key, overrides in (("uq", uq), ("validation", validation)):
+            given = {k: v for k, v in (overrides or {}).items() if v is not None}
+            if not given:
+                continue
+            node = self.raw.get(key) or {}
+            node.update(given)
+            self.raw[key] = node
+
     # ---- resolved paths ---------------------------------------------------- #
+    def select_engine(self, case_no, engine_no):
+        """Point this run at an engine by (case number, engine version) instead
+        of by path, resolving the pair through the same registry list_engines.py
+        prints. Sets surrogate_file in the in-memory config, so everything
+        downstream is unaware it was chosen by number.
+
+        Both numbers must be given together - a case with no engine is ambiguous,
+        and an engine with no case cannot be resolved. Does nothing if neither is.
+        """
+        if case_no is None and engine_no is None:
+            return
+        if case_no is None or engine_no is None:
+            raise ValueError(
+                "--case and --engine must be given together. "
+                "Run `python list_engines.py` to see the available pairs."
+            )
+        from list_engines import resolve
+        path, case_name = resolve(case_no, engine_no)
+        self.raw["surrogate_file"] = str(path)
+        self._selected_by_number = f"case {case_no} ({case_name}) engine v{engine_no}"
+
     @property
     def surrogate_file(self):
         """Path to the engine.pkl to load, resolved relative to this box's dir."""
         if "surrogate_file" not in self.raw:
-            raise KeyError(f"UQ config '{self.name}' is missing required key: 'surrogate_file'")
+            raise KeyError(
+                f"UQ config '{self.name}' is missing required key: 'surrogate_file'.\n"
+                f"Either set it in the yaml, or pass --case N --engine V "
+                f"(see `python list_engines.py`)."
+            )
         p = Path(self.raw["surrogate_file"])
         return p if p.is_absolute() else (BOX_DIR / p).resolve()
 
@@ -119,7 +170,9 @@ class UQConfig:
     def describe(self):
         lines = [
             f"UQ config  : {self.name}   ({self.path})",
-            f"Surrogate  : {self.surrogate_file}",
+            f"Surrogate  : {self.surrogate_file}"
+            + (f"   <- {self._selected_by_number}"
+               if self._selected_by_number else ""),
             f"Validation : {self.validation_file or '(none - forward_uq will be used)'}",
             f"UQ samples : {self.n_samples}  (sample_path={self.sample_path or 'generate'})",
             f"Plotting   : {self.what_to_plot}",
