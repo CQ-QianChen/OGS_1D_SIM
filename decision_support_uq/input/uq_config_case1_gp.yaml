@@ -1,0 +1,39 @@
+# ============================================================================
+# Config for the DECISION_SUPPORT_UQ box only - plotting/validation/UQ settings
+# for the GP engine. Paired with surrogate/input/surrogate_config_case1_gp.yaml
+# by name, but never reads it: everything about how the engine was trained
+# (case, qoi, z_interest, training size) is read back from the engine's own
+# engine.pkl.manifest.json, next to surrogate_file below.
+#
+# NOTHING here is GP-specific: a GP engine is read exactly like a PCE one. The
+# two uncertainty-quality plots in what_to_plot below work for both families -
+# they are simply far more informative for a GP, whose sigma is distance-based.
+#
+# Paths are relative to decision_support_uq/ (this box's own directory), the
+# working directory the .sh scripts in input/ run from.
+# ============================================================================
+
+# Fallback only: the paired .sh passes --case 1 --engine 4, which OVERRIDES this
+# line, so switching engines means editing the .sh, not this file. This path is
+# used only when plot_surrogate.py is run with --config and no --case/--engine.
+surrogate_file: ../output/Case1_Claystone_Lower-Saxony/surrogate_results/engine_v4/engine.pkl
+
+uq:
+  n_samples: 10000        # forward-UQ prior sample count, used only if sample_path is empty
+  sample_path: null       # optional: evaluate on a pre-drawn sample file instead of generating one
+  # uncertainty_calibration asks whether the surrogate's error bars are
+  # trustworthy - it works for PCE and GP alike.
+  what_to_plot: [scatter, timeseries, timeseries_grid, sobol, distribution,
+                 depth_profile, surrogate_uncertainty,
+                 uncertainty_calibration]
+
+validation:
+  # CHANGE: must match the --val_* run the GP was validated against.
+  # uncertainty_calibration needs this file; without it that plot skips itself.
+  validation_file: ../output/Case1_Claystone_Lower-Saxony/model_results/ensemble_results_with_sample_sobol_size20_seed21.h5
+  t_start: null            # skip early time steps in metrics; null -> all
+  scatter_t: 100000        # null -> last time step
+  dist_z: null
+  dist_t: null
+  profile_t: null
+  gif: {n_interp: 10, fps: 8}

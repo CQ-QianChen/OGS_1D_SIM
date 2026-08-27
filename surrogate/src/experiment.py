@@ -58,6 +58,10 @@ ENGINE_FILENAME   = "engine.pkl"
 REGISTRY_FILENAME = "engines.json"   # machine source of truth: config -> version
 INDEX_FILENAME    = "engines.txt"    # human-readable table rendered from the registry
 
+# GP-SPECIFIC: surrogate.type values that mean "Gaussian process" rather than PCE.
+# Used to pick the model class, the run-name tag, and the fingerprint keys.
+_GP_TYPES = {"GPE", "GPESkl", "GP", "GPEGPy", "GPy"}
+
 
 def _depth_sort_key(v):
     """Stable sort key for depths: numerics first (by value), symbolic names last
@@ -527,6 +531,22 @@ class Experiment:
         so changing either value in the yaml automatically produces a different folder
         name — no silent overwrites."""
         s = self.surrogate
+        # GP-SPECIFIC: q_norm/degree are PCE-only concepts. A GP run is tagged with
+        # its kernel + isotropy instead, so two GP runs that differ only by kernel
+        # still get distinct, readable labels.
+        if self.surrogate_type in _GP_TYPES:
+            kern = s.get("kernel", "Matern")
+            iso  = "iso" if s.get("isotropy", False) else "aniso"
+            # n_restarts/auto_select must appear here too: run_name is a SECONDARY
+            # resolution key in _find_registry_entry(), so two GP configs that share
+            # a run_name would resolve to each other's engine even though their
+            # fingerprints differ.
+            tag = f"_{kern}{iso}r{int(s.get('n_restarts', 10))}"
+            if s.get("auto_select", False):
+                tag += "auto"
+            if s.get("noisy", False):
+                tag += "noisy"
+            return tag
         q   = s.get("q_norm", 0.5)
         deg = s.get("degree", [5])
         if isinstance(deg, list):
@@ -547,6 +567,11 @@ class Experiment:
 
     @property
     def reg_method(self):
+        # GP-SPECIFIC: reg_method names the PCE coefficient solver; a GP has none.
+        # Return "" for GP types so a leftover `reg_method:` in the yaml cannot leak
+        # "FastARDExtended" into a GP run name or manifest.
+        if self.surrogate_type in _GP_TYPES:
+            return ""
         return self.surrogate.get("reg_method", "")
 
     @property
@@ -577,6 +602,33 @@ class Experiment:
 
         NOTE: the key order / contents here define surrogate_fingerprint(); changing
         them changes every fingerprint. Keep in sync with the surviving engines.json."""
+        # GP-SPECIFIC: a GP has no q_norm/degree/reg_method. Keeping those keys for
+        # GP runs would make two GPs differing only by kernel hash to the SAME
+        # fingerprint -> same engine_v{N} dir -> one silently overwriting the other.
+        # GP runs therefore carry their own keys. The PCE branch below is unchanged,
+        # so every existing PCE fingerprint (and trained engine) stays valid.
+        if self.surrogate_type in _GP_TYPES:
+            sg = self.surrogate
+            return {
+                "case": self.case,
+                "node_tag": self.node_tag,
+                "output_qoi": self.output_qoi,
+                "type": self.surrogate_type,
+                "kernel": sg.get("kernel", "Matern"),
+                "isotropy": sg.get("isotropy", False),
+                "auto_select": sg.get("auto_select", False),
+                "n_restarts": sg.get("n_restarts", 10),
+                "noisy": sg.get("noisy", False),
+                "nugget": sg.get("nugget", 1e-9),
+                "n_nodes": self.n_nodes,
+                "z_interest": sorted(self.z_interest, key=_depth_sort_key),
+                "t_interest": self.t_interest,
+                "transform": self.transform,
+                "n_init": self.n_init,
+                "train": {"size": self.train.size,
+                          "method": self.train.method,
+                          "seed": self.train.seed},
+            }
         return {
             "case": self.case,
             "node_tag": self.node_tag,
@@ -751,8 +803,41 @@ class Experiment:
 
     # ---- BVR option builders (lazy import - keeps stage 1 light) ---------- #
     def build_meta_model_opts(self):
-        from .bayesvalidrox import PCE
+        """Return a lambda that builds the (untrained) surrogate once `inputs` exists.
+
+        Dispatches on surrogate.type:
+          aPCE / PCE   -> PCE     (polynomial chaos: q_norm + degree + reg_method)
+          GPE / GPESkl -> GPESkl  (Gaussian process, scikit-learn backend)
+
+        Everything downstream (Engine, training, the decision_support_uq box) is
+        identical for both: they subclass MetaModel and expose the same
+        fit()/eval_metamodel() interface, and both return (mean, std).
+        """
         s = self.surrogate
+        stype = self.surrogate_type
+
+        # ---- GP branch (GP-SPECIFIC) ------------------------------------- #
+        if stype in _GP_TYPES:
+            if stype in ("GPEGPy", "GPy"):
+                raise ValueError(
+                    "surrogate.type: GPEGPy needs the 'GPy' package, which is not "
+                    "installed in this environment. Use type: GPE (the scikit-learn "
+                    "backend) instead, or install GPy."
+                )
+            from .bayesvalidrox import GPESkl
+            return lambda inputs: GPESkl(
+                input_obj=inputs,
+                meta_model_type="GPE",
+                kernel_type=s.get("kernel", "Matern"),
+                isotropy=s.get("isotropy", False),
+                auto_select=s.get("auto_select", False),
+                n_restarts=s.get("n_restarts", 10),
+                noisy=s.get("noisy", False),
+                nugget=s.get("nugget", 1e-9),
+            )
+
+        # ---- PCE branch (unchanged) -------------------------------------- #
+        from .bayesvalidrox import PCE
         return lambda inputs: PCE(
             input_obj=inputs,
             meta_model_type=s.get("type", "aPCE"),

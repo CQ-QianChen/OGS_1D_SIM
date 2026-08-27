@@ -1,0 +1,98 @@
+# ============================================================================
+# Config for the SURROGATE box - GAUSSIAN PROCESS (GP) variant of Case 1.
+#
+# Identical to the aPCE configs except for the `surrogate.type` line and the
+# GP-SPECIFIC block below. Everything downstream (engine registry, manifests,
+# the decision_support_uq box) reads a GP engine exactly like a PCE one, because
+# both expose the same fit()/eval_metamodel() interface and both return
+# (mean, std).
+#
+# Plotting/UQ settings live in a SEPARATE file read by decision_support_uq:
+#   decision_support_uq/input/uq_config_case1_gp.yaml
+#
+# The sampling and model boxes are run FIRST and separately; this file points at
+# the files they produced.
+# ============================================================================
+
+case: Case1_Claystone_Lower-Saxony   # -> output/Case1_Claystone_Lower-Saxony/
+qois: [I-129, I-129Flux]             # what the model box simulated
+node_tag: null                       # optional suffix on the surrogate output dir
+
+# ---- which model runs to train and validate on -----------------------------
+# Must match files the model box already wrote into
+#   output/{case}/model_results/ensemble_results_with_sample_{method}_size{N}_seed{S}.h5
+# The matching .sh script's --train_*/--val_* flags normally override these.
+sampling:
+  train: {size: 100, method: random, seed: 21}   # CHANGE: which training run to read
+  val:   {size: 20, method: sobol, seed: 21}     # CHANGE: null skips validation
+                                                 # NOTE: a validation set is what
+                                                 # enables the calibration plot.
+
+# ---- surrogate training ----------------------------------------------------
+surrogate:
+  output_qoi: I-129                  # CHANGE: which QoI to emulate (one of `qois`)
+
+  # ---- surrogate family ---------------------------------------------------
+  type: GPE                          # CHANGE: GPE = Gaussian process (scikit-learn)
+                                     #         aPCE = polynomial chaos
+                                     # This is a yaml-only setting on purpose:
+                                     # switching family is a different STUDY, so
+                                     # there is deliberately no --type flag.
+
+  # ---- GP-SPECIFIC options (ignored entirely when type: aPCE) -------------
+  # Each of these also has a CLI flag, so a .sh can sweep them without editing
+  # this file: --kernel / --isotropy / --n_restarts / --auto_select.
+  kernel: Matern                     # CHANGE: Matern | RBF | RQ
+                                     #   Matern = less smooth, usually the best
+                                     #            fit for physical data (default)
+                                     #   RBF    = very smooth; can be overconfident
+                                     #            between training points
+                                     #   RQ     = mixes several length scales
+  isotropy: false                    # CHANGE: false = one length scale PER parameter
+                                     #   (anisotropic; the fitted length scales then
+                                     #   double as free sensitivity information)
+                                     #   true = a single shared length scale: fewer
+                                     #   hyperparameters, noticeably faster
+  auto_select: false                 # CHANGE: true = fit RBF, Matern AND RQ and keep
+                                     #   whichever has the best marginal likelihood.
+                                     #   Costs ~3x the training time; `kernel` is
+                                     #   then ignored.
+  n_restarts: 10                     # CHANGE: restarts of the hyperparameter
+                                     #   optimiser (guards against bad local optima).
+                                     #   Lower (e.g. 3) is faster, slightly less
+                                     #   reliable. Cost scales linearly.
+  noisy: false                       # CHANGE: true adds a WhiteKernel so the GP fits
+                                     #   an observation-noise level. Use if the model
+                                     #   outputs are jittery rather than smooth.
+  nugget: 1.0e-9                     # CHANGE: constant added to the kernel diagonal
+                                     #   for numerical stability. Raise to ~1e-6 if
+                                     #   training reports ill-conditioned matrices.
+
+  # ---- PCE-ONLY options (ignored entirely when type: GPE) -----------------
+  # Kept here so switching `type` back to aPCE needs no other edit.
+  reg_method: FastARDExtended        # CHANGE (PCE only): FastARDExtended | OLS
+  q_norm: 0.5                        # CHANGE (PCE only): hyperbolic truncation norm
+  degree: [2]                        # CHANGE (PCE only): polynomial degree(s)
+
+  # ---- shared options ------------------------------------------------------
+  parallel: false                    # CHANGE: true parallelises across output nodes.
+                                     #   GP fits one model per (depth x time step),
+                                     #   so this matters more for GP than for PCE.
+  t_interest: null                   # null -> all time steps
+  n_init: null                       # "NTP": cap on training points actually used,
+                                     # counted from the START of the training file.
+                                     # Overridden by --n_init. null -> use ALL.
+
+  # Depths to train on. Prefer layer-boundary NAMES from the case's
+  # geometry/rock_interface.yaml over raw numbers: they mean the same thing in
+  # every case, and they are the physically interesting quantity.
+  #
+  # NOTE: never train at the source depth (inside the host rock): concentration
+  # there is imposed by the boundary condition and does not vary across samples,
+  # so nothing can be fitted to it - training will refuse.
+  #
+  # GP COST NOTE: a GP is fitted per (depth x time step). Adding depths multiplies
+  # training time linearly - start small and grow.
+  z_interest:
+    - Aptian_bottom       # = Host_rock_top, the upper boundary of the host rock
+    - Host_rock_bottom    # the lower boundary

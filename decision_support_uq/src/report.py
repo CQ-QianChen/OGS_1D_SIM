@@ -39,6 +39,7 @@ _PLOT_TITLES = [
     ("depth_profile_anim",     "Plume evolution (animated)"),
     ("depth_profile",          "Depth profile"),
     ("surrogate_uncertainty",  "Single-sample surrogate uncertainty"),
+    ("uncertainty_calibration", "Uncertainty calibration - are the error bars trustworthy?"),
 ]
 
 
@@ -266,7 +267,7 @@ _SECTIONS = [
     ("validation", "Surrogate validation",
      "How closely the surrogate reproduces the OGS model. These need a "
      "validation set: a second model run the surrogate never trained on.",
-     ("scatter", "distribution")),
+     ("scatter", "distribution", "uncertainty_calibration")),
     ("uq", "Forward uncertainty quantification",
      "What the surrogate predicts once its inputs are sampled - the spread of "
      "outcomes and which parameters drive them.",

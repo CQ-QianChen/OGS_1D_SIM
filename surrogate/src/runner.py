@@ -411,7 +411,10 @@ def train_surrogate(
         pooled_metrics = None
 
     # ADDED: build, print, and save structured training summary; _get_unique_path prevents overwriting
-    method_str   = f"{getattr(engine.meta_model, 'meta_model_type', 'PCE')} / {getattr(engine.meta_model, 'pce_reg_method', '')}"
+    # GP-SPECIFIC fallback: GP metamodels have no `pce_reg_method`; show the kernel.
+    _reg_str     = (getattr(engine.meta_model, 'pce_reg_method', '')
+                    or str(getattr(engine.meta_model, '_kernel_type', '') or ''))
+    method_str   = f"{getattr(engine.meta_model, 'meta_model_type', 'PCE')} / {_reg_str}"
     n_tp         = engine.exp_design.x.shape[0]
     lines        = _build_summary_lines(method_str, n_tp, t_elapsed, val_metrics, engine.out_names, pooled_metrics)
     if verbose:

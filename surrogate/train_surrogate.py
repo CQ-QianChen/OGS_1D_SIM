@@ -22,6 +22,13 @@ sampling_func's --sample_size/--sampling_method/--seed), how many of their
 points to use (--n_init), and which PCE settings to try (--degree/--q_norm).
 Any flag left out falls back to whatever the yaml already has.
 
+Two surrogate families are supported, chosen by `surrogate.type` in the yaml:
+aPCE (polynomial chaos, tuned with --degree/--q_norm) and GPE (a Gaussian
+process, tuned with --kernel/--isotropy/--n_restarts/--auto_select). Both
+produce an engine with the same interface, so the decision_support_uq box
+reads either without changes. `type` stays a yaml setting on purpose:
+swapping model family is a different study, not a per-run knob.
+
 Flags never write to the yaml: they are merged onto an in-memory copy of it.
 Because the merged values are what get fingerprinted, a flag-driven run lands
 in its own engine_v{N}/ and records what it actually ran in that engine's
@@ -106,6 +113,43 @@ def parse_args():
         default=None,
         help="PCE q-norm truncation. Overrides surrogate.q_norm in the yaml.",
     )
+    # GP-SPECIFIC run knobs. Same contract as --degree/--q_norm: the yaml says the
+    # study is a GP (surrogate.type: GPE), these say what THIS run tries. They are
+    # ignored by a PCE run. surrogate.type itself is deliberately NOT a flag -
+    # switching model family is a different study, so it belongs in the yaml.
+    parser.add_argument(
+        "--kernel",
+        choices=["Matern", "RBF", "RQ"],
+        default=None,
+        help="GP kernel. Matern = less smooth, usually best for physical data; "
+             "RBF = very smooth; RQ = mixes length scales. "
+             "Overrides surrogate.kernel in the yaml. GP runs only.",
+    )
+    parser.add_argument(
+        "--isotropy",
+        type=lambda v: str(v).lower() in ("1", "true", "yes"),
+        default=None,
+        metavar="BOOL",
+        help="GP kernel isotropy: true = one shared length scale (faster), "
+             "false = one per parameter (anisotropic, also gives free sensitivity "
+             "info). Overrides surrogate.isotropy. GP runs only.",
+    )
+    parser.add_argument(
+        "--n_restarts",
+        type=int,
+        default=None,
+        help="GP hyperparameter-optimiser restarts (higher = more reliable, "
+             "linearly slower). Overrides surrogate.n_restarts. GP runs only.",
+    )
+    parser.add_argument(
+        "--auto_select",
+        type=lambda v: str(v).lower() in ("1", "true", "yes"),
+        default=None,
+        metavar="BOOL",
+        help="GP: train RBF, Matern AND RQ and keep the best by marginal "
+             "likelihood (~3x the training time; --kernel is then ignored). "
+             "Overrides surrogate.auto_select. GP runs only.",
+    )
     return parser.parse_args()
 
 
@@ -141,9 +185,12 @@ def train(exp):
         "run_name": exp.run_name,
         "output_qoi": exp.output_qoi,
         "type": exp.surrogate_type,
-        "reg_method": exp.reg_method,
-        "q_norm": exp.q_norm,
-        "degree": exp.degree,
+        # surrogate_specs() already branches PCE vs GP, so the manifest records
+        # whichever set of knobs actually defined this engine.
+        **{k: v for k, v in exp.surrogate_specs().items()
+           if k in ("reg_method", "q_norm", "degree",
+                    "kernel", "isotropy", "auto_select", "n_restarts",
+                    "noisy", "nugget")},
         "n_nodes": exp.n_nodes,
         "z_interest": exp.z_interest,
         "t_interest": exp.t_interest,
@@ -168,6 +215,9 @@ def main():
     )
     exp.apply_surrogate_overrides(
         n_init=args.n_init, degree=args.degree, q_norm=args.q_norm,
+        # GP-SPECIFIC (ignored unless surrogate.type is a GP type)
+        kernel=args.kernel, isotropy=args.isotropy,
+        n_restarts=args.n_restarts, auto_select=args.auto_select,
     )
     print(exp.describe())
 

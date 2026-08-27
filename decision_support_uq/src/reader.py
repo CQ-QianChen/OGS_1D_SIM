@@ -191,7 +191,11 @@ class SurrogateReader:
 
         # --- read everything that is stored on the engine object ---
         self.meta_model_type = getattr(self.engine.meta_model, 'meta_model_type', 'PCE')
-        self.reg_method      = getattr(self.engine.meta_model, 'pce_reg_method', '')
+        # GP-SPECIFIC fallback: a GP metamodel has no `pce_reg_method`. Report its
+        # kernel instead, so summaries read "GPE / Matern" not "GPE / ".
+        self.reg_method      = (getattr(self.engine.meta_model, 'pce_reg_method', '')
+                                or str(getattr(self.engine.meta_model,
+                                               '_kernel_type', '') or ''))
         self.n_train         = self.engine.exp_design.x.shape[0]
         # After engine.fit(), x_values is moved from exp_design.y to exp_design.x_values.
         # Try both locations; warn if neither has it (old engine pkl may lack x_values).
@@ -993,6 +997,37 @@ class SurrogateReader:
             qoi_unit=self.qoi_unit
         ), show=show)
 
+    def _t_start_idx(self):
+        """Leading time steps to skip, derived from self.t_start (a time VALUE)."""
+        if self.t_start is None or self.t_values is None:
+            return 0
+        return int(np.searchsorted(np.asarray(self.t_values), self.t_start))
+
+    def plot_uncertainty_calibration(self, z_interest=None, output_dir=None, show=None):
+        """Observed vs nominal coverage of the surrogate's error bars.
+
+        Works for PCE and GP alike. ~68% of true values should fall inside +-1 sigma
+        and ~95% inside +-2 sigma; points below the diagonal mean the surrogate is
+        overconfident. This is the objective test of whether the error bars - and so
+        every uncertainty band in the other plots - can be believed.
+
+        Needs validation data (skips itself without it).
+
+        Returns:
+            list of Path - saved PNG file paths.
+        """
+        self._check_plots_available()
+        self._require_prediction()
+        if self.valid_y is None:
+            print("  plot_uncertainty_calibration: no validation data - skipped.")
+            return []
+        z = self._z_for_plot(z_interest)
+        d = self._resolve_output_dir(output_dir)
+        return self._emit(_plots.plot_uncertainty_calibration(
+            self.valid_y, self.y_pred, self.y_std, self.output_qoi,
+            self.n_train, d, z_interest=z, t_start_idx=self._t_start_idx()
+        ), show=show)
+
     # ------------------------------------------------------------------ #
     #  Run-all orchestration                                               #
     # ------------------------------------------------------------------ #
@@ -1035,6 +1070,9 @@ class SurrogateReader:
         # self.plot_depth_profile_gif(output_dir=d, show=show)
         print("\nGenerating Plot 6: surrogate uncertainty for one sample...")
         self.plot_surrogate_uncertainty(output_dir=d, show=show)
+        # Uncertainty-quality plots: valid for PCE and GP, most informative for GP.
+        print("\nGenerating Plot 7: uncertainty calibration...")
+        self.plot_uncertainty_calibration(output_dir=d, show=show)
 
         print("\nBuilding HTML report...")
         report_path = self.build_report(output_dir=d)

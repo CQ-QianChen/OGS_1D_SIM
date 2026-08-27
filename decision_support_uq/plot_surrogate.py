@@ -182,6 +182,8 @@ def main():
             "depth_profile": reader.plot_depth_profile,
             "depth_profile_gif": reader.plot_depth_profile_gif,
             "surrogate_uncertainty": reader.plot_surrogate_uncertainty,
+            # Uncertainty-quality plot: valid for PCE and GP engines alike.
+            "uncertainty_calibration": reader.plot_uncertainty_calibration,
         }
         if reader.valid_y is not None:
             reader.save_metrics(output_dir=out_dir)
