@@ -125,7 +125,39 @@ def build_reader(cfg: UQConfig) -> SurrogateReader:
         "gif": cfg.gif,
     }
 
+    # Which model run to validate against is a property of the ENGINE, not of this
+    # box: the surrogate box already chose it via --val_*, and records it in the
+    # manifest. Prefer that, so an engine is always scored against the same data it
+    # was trained to be checked on. The yaml still wins if it names a file, but a
+    # disagreement is worth saying out loud - naming a different file here is how an
+    # engine ends up scored on points it was trained on (a Sobol validation set is a
+    # SUBSET of a larger Sobol training set with the same seed, which scores a
+    # perfect R^2 that means nothing).
+    # cfg.validation_file is a read-only property, so resolve into a local.
     validation_file = cfg.validation_file
+    validated_on = reader.manifest.get("validated_on")
+    if validated_on is None and validation_file is None:
+        # Engine trained before the manifest recorded its validation run. Nothing
+        # to fall back to, so say why rather than silently doing forward UQ.
+        print("  note: this engine's manifest does not record a validation run "
+              "(trained before that was added).\n"
+              "        Set validation.validation_file in the uq config to score it, "
+              "or retrain to have it recorded automatically.")
+    if validated_on is not None:
+        manifest_val = Path(validated_on)
+        if validation_file is None:
+            if manifest_val.exists():
+                validation_file = manifest_val
+                print(f"  validation set (from the engine's manifest): {manifest_val.name}")
+            else:
+                print(f"  note: the engine was validated on {manifest_val.name}, "
+                      f"which is missing - falling back to forward UQ.")
+        elif validation_file.resolve() != manifest_val.resolve():
+            print(f"  WARNING: this engine was validated on {manifest_val.name}, but "
+                  f"the uq config names {validation_file.name}.\n"
+                  f"           Using the config's file. If it overlaps the training "
+                  f"design the metrics will be optimistic.")
+
     if validation_file is not None and validation_file.exists():
         reader.load_validation(str(validation_file), t_start=cfg.t_start)
     elif cfg.sample_path is not None and cfg.sample_path.exists():
@@ -182,8 +214,6 @@ def main():
             "depth_profile": reader.plot_depth_profile,
             "depth_profile_gif": reader.plot_depth_profile_gif,
             "surrogate_uncertainty": reader.plot_surrogate_uncertainty,
-            # Uncertainty-quality plot: valid for PCE and GP engines alike.
-            "uncertainty_calibration": reader.plot_uncertainty_calibration,
         }
         if reader.valid_y is not None:
             reader.save_metrics(output_dir=out_dir)

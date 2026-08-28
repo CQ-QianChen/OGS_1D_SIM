@@ -213,6 +213,15 @@ def train(exp):
                   "method": exp.train.method,
                   "seed": exp.train.seed},
         "trained_on": str(exp.training_path),
+        # Record the validation set too, so the decision_support_uq box can read
+        # back WHICH model run this engine was validated against instead of being
+        # told again in its own yaml. Pointing that box at a different file is how
+        # an engine ends up scored on data it was trained on.
+        "val": ({"size": exp.val.size,
+                 "method": exp.val.method,
+                 "seed": exp.val.seed} if exp.val is not None else None),
+        "validated_on": (str(exp.validation_path)
+                         if exp.validation_path is not None else None),
     })
     exp.write_engine_index()
     print(f"\nSurrogate saved -> {exp.engine_path}")

@@ -6,8 +6,7 @@
 # engine.pkl.manifest.json, next to surrogate_file below.
 #
 # NOTHING here is family-specific: a GP, a PCE and a PCE+GP hybrid engine are
-# all read identically. uncertainty_calibration in what_to_plot below works for
-# any of them - it asks whether the engine's error bars can be trusted.
+# all read identically.
 #
 # Paths are relative to decision_support_uq/ (this box's own directory), the
 # working directory the .sh scripts in input/ run from.
@@ -22,16 +21,17 @@ surrogate_file: ../output/Case1_Claystone_Lower-Saxony/surrogate_results/engine_
 uq:
   n_samples: 10000        # forward-UQ prior sample count, used only if sample_path is empty
   sample_path: null       # optional: evaluate on a pre-drawn sample file instead of generating one
-  # uncertainty_calibration asks whether the surrogate's error bars are
-  # trustworthy - it works for PCE and GP alike.
   what_to_plot: [scatter, timeseries, timeseries_grid, sobol, distribution,
-                 depth_profile, surrogate_uncertainty,
-                 uncertainty_calibration]
+                 depth_profile, surrogate_uncertainty]
 
 validation:
-  # CHANGE: must match the --val_* run the GP was validated against.
-  # uncertainty_calibration needs this file; without it that plot skips itself.
-  validation_file: ../output/Case1_Claystone_Lower-Saxony/model_results/ensemble_results_with_sample_sobol_size20_seed21.h5
+  # null -> use whichever validation run the ENGINE was trained against, read
+  # from its manifest. That is almost always what you want: it keeps the
+  # metrics matched to the --val_* the surrogate box was given.
+  # Set a path here only to score against a DIFFERENT run, and make sure it
+  # does not overlap the training design - a Sobol set is a subset of a
+  # larger Sobol set with the same seed, and scores a meaningless R2 of 1.
+  validation_file: null
   t_start: null            # skip early time steps in metrics; null -> all
   scatter_t: 100000        # null -> last time step
   dist_z: null

@@ -7,7 +7,6 @@ Functions:
     plot_sobol_heatmap         – Sobol sensitivity index heatmap over time
     plot_distribution          – histogram of concentration across samples at a single (z, t) point
     plot_surrogate_uncertainty – surrogate mean ± std for a single input sample over time
-    plot_uncertainty_calibration – observed vs nominal coverage of the error bars
 """
 
 from pathlib import Path
@@ -1083,95 +1082,3 @@ def plot_surrogate_uncertainty(y_mean, y_std, t_values_array, z_interest,
         plt.close(fig)
         saved.append(path)
     return saved
-
-
-# --------------------------------------------------------------------------- #
-#  Uncertainty-quality plots (work for BOTH PCE and GP)                        #
-#                                                                              #
-#  Both surrogate families return (mean, std) from eval_metamodel(), so both    #
-#  plots below run unchanged for either. They are most INTERESTING for a GP:    #
-#  a GP's sigma is distance-based, so it grows away from the training design,   #
-#  while a PCE's sigma comes from coefficient uncertainty and stays flatter.    #
-# --------------------------------------------------------------------------- #
-def plot_uncertainty_calibration(valid_y, y_pred, y_std, output_qoi, n_init,
-                                 output_dir, z_interest=None, t_start_idx=0):
-    """Are the surrogate's error bars trustworthy?
-
-    For a well-calibrated surrogate ~68% of true values fall within +-1 sigma of
-    the prediction and ~95% within +-2 sigma. This plots observed coverage against
-    those nominal levels, pooled over all validation samples and time steps.
-
-    Points BELOW the diagonal = overconfident (sigma too small: the surrogate
-    claims more precision than it has). ABOVE = underconfident (sigma too wide).
-    This is the objective test of whether the uncertainty bands in the other
-    plots can be believed, and it works for PCE and GP alike.
-
-    Args:
-        valid_y     : dict of true values,     {z_key: (n_samples, n_t)}
-        y_pred      : dict of predicted means, same shape
-        y_std       : dict of predicted stds,  same shape
-        output_qoi  : str, e.g. 'I-129'
-        n_init      : int, training points (used in the filename)
-        output_dir  : Path, directory where the PNG is saved
-        z_interest  : list of depths to include; None -> all keys in y_pred
-        t_start_idx : skip this many leading time steps (dead early steps)
-
-    Returns:
-        list of Path: saved file paths
-    """
-    _reset_rcparams()
-    keys = [_get_key(z) for z in z_interest] if z_interest is not None \
-        else list(y_pred.keys())
-    keys = [k for k in keys if k in y_pred and k in valid_y and k in y_std]
-    if not keys:
-        print("  plot_uncertainty_calibration: no matching depths - skipped.")
-        return []
-
-    levels = np.array([0.50, 0.68, 0.80, 0.90, 0.95, 0.99])
-    from scipy.stats import norm
-    mults = norm.ppf(0.5 + levels / 2.0)     # two-sided normal multipliers
-
-    fig, ax = plt.subplots(figsize=(7, 6.5))
-    all_obs = []
-    for k in keys:
-        t = np.asarray(valid_y[k])[:, t_start_idx:]
-        p = np.asarray(y_pred[k])[:, t_start_idx:]
-        s = np.asarray(y_std[k])[:, t_start_idx:]
-        good = np.isfinite(t) & np.isfinite(p) & np.isfinite(s) & (s > 0)
-        if not good.any():
-            continue
-        err = np.abs(t[good] - p[good]) / s[good]        # |z-score| per point
-        obs = [(err <= m).mean() for m in mults]
-        all_obs.append(obs)
-        ax.plot(levels, obs, marker='o', ms=4, lw=1, alpha=0.45,
-                label=_display_name(k) if len(keys) <= 8 else None)
-
-    if not all_obs:
-        plt.close(fig)
-        print("  plot_uncertainty_calibration: no finite sigma>0 - skipped.")
-        return []
-
-    mean_obs = np.mean(all_obs, axis=0)
-    ax.plot(levels, mean_obs, color='crimson', lw=2.5, marker='s', ms=6,
-            label='mean over depths', zorder=5)
-    ax.plot([0, 1], [0, 1], 'k--', lw=1.2, label='perfect calibration')
-    ax.set_xlabel("Nominal coverage (expected fraction inside the interval)")
-    ax.set_ylabel("Observed coverage (actual fraction inside)")
-    ax.set_title(f"Uncertainty calibration - {output_qoi} ({n_init} TP)\n"
-                 "below diagonal = overconfident, above = underconfident")
-    ax.set_xlim(0.45, 1.0)
-    ax.set_ylim(0, 1.02)
-    ax.grid(True, alpha=0.3)
-    ax.legend(fontsize=8, loc='lower right')
-    plt.tight_layout()
-
-    path = Path(output_dir) / f"uncertainty_calibration_{output_qoi}_{n_init}TP.png"
-    plt.savefig(path, dpi=150, bbox_inches='tight')
-    plt.close(fig)
-
-    # The headline numbers are often more useful than the figure itself.
-    i68 = int(np.argmin(np.abs(levels - 0.68)))
-    i95 = int(np.argmin(np.abs(levels - 0.95)))
-    print(f"  Calibration: observed {mean_obs[i68]*100:.1f}% inside +-1sigma "
-          f"(expected 68%), {mean_obs[i95]*100:.1f}% inside +-2sigma (expected 95%)")
-    return [path]

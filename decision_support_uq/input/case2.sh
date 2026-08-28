@@ -23,7 +23,7 @@ CASE=2
 ENGINE=1
 
 # ---- which plots to generate ----------------------------------------------
-WHAT_TO_PLOT="scatter timeseries timeseries_grid sobol distribution depth_profile surrogate_uncertainty uncertainty_calibration"
+WHAT_TO_PLOT="scatter timeseries timeseries_grid sobol distribution depth_profile surrogate_uncertainty"
 
 # ---- forward-UQ prior sample count (used when no validation file is set) ---
 N_SAMPLES=10000
@@ -53,10 +53,6 @@ python plot_surrogate.py \
 #   depth_profile           concentration vs depth
 #   depth_profile_gif       the depth profile, animated
 #   surrogate_uncertainty   mean +- std over time for one input sample
-#   uncertainty_calibration observed vs nominal coverage of the error bars:
-#                           ~68% of true values should fall inside +-1 sigma and
-#                           ~95% inside +-2 sigma. Below the diagonal = the
-#                           engine is overconfident. Needs a validation file.
 #
 # SCATTER_T accepts several times for one plot each, e.g. SCATTER_T="5e4 1e5 1e6"
 # ============================================================================
