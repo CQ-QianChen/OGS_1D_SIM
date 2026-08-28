@@ -900,6 +900,11 @@ class Experiment:
         )
 
     def build_exp_design_opts(self, training_path):
+        """ 
+        Create an experimental design object that holds the sampling method and size. 
+        If training_path is provided, the sampling method is "user", otherwise it is "sobol".
+        Currently not used in the workflow. Kept for future flexibility.
+        """
         from .bayesvalidrox import ExpDesigns
         return lambda inputs: ExpDesigns(
             input_object=inputs,
