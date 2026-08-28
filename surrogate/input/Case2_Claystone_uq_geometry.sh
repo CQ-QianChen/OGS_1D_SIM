@@ -22,15 +22,11 @@
 CONFIG=./input/surrogate_config_Case2_Claystone_uq_geometry.yaml
 
 # ---- shared: which model runs to train/validate on (picks the .h5 by name) --
-TRAIN_SIZE=100
-TRAIN_METHOD=sobol
-TRAIN_SEED=21
-VAL_SIZE=20
-VAL_METHOD=random
-VAL_SEED=21
+TRAINING_DATA="ensemble_results_with_sample_sobol_size100_seed21.h5"
+VALIDATION_DATA="ensemble_results_with_sample_random_size20_seed21.h5"
 
 # ---- shared: how many of those training points to actually fit -------------
-# Counted from the START of the training file. Set equal to TRAIN_SIZE for all.
+# Counted from the START of the training file. Set empty or null for all.
 N_INIT=100
 
 # ---- surrogate family: aPCE | GPE | PCE_GPE --------------------------------
@@ -51,12 +47,8 @@ AUTO_SELECT=false   # true = try all three kernels, keep the best (~3x cost)
 # ============================================================================
 python train_surrogate.py \
     --config "$CONFIG" \
-    --train_size "$TRAIN_SIZE" \
-    --train_method "$TRAIN_METHOD" \
-    --train_seed "$TRAIN_SEED" \
-    --val_size "$VAL_SIZE" \
-    --val_method "$VAL_METHOD" \
-    --val_seed "$VAL_SEED" \
+    --training_data "$TRAINING_DATA" \
+    --validation_data "$VALIDATION_DATA" \
     --n_init "$N_INIT" \
     --type "$TYPE" \
     --degree $DEGREE \

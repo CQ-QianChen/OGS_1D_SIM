@@ -20,17 +20,14 @@ case: Case1_Claystone_Lower-Saxony   # -> output/Case1_Claystone_Lower-Saxony/
 qois: [I-129, I-129Flux]             # what the model box simulated
 node_tag: null                       # optional suffix on the surrogate output dir
 
-# ---- which model runs to train and validate on -----------------------------
-# Must match files the model box already wrote into
-#   output/{case}/model_results/ensemble_results_with_sample_{method}_size{N}_seed{S}.h5
-# Fallbacks only: run_case.sh passes --train_*/--val_* explicitly.
-sampling:
-  train: {size: 100, method: random, seed: 21}
-  val: {size: 20, method: sobol, seed: 21}   # null skips validation entirely
+# ---- data files to train and validate on (inside output/{case}/model_results/)
+training_data: ensemble_results_with_sample_sobol_size500_seed21.h5
+validation_data: ensemble_results_with_sample_random_size100_seed21.h5   # null skips validation entirely
 
 # ---- surrogate training ----------------------------------------------------
 surrogate:
   output_qoi: I-129                  # which QoI to build the surrogate for
+  n_init: 400                        # cap on training points used (null -> use ALL points in training_data)
 
   # ---- surrogate family ----------------------------------------------------
   # Fallback only - run_case.sh passes --type. aPCE = polynomial chaos,
@@ -68,12 +65,6 @@ surrogate:
                                      #   ~1e-6 on ill-conditioned-matrix errors.
 
   # ---- shared options ------------------------------------------------------
-  n_init: null                       # "NTP": cap on training points actually
-                                     # used, counted from the START of the
-                                     # training file. e.g. --train_size 100
-                                     # with n_init 80 opens the 100-sample
-                                     # file and fits on its first 80 rows.
-                                     # null/omitted -> use ALL points in it.
   parallel: True                     # parallelise across output nodes. Matters
                                      # more for GP: it fits one model per
                                      # (depth x time step).

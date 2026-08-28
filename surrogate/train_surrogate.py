@@ -60,48 +60,23 @@ def parse_args():
         help="Path to the surrogate_config_{case}.yaml file.",
     )
     parser.add_argument(
-        "--train_size",
-        type=int,
+        "--training_data",
+        type=str,
         default=None,
-        help="Training sample count. Overrides sampling.train.size in the yaml.",
+        help="Training dataset .h5 filename or path (under model_results/). Overrides training_data in the yaml.",
     )
     parser.add_argument(
-        "--train_method",
-        choices=["random", "sobol", "latin_hypercube"],
+        "--validation_data",
+        type=str,
         default=None,
-        help="Training sampling method. Overrides sampling.train.method in the yaml.",
-    )
-    parser.add_argument(
-        "--train_seed",
-        type=int,
-        default=None,
-        help="Training random seed. Overrides sampling.train.seed in the yaml.",
-    )
-    parser.add_argument(
-        "--val_size",
-        type=int,
-        default=None,
-        help="Validation sample count. Overrides sampling.val.size in the yaml.",
-    )
-    parser.add_argument(
-        "--val_method",
-        choices=["random", "sobol", "latin_hypercube"],
-        default=None,
-        help="Validation sampling method. Overrides sampling.val.method in the yaml.",
-    )
-    parser.add_argument(
-        "--val_seed",
-        type=int,
-        default=None,
-        help="Validation random seed. Overrides sampling.val.seed in the yaml.",
+        help="Validation dataset .h5 filename or path (under model_results/). Overrides validation_data in the yaml.",
     )
     parser.add_argument(
         "--n_init",
         type=int,
         default=None,
         help="Training points actually used, capped from the training file "
-             "(e.g. --train_size 100 --n_init 80 fits on the first 80 of the "
-             "100 samples). Overrides surrogate.n_init in the yaml.",
+             "(e.g. --n_init 400 fits on the first 400 samples). Overrides surrogate.n_init in the yaml.",
     )
     parser.add_argument(
         "--degree",
@@ -210,17 +185,11 @@ def train(exp):
         "z_interest": exp.z_interest,
         "t_interest": exp.t_interest,
         "n_init": exp.n_init,
-        "train": {"size": exp.train.size,
-                  "method": exp.train.method,
-                  "seed": exp.train.seed},
         "trained_on": str(exp.training_path),
         # Record the validation set too, so the decision_support_uq box can read
         # back WHICH model run this engine was validated against instead of being
         # told again in its own yaml. Pointing that box at a different file is how
         # an engine ends up scored on data it was trained on.
-        "val": ({"size": exp.val.size,
-                 "method": exp.val.method,
-                 "seed": exp.val.seed} if exp.val is not None else None),
         "validated_on": (str(exp.validation_path)
                          if exp.validation_path is not None else None),
     })
@@ -233,9 +202,9 @@ def main():
     args = parse_args()
 
     exp = Experiment.load(args.config)
-    exp.apply_sampling_overrides(
-        train={"size": args.train_size, "method": args.train_method, "seed": args.train_seed},
-        val={"size": args.val_size, "method": args.val_method, "seed": args.val_seed},
+    exp.apply_data_overrides(
+        training_data=args.training_data,
+        validation_data=args.validation_data,
     )
     exp.apply_surrogate_overrides(
         type=args.type,

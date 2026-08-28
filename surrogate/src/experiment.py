@@ -200,8 +200,10 @@ def read_manifest(target_file):
 # --------------------------------------------------------------------------- #
 @dataclass(frozen=True)
 class SampleSet:
-    """One sampling design (size + method + seed) and its canonical filenames.
+    """WARNING: NO LONGER USED. Legacy helper for reconstructing filenames from {size, method, seed}.
+    Direct dataset filenames (training_data / validation_data) are now preferred in the config.
 
+    One sampling design (size + method + seed) and its canonical filenames.
     The names must match what the sampling and model boxes actually write:
         sampling box -> sample_{method}_size{N}_seed{S}.h5
         model box    -> ensemble_results_with_{sample stem}.h5
@@ -327,6 +329,7 @@ class Experiment:
 
     # ---- sampling --------------------------------------------------------- #
     def _sample_set(self, which):
+        """WARNING: NO LONGER USED. Legacy helper for parsing sampling block."""
         node = (self.raw.get("sampling") or {}).get(which)
         if node is None:
             return None
@@ -336,6 +339,7 @@ class Experiment:
 
     @property
     def train(self):
+        """WARNING: NO LONGER USED. Kept for legacy compatibility."""
         ts = self._sample_set("train")
         if ts is None:
             raise KeyError(f"Experiment '{self.name}' requires sampling.train")
@@ -343,19 +347,12 @@ class Experiment:
 
     @property
     def val(self):
-        """The validation SampleSet, or None if sampling.val is null/absent."""
+        """WARNING: NO LONGER USED. Kept for legacy compatibility."""
         return self._sample_set("val")
 
     def apply_sampling_overrides(self, train=None, val=None):
-        """Merge CLI-supplied train/val sampling settings on top of whatever
-        the yaml already has, only overriding the keys actually given (a
-        None value means "not passed on the CLI", not "clear this field").
-        Mirrors sampling_func.build_sample_config()'s CLI-onto-yaml merge:
-        the yaml stays the base, the CLI layers specific overrides on top.
-
-        Args:
-            train : dict subset of {size, method, seed} to override, or None
-            val   : dict subset of {size, method, seed} to override, or None
+        """WARNING: NO LONGER USED. Legacy helper for CLI sampling flags.
+        Prefer apply_data_overrides() instead.
         """
         sampling = self.raw.setdefault("sampling", {})
         for key, overrides in (("train", train), ("val", val)):
@@ -365,6 +362,13 @@ class Experiment:
             node = sampling.get(key) or {}
             node.update(given)
             sampling[key] = node
+
+    def apply_data_overrides(self, training_data=None, validation_data=None):
+        """Override training_data and/or validation_data filenames in memory."""
+        if training_data is not None:
+            self.raw["training_data"] = str(training_data)
+        if validation_data is not None:
+            self.raw["validation_data"] = str(validation_data)
 
     def apply_surrogate_overrides(self, **overrides):
         """Merge CLI-supplied surrogate settings on top of whatever the yaml
@@ -378,7 +382,7 @@ class Experiment:
         than overwriting the engine the yaml alone would have produced.
 
         Args:
-            **overrides : subset of {n_init, q_norm, degree, t_interest}
+            **overrides : subset of {n_init, q_norm, degree, t_interest, ...}
         """
         given = {k: v for k, v in overrides.items() if v is not None}
         if not given:
@@ -411,10 +415,22 @@ class Experiment:
 
     @property
     def training_path(self):
+        """Path to the .h5 training dataset in model_results/."""
+        val = self.raw.get("training_data") or self.raw.get("training_path")
+        if val is not None:
+            p = Path(val)
+            return p if p.is_absolute() else self.model_results_dir / p.name
+        # Legacy fallback to sampling.train
         return self.model_results_dir / self.train.filename
 
     @property
     def validation_path(self):
+        """Path to the .h5 validation dataset in model_results/, or None if skipped."""
+        val = self.raw.get("validation_data") or self.raw.get("validation_path")
+        if val is not None:
+            p = Path(val)
+            return p if p.is_absolute() else self.model_results_dir / p.name
+        # Legacy fallback to sampling.val
         return None if self.val is None else self.model_results_dir / self.val.filename
 
     # ---- scratch dirs for the parallel OGS runs (kept at original defaults) #
@@ -523,11 +539,16 @@ class Experiment:
 
     @property
     def n_init(self):
-        """"NTP" - training points actually used, capped from the training
-        file. null/omitted in the yaml -> use every point in the training
-        file (self.train.size), same as the previous unconfigurable default."""
+        """"NTP" - training points actually used, capped from the training file.
+        null/omitted in the yaml -> defaults to None (use all available points in the training file).
+        """
         n = self.surrogate.get("n_init")
-        return self.train.size if n is None else int(n)
+        if n is not None:
+            return int(n)
+        try:
+            return self.train.size
+        except Exception:
+            return None
 
     @property
     def _q_tag(self):
@@ -605,8 +626,9 @@ class Experiment:
         This is NO LONGER the folder name (engines now live in short engine_v{N}/ dirs);
         it is kept as a human-readable label stored in the manifest and the per-setup
         index, and as a secondary key for resolving legacy engines (see resolve_engine_dir)."""
+        tp_tag = f"{self.n_init}TP" if self.n_init is not None else "allTP"
         base = (f"{self.surrogate_type}{'_' + self.reg_method if self.reg_method else ''}"
-                f"_{self.output_qoi}_{self.n_nodes}N_{self.n_init}TP")
+                f"_{self.output_qoi}_{self.n_nodes}N_{tp_tag}")
         return base + self._q_tag + self._transform_tag
 
     def surrogate_specs(self):
@@ -615,11 +637,7 @@ class Experiment:
 
         NOTE: the key order / contents here define surrogate_fingerprint(); changing
         them changes every fingerprint. Keep in sync with the surviving engines.json."""
-        # GP-SPECIFIC: a GP has no q_norm/degree/reg_method. Keeping those keys for
-        # GP runs would make two GPs differing only by kernel hash to the SAME
-        # fingerprint -> same engine_v{N} dir -> one silently overwriting the other.
-        # GP runs therefore carry their own keys. The PCE branch below is unchanged,
-        # so every existing PCE fingerprint (and trained engine) stays valid.
+        # GP-SPECIFIC: a GP has no q_norm/degree/reg_method.
         if self.surrogate_type in _GP_TYPES:
             sg = self.surrogate
             return {
@@ -638,9 +656,7 @@ class Experiment:
                 "t_interest": self.t_interest,
                 "transform": self.transform,
                 "n_init": self.n_init,
-                "train": {"size": self.train.size,
-                          "method": self.train.method,
-                          "seed": self.train.seed},
+                "training_data": self.training_path.name,
             }
         # HYBRID: fingerprint on both families' knobs.
         if self.surrogate_type in _PCEGP_TYPES:
@@ -660,9 +676,7 @@ class Experiment:
                 "t_interest": self.t_interest,
                 "transform": self.transform,
                 "n_init": self.n_init,
-                "train": {"size": self.train.size,
-                          "method": self.train.method,
-                          "seed": self.train.seed},
+                "training_data": self.training_path.name,
             }
         return {
             "case": self.case,
@@ -677,9 +691,7 @@ class Experiment:
             "t_interest": self.t_interest,
             "transform": self.transform,
             "n_init": self.n_init,
-            "train": {"size": self.train.size,
-                      "method": self.train.method,
-                      "seed": self.train.seed},
+            "training_data": self.training_path.name,
         }
 
     def surrogate_fingerprint(self):
@@ -1006,21 +1018,28 @@ class Experiment:
 
     # ---- human-readable plan --------------------------------------------- #
     def describe(self):
-        val = self.val
+        try:
+            train_rel = self.training_path.relative_to(self.workflow_dir)
+        except Exception:
+            train_rel = self.training_path
+        n_init_str = f" (n_init={self.n_init})" if self.n_init is not None else ""
         lines = [
             f"Experiment : {self.name}   ({self.path})",
             f"Case       : {self.case}   qois={self.qois}",
-            f"Train      : {self.train.size} {self.train.method} seed={self.train.seed}"
-            f"  -> {self.training_path.relative_to(self.workflow_dir)}",
+            f"Train      : {self.training_path.name}{n_init_str}  -> {train_rel}",
         ]
-        if val is not None:
-            lines.append(
-                f"Validation : {val.size} {val.method} seed={val.seed}"
-                f"  -> {self.validation_path.relative_to(self.workflow_dir)}"
-            )
+        if self.validation_path is not None:
+            try:
+                val_rel = self.validation_path.relative_to(self.workflow_dir)
+            except Exception:
+                val_rel = self.validation_path
+            lines.append(f"Validation : {self.validation_path.name}  -> {val_rel}")
         else:
             lines.append("Validation : (none)")
-        engine_rel = self.engine_path.relative_to(self.workflow_dir)
+        try:
+            engine_rel = self.engine_path.relative_to(self.workflow_dir)
+        except Exception:
+            engine_rel = self.engine_path
         status = "exists" if self.engine_path.exists() else "not trained yet"
         lines += [
             f"Surrogate  : {self.run_name}",
