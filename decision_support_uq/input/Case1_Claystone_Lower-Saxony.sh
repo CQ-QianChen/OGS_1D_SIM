@@ -1,7 +1,7 @@
 #!/bin/bash
 # ============================================================================
 # Case 1 - plot a trained surrogate.  Run from inside decision_support_uq/:
-#     cd decision_support_uq && bash ./input/case1.sh
+#     cd decision_support_uq && bash ./input/Case1_Claystone_Lower-Saxony.sh
 #
 # WHICH ENGINE?  set ENGINE to the v-number you want to plot. List them with
 #     python list_engines.py
@@ -16,7 +16,7 @@
 # backslashes or line continuations.
 # ============================================================================
 
-CONFIG=./input/uq_config_case1.yaml
+CONFIG=./input/uq_config_Case1_Claystone_Lower-Saxony.yaml
 
 # ---- which engine to plot (see: python list_engines.py) --------------------
 CASE=1

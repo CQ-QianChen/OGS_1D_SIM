@@ -1,7 +1,7 @@
 #!/bin/bash
 # ============================================================================
 # Case 1 - train a surrogate.  Run from inside surrogate/:
-#     cd surrogate && bash ./input/case1.sh
+#     cd surrogate && bash ./input/Case1_Claystone_Lower-Saxony.sh
 #
 # HOW TO SWITCH SURROGATE FAMILY
 #   change TYPE below to:  aPCE | GPE | PCE_GPE      (that is the only edit)
@@ -19,7 +19,7 @@
 # backslashes or line continuations.
 # ============================================================================
 
-CONFIG=./input/surrogate_config_case1.yaml
+CONFIG=./input/surrogate_config_Case1_Claystone_Lower-Saxony.yaml
 
 # ---- shared: which model runs to train/validate on (picks the .h5 by name) --
 TRAIN_SIZE=1000

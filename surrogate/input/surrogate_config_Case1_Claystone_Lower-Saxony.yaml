@@ -10,7 +10,7 @@
 # surrogate.type feeds the engine fingerprint - neither overwrites the other.
 #
 # Plotting/UQ settings live in a SEPARATE file read by the decision_support_uq
-# box:  decision_support_uq/input/uq_config_case1.yaml
+# box:  decision_support_uq/input/uq_config_Case1_Claystone_Lower-Saxony.yaml
 #
 # The sampling and model boxes are run FIRST and separately; this file points
 # at the files they produced.
