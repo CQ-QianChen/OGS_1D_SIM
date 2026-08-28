@@ -1,0 +1,96 @@
+# ============================================================================
+# Config for the SURROGATE box - Case 2. ONE config per case, covering BOTH
+# surrogate families: the family is not what makes a study, the case / QoI /
+# depths are. Pick the family per run with the .sh:
+#
+#     ./input/run_case.sh case2 pce
+#     ./input/run_case.sh case2 gp
+#
+# The two land in separate engine_v{N}/ dirs automatically, because
+# surrogate.type feeds the engine fingerprint - neither overwrites the other.
+#
+# Plotting/UQ settings live in a SEPARATE file read by the decision_support_uq
+# box:  decision_support_uq/input/uq_config_case2.yaml
+#
+# The sampling and model boxes are run FIRST and separately; this file points
+# at the files they produced.
+# ============================================================================
+
+case: Case2_Claystone_uq_geometry    # -> output/Case2_Claystone_uq_geometry/
+qois: [I-129, I-129Flux]             # what the model box simulated
+node_tag: null                       # optional suffix on the surrogate output dir
+
+# ---- which model runs to train and validate on -----------------------------
+# Must match files the model box already wrote into
+#   output/{case}/model_results/ensemble_results_with_sample_{method}_size{N}_seed{S}.h5
+# Fallbacks only: run_case.sh passes --train_*/--val_* explicitly.
+sampling:
+  train: {size: 100, method: sobol, seed: 21}
+  val: {size: 20, method: random, seed: 21}   # null skips validation entirely
+
+# ---- surrogate training ----------------------------------------------------
+surrogate:
+  output_qoi: I-129                  # which QoI to build the surrogate for
+
+  # ---- surrogate family ----------------------------------------------------
+  # Fallback only - run_case.sh passes --type. aPCE = polynomial chaos,
+  # GPE = Gaussian process (scikit-learn backend).
+  type: aPCE
+
+  # ---- PCE-ONLY options (ignored entirely when type: GPE) -------------------
+  reg_method: FastARDExtended        # FastARDExtended | OLS
+  q_norm: 0.5                        # hyperbolic truncation norm (--q_norm)
+  degree: [2]                        # polynomial degree(s) to search (--degree)
+
+  # ---- GP-ONLY options (ignored entirely when type: aPCE) ------------------
+  # Each has a matching CLI flag, so run_case.sh can sweep them without editing
+  # this file: --kernel / --isotropy / --n_restarts / --auto_select.
+  kernel: Matern                     # Matern | RBF | RQ
+                                     #   Matern = less smooth, usually the best
+                                     #            fit for physical data
+                                     #   RBF    = very smooth; can be
+                                     #            overconfident between points
+                                     #   RQ     = mixes several length scales
+  isotropy: false                    # false = one length scale PER parameter
+                                     #   (anisotropic; the fitted length scales
+                                     #   then double as sensitivity information)
+                                     #   true  = one shared scale, faster
+  auto_select: false                 # true = fit RBF, Matern AND RQ and keep the
+                                     #   best by marginal likelihood. ~3x the
+                                     #   training time; `kernel` is then ignored.
+  n_restarts: 10                     # restarts of the hyperparameter optimiser
+                                     #   (guards against bad local optima).
+                                     #   Lower (e.g. 3) is faster. Linear cost.
+  noisy: false                       # true adds a WhiteKernel so the GP fits an
+                                     #   observation-noise level. Use if outputs
+                                     #   are jittery rather than smooth.
+  nugget: 1.0e-9                     # kernel-diagonal regularisation. Raise to
+                                     #   ~1e-6 on ill-conditioned-matrix errors.
+
+  # ---- shared options ------------------------------------------------------
+  n_init: null                       # "NTP": cap on training points actually
+                                     # used, counted from the START of the
+                                     # training file. e.g. --train_size 100
+                                     # with n_init 80 opens the 100-sample
+                                     # file and fits on its first 80 rows.
+                                     # null/omitted -> use ALL points in it.
+  parallel: True                     # parallelise across output nodes. Matters
+                                     # more for GP: it fits one model per
+                                     # (depth x time step).
+  t_interest: null                   # null -> all time steps
+
+  # Depths to train on. Prefer layer-boundary NAMES from the case's
+  # geometry/rock_interface.yaml over raw numbers: they mean the same thing in
+  # every case (the host rock is at -400 m here, -1000 m in Case3_Crystalline),
+  # and they are the physically interesting quantity - how much leaves the host
+  # rock across each of its boundaries.
+  #
+  # NOTE: never train at the source depth (inside the host rock).
+  # Concentration there is imposed by the boundary condition, so it does not vary
+  # across samples and nothing can be fitted to it - training will refuse.
+  #
+  # GP COST NOTE: a GP is fitted per (depth x time step), so adding depths
+  # multiplies GP training time linearly. PCE is far less sensitive to this.
+  z_interest:
+    - Host_rock_top        # the upper boundary of the host rock
+    - Host_rock_bottom     # the lower boundary

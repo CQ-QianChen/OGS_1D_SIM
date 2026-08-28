@@ -62,6 +62,10 @@ INDEX_FILENAME    = "engines.txt"    # human-readable table rendered from the re
 # Used to pick the model class, the run-name tag, and the fingerprint keys.
 _GP_TYPES = {"GPE", "GPESkl", "GP", "GPEGPy", "GPy"}
 
+# HYBRID: PCE de-trends, a GP is fitted to the PCE's residuals. Takes knobs from
+# BOTH families, so it gets its own branch everywhere _GP_TYPES is consulted.
+_PCEGP_TYPES = {"PCE_GPE", "PCEGPR", "PCE_GPR", "PCEGP"}
+
 
 def _depth_sort_key(v):
     """Stable sort key for depths: numerics first (by value), symbolic names last
@@ -547,6 +551,15 @@ class Experiment:
             if s.get("noisy", False):
                 tag += "noisy"
             return tag
+        # HYBRID: carries both families' knobs, so the tag must show both.
+        if self.surrogate_type in _PCEGP_TYPES:
+            deg = s.get("degree", [2])
+            deg_str = "-".join(str(d) for d in deg) if isinstance(deg, list) else str(int(deg))
+            q_str = str(float(s.get("q_norm", 0.5))).replace(".", "")
+            tag = f"_q{q_str}d{deg_str}_{s.get('kernel', 'Matern')}"
+            if s.get("auto_select", False):
+                tag += "auto"
+            return tag
         q   = s.get("q_norm", 0.5)
         deg = s.get("degree", [5])
         if isinstance(deg, list):
@@ -620,6 +633,28 @@ class Experiment:
                 "n_restarts": sg.get("n_restarts", 10),
                 "noisy": sg.get("noisy", False),
                 "nugget": sg.get("nugget", 1e-9),
+                "n_nodes": self.n_nodes,
+                "z_interest": sorted(self.z_interest, key=_depth_sort_key),
+                "t_interest": self.t_interest,
+                "transform": self.transform,
+                "n_init": self.n_init,
+                "train": {"size": self.train.size,
+                          "method": self.train.method,
+                          "seed": self.train.seed},
+            }
+        # HYBRID: fingerprint on both families' knobs.
+        if self.surrogate_type in _PCEGP_TYPES:
+            sg = self.surrogate
+            return {
+                "case": self.case,
+                "node_tag": self.node_tag,
+                "output_qoi": self.output_qoi,
+                "type": self.surrogate_type,
+                "reg_method": self.reg_method,
+                "q_norm": self.q_norm,
+                "degree": self.degree,
+                "kernel": sg.get("kernel", "Matern"),
+                "auto_select": sg.get("auto_select", False),
                 "n_nodes": self.n_nodes,
                 "z_interest": sorted(self.z_interest, key=_depth_sort_key),
                 "t_interest": self.t_interest,
@@ -834,6 +869,24 @@ class Experiment:
                 n_restarts=s.get("n_restarts", 10),
                 noisy=s.get("noisy", False),
                 nugget=s.get("nugget", 1e-9),
+            )
+
+        # ---- PCE+GP hybrid branch ---------------------------------------- #
+        # The PCE captures the global trend; the GP is fitted to what the PCE
+        # got wrong. Uses knobs from both families. NOTE: PCEGPR takes a scalar
+        # pce_deg (no adaptive degree search), so a list degree takes its max.
+        if stype in _PCEGP_TYPES:
+            from .bayesvalidrox import PCEGPR
+            deg = s.get("degree", [2])
+            deg = max(deg) if isinstance(deg, (list, tuple)) else int(deg)
+            return lambda inputs: PCEGPR(
+                input_obj=inputs,
+                meta_model_type="PCE_GPR",
+                pce_reg_method=s.get("reg_method", "FastARDExtended"),
+                pce_deg=deg,
+                pce_q_norm=s.get("q_norm", 0.5),
+                kernel_type=s.get("kernel", "Matern"),
+                auto_select=s.get("auto_select", False),
             )
 
         # ---- PCE branch (unchanged) -------------------------------------- #
