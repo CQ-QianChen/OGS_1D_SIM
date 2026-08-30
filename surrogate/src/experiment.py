@@ -627,7 +627,10 @@ class Experiment:
             "n_bootstrap_itrs": 1,
             "input_transform": "user",
         }
-        return {**defaults, **pce_dict}
+        res = {**defaults, **pce_dict}
+        if res.get("dim_red_method") in (False, None):
+            res["dim_red_method"] = "no"
+        return res
 
     @property
     def gp_options(self):
@@ -658,7 +661,10 @@ class Experiment:
         if "kernel" in gp_dict and "kernel_type" not in gp_dict:
             gp_dict["kernel_type"] = gp_dict["kernel"]
 
-        return {**defaults, **gp_dict}
+        res = {**defaults, **gp_dict}
+        if res.get("dim_red_method") in (False, None):
+            res["dim_red_method"] = "no"
+        return res
 
     @property
     def pce_gpe_options(self):

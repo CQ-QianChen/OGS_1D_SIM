@@ -24,7 +24,7 @@ surrogate:
   # ---- 1. Family selection & Shared Settings -------------------------------
   type: pce                          # pce | gpe | gpe_torch | pce_gpe
   output_qoi: I-129                  # which QoI to build the surrogate for
-  n_init: 400                        # cap on training points used (null -> use ALL points in training_data)
+  n_init: 500                        # cap on training points used (null -> use ALL points in training_data)
   parallel: true                     # parallelise across output nodes (depths x time steps)
   t_interest: null                   # null -> all time steps
   transform: null                    # output transform: null | div_by_max | standardize | minmax
@@ -39,7 +39,7 @@ surrogate:
   pce_opts:
     type: aPCE                       # aPCE (arbitrary polynomial chaos) | PCE (classical) [default: aPCE]
     reg_method: FastARDExtended      # Regression solver: FastARDExtended | FastARD | OLS | BRR | ARD | LARS | BCS | VBL | EBL [default: OLS]
-    q_norm: 1.0                      # Hyperbolic truncation norm [default: 1.0]
+    q_norm: 0.5                      # Hyperbolic truncation norm [default: 1.0]
     degree: [2, 3, 4]                # Polynomial degree(s) to search [default: [1]]
     dim_red_method: no               # Output dimensionality reduction: no | pca [default: no]
     bootstrap_method: fast           # fast | normal [default: fast]
@@ -49,11 +49,11 @@ surrogate:
   # ---- 3. Gaussian Process Emulator (GP / GPE) Options ---------------------
   # Used when type: gpe or gpe_torch (and for the GP residual component of type: pce_gpe)
   gp_opts:
-    kernel_type: Matern              # Kernel type: Matern | RBF | RQ [default: RBF]
+    kernel_type: RBF              # Kernel type: Matern | RBF | RQ [default: RBF]
     isotropy: false                  # false = one length scale PER parameter (anisotropic) [default: false]
     auto_select: false               # true = fit RBF, Matern & RQ and select best by marginal likelihood [default: false]
     n_restarts: 10                   # Restarts of hyperparameter optimizer [default: 10]
-    noisy: false                     # true = add WhiteKernel for observation noise [default: false] (always true for pce_gpe)
+    noisy: True                     # true = add WhiteKernel for observation noise [default: false] (always true for pce_gpe)
     nugget: 1.0e-9                   # Kernel-diagonal jitter regularization [default: 1.0e-9]
     normalize_x_method: norm         # Input normalization: norm | standard | none [default: norm]
     transform_y_method: norm         # Output normalization: norm | standard | none [default: norm]
