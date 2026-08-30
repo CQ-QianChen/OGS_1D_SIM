@@ -79,56 +79,56 @@ def parse_args():
              "(e.g. --n_init 400 fits on the first 400 samples). Overrides surrogate.n_init in the yaml.",
     )
     parser.add_argument(
+        "--type",
+        type=str,
+        default=None,
+        help="Surrogate family: 'pce', 'gpe', 'gpe_torch', 'pce_gpe'. "
+             "Overrides surrogate.type in the yaml.",
+    )
+    # PCE options
+    parser.add_argument(
         "--degree",
         type=int,
         nargs="+",
         default=None,
         help="PCE degree(s) to search, e.g. --degree 2 or --degree 2 3 4. "
-             "Overrides surrogate.degree in the yaml.",
+             "Overrides surrogate.pce.degree in the yaml.",
     )
     parser.add_argument(
         "--q_norm",
         type=float,
         default=None,
-        help="PCE q-norm truncation. Overrides surrogate.q_norm in the yaml.",
+        help="PCE q-norm truncation. Overrides surrogate.pce.q_norm in the yaml.",
     )
     parser.add_argument(
-        "--type",
-        choices=["aPCE", "PCE", "GPE", "PCE_GPE"],
+        "--reg_method",
+        type=str,
         default=None,
-        help="Surrogate family: aPCE = polynomial chaos, GPE = Gaussian process "
-             "(scikit-learn), PCE_GPE = hybrid (a PCE de-trends, a GP fits its "
-             "residuals). Overrides surrogate.type in the yaml. One config per "
-             "case holds the fallbacks for both, so the same yaml trains either "
-             "family; the two land in separate engine_v{N} dirs because type feeds "
-             "the fingerprint.",
+        help="PCE regression method solver (e.g. FastARDExtended, FastARD, OLS).",
     )
-    # Family-specific run knobs. Same contract as --degree/--q_norm: the yaml holds
-    # fallbacks for both families, these say what THIS run tries. GP flags are
-    # ignored by a PCE run and vice versa.
+    # GP options
     parser.add_argument(
         "--kernel",
+        "--kernel_type",
+        dest="kernel_type",
         choices=["Matern", "RBF", "RQ"],
         default=None,
-        help="GP kernel. Matern = less smooth, usually best for physical data; "
-             "RBF = very smooth; RQ = mixes length scales. "
-             "Overrides surrogate.kernel in the yaml. GP runs only.",
+        help="GP kernel: Matern | RBF | RQ. Overrides surrogate.gp.kernel_type in the yaml.",
     )
     parser.add_argument(
         "--isotropy",
         type=lambda v: str(v).lower() in ("1", "true", "yes"),
         default=None,
         metavar="BOOL",
-        help="GP kernel isotropy: true = one shared length scale (faster), "
-             "false = one per parameter (anisotropic, also gives free sensitivity "
-             "info). Overrides surrogate.isotropy. GP runs only.",
+        help="GP kernel isotropy: true = one shared length scale, "
+             "false = one per parameter (anisotropic). Overrides surrogate.gp.isotropy.",
     )
     parser.add_argument(
         "--n_restarts",
         type=int,
         default=None,
         help="GP hyperparameter-optimiser restarts (higher = more reliable, "
-             "linearly slower). Overrides surrogate.n_restarts. GP runs only.",
+             "linearly slower). Overrides surrogate.gp.n_restarts.",
     )
     parser.add_argument(
         "--auto_select",
@@ -136,8 +136,19 @@ def parse_args():
         default=None,
         metavar="BOOL",
         help="GP: train RBF, Matern AND RQ and keep the best by marginal "
-             "likelihood (~3x the training time; --kernel is then ignored). "
-             "Overrides surrogate.auto_select. GP runs only.",
+             "likelihood (~3x the training time). Overrides surrogate.gp.auto_select.",
+    )
+    parser.add_argument(
+        "--normalize_x_method",
+        type=str,
+        default=None,
+        help="Input normalization method: 'norm', 'standard', 'none'.",
+    )
+    parser.add_argument(
+        "--dim_red_method",
+        type=str,
+        default=None,
+        help="Dimensionality reduction method: 'no', 'pca'.",
     )
     return parser.parse_args()
 
@@ -166,8 +177,7 @@ def train(exp):
         verbose=True,
     )
 
-    # Only now that engine.pkl exists do we record it: a crashed run must not
-    # leave a ghost entry in engines.json.
+    # Only now that engine.pkl exists do we record it
     exp.register_engine_dir()
     exp.write_manifest(exp.engine_path, stage="surrogate", extra={
         "kind": "engine",
@@ -175,21 +185,12 @@ def train(exp):
         "run_name": exp.run_name,
         "output_qoi": exp.output_qoi,
         "type": exp.surrogate_type,
-        # surrogate_specs() already branches PCE vs GP, so the manifest records
-        # whichever set of knobs actually defined this engine.
-        **{k: v for k, v in exp.surrogate_specs().items()
-           if k in ("reg_method", "q_norm", "degree",
-                    "kernel", "isotropy", "auto_select", "n_restarts",
-                    "noisy", "nugget")},
+        "specs": exp.surrogate_specs(),
         "n_nodes": exp.n_nodes,
         "z_interest": exp.z_interest,
         "t_interest": exp.t_interest,
         "n_init": exp.n_init,
         "trained_on": str(exp.training_path),
-        # Record the validation set too, so the decision_support_uq box can read
-        # back WHICH model run this engine was validated against instead of being
-        # told again in its own yaml. Pointing that box at a different file is how
-        # an engine ends up scored on data it was trained on.
         "validated_on": (str(exp.validation_path)
                          if exp.validation_path is not None else None),
     })
@@ -208,10 +209,16 @@ def main():
     )
     exp.apply_surrogate_overrides(
         type=args.type,
-        n_init=args.n_init, degree=args.degree, q_norm=args.q_norm,
-        # GP-SPECIFIC (ignored unless surrogate.type is a GP type)
-        kernel=args.kernel, isotropy=args.isotropy,
-        n_restarts=args.n_restarts, auto_select=args.auto_select,
+        n_init=args.n_init,
+        degree=args.degree,
+        q_norm=args.q_norm,
+        reg_method=args.reg_method,
+        kernel_type=args.kernel_type,
+        isotropy=args.isotropy,
+        n_restarts=args.n_restarts,
+        auto_select=args.auto_select,
+        normalize_x_method=args.normalize_x_method,
+        dim_red_method=args.dim_red_method,
     )
     print(exp.describe())
 
