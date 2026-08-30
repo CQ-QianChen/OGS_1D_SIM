@@ -27,7 +27,7 @@ surrogate:
   n_init: 100                        # cap on training points used (null -> use ALL points in training_data)
   parallel: true                     # parallelise across output nodes (depths x time steps)
   t_interest: null                   # null -> all time steps
-  transform: null                    # optional output transform (null | "log" | ...)
+  transform: null                    # output transform: null | div_by_max | standardize | minmax
 
   # Depths to train on: specific numeric z values (e.g. -400.0) or rock layer boundaries
   z_interest:
