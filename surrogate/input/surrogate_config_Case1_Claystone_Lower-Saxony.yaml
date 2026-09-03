@@ -1,96 +1,62 @@
 # ============================================================================
-# Config for the SURROGATE box - Case 1. ONE config per case, covering BOTH
-# surrogate families: the family is not what makes a study, the case / QoI /
-# depths are. Pick the family per run with the .sh:
+# Config for the SURROGATE box - Case 1.
 #
-#     ./input/run_case.sh case1 pce
-#     ./input/run_case.sh case1 gp
+# Supported surrogate types:
+#   - pce       : Polynomial Chaos Expansion (aPCE / PCE)
+#   - gpe       : Gaussian Process Regression (Scikit-Learn backend)
+#   - gpe_torch : Gaussian Process Regression (PyTorch backend, falls back to gpe if unavailable)
+#   - pce_gpe   : Hybrid (PCE de-trend + GP residual)
 #
-# The two land in separate engine_v{N}/ dirs automatically, because
-# surrogate.type feeds the engine fingerprint - neither overwrites the other.
-#
-# Plotting/UQ settings live in a SEPARATE file read by the decision_support_uq
-# box:  decision_support_uq/input/uq_config_Case1_Claystone_Lower-Saxony.yaml
-#
-# The sampling and model boxes are run FIRST and separately; this file points
-# at the files they produced.
+# Hyperparameters for each family are configured in their respective
+# sub-dictionaries ('pce' and 'gp'). If any entry is omitted, default values
+# are automatically applied.
 # ============================================================================
 
 case: Case1_Claystone_Lower-Saxony   # -> output/Case1_Claystone_Lower-Saxony/
-qois: [I-129, I-129Flux]             # what the model box simulated
 node_tag: null                       # optional suffix on the surrogate output dir
 
-# ---- which model runs to train and validate on -----------------------------
-# Must match files the model box already wrote into
-#   output/{case}/model_results/ensemble_results_with_sample_{method}_size{N}_seed{S}.h5
-# Fallbacks only: run_case.sh passes --train_*/--val_* explicitly.
-sampling:
-  train: {size: 100, method: random, seed: 21}
-  val: {size: 20, method: sobol, seed: 21}   # null skips validation entirely
+# ---- data files to train and validate on (inside output/{case}/model_results/)
+training_data: ensemble_results_with_sample_sobol_size500_seed21.h5
+validation_data: ensemble_results_with_sample_random_size100_seed21.h5   # null skips validation entirely
 
 # ---- surrogate training ----------------------------------------------------
 surrogate:
+  # ---- 1. Family selection & Shared Settings -------------------------------
+  type: pce                          # pce | gpe | gpe_torch | pce_gpe
   output_qoi: I-129                  # which QoI to build the surrogate for
-
-  # ---- surrogate family ----------------------------------------------------
-  # Fallback only - run_case.sh passes --type. aPCE = polynomial chaos,
-  # GPE = Gaussian process (scikit-learn backend).
-  type: aPCE
-
-  # ---- PCE-ONLY options (ignored entirely when type: GPE) -------------------
-  reg_method: FastARDExtended        # FastARDExtended | OLS
-  q_norm: 0.5                        # hyperbolic truncation norm (--q_norm)
-  degree: [2]                        # polynomial degree(s) to search (--degree)
-
-  # ---- GP-ONLY options (ignored entirely when type: aPCE) ------------------
-  # Each has a matching CLI flag, so run_case.sh can sweep them without editing
-  # this file: --kernel / --isotropy / --n_restarts / --auto_select.
-  kernel: Matern                     # Matern | RBF | RQ
-                                     #   Matern = less smooth, usually the best
-                                     #            fit for physical data
-                                     #   RBF    = very smooth; can be
-                                     #            overconfident between points
-                                     #   RQ     = mixes several length scales
-  isotropy: false                    # false = one length scale PER parameter
-                                     #   (anisotropic; the fitted length scales
-                                     #   then double as sensitivity information)
-                                     #   true  = one shared scale, faster
-  auto_select: false                 # true = fit RBF, Matern AND RQ and keep the
-                                     #   best by marginal likelihood. ~3x the
-                                     #   training time; `kernel` is then ignored.
-  n_restarts: 10                     # restarts of the hyperparameter optimiser
-                                     #   (guards against bad local optima).
-                                     #   Lower (e.g. 3) is faster. Linear cost.
-  noisy: false                       # true adds a WhiteKernel so the GP fits an
-                                     #   observation-noise level. Use if outputs
-                                     #   are jittery rather than smooth.
-  nugget: 1.0e-9                     # kernel-diagonal regularisation. Raise to
-                                     #   ~1e-6 on ill-conditioned-matrix errors.
-
-  # ---- shared options ------------------------------------------------------
-  n_init: null                       # "NTP": cap on training points actually
-                                     # used, counted from the START of the
-                                     # training file. e.g. --train_size 100
-                                     # with n_init 80 opens the 100-sample
-                                     # file and fits on its first 80 rows.
-                                     # null/omitted -> use ALL points in it.
-  parallel: True                     # parallelise across output nodes. Matters
-                                     # more for GP: it fits one model per
-                                     # (depth x time step).
+  n_init: 500                        # cap on training points used (null -> use ALL points in training_data)
+  parallel: true                     # parallelise across output nodes (depths x time steps)
   t_interest: null                   # null -> all time steps
+  transform: null                    # output transform: null | div_by_max | standardize | minmax
 
-  # Depths to train on. Prefer layer-boundary NAMES from the case's
-  # geometry/rock_interface.yaml over raw numbers: they mean the same thing in
-  # every case (the host rock is at -400 m here, -1000 m in Case3_Crystalline),
-  # and they are the physically interesting quantity - how much leaves the host
-  # rock across each of its boundaries.
-  #
-  # NOTE: never train at the source depth (-462.5 m here, inside the host rock).
-  # Concentration there is imposed by the boundary condition, so it does not vary
-  # across samples and nothing can be fitted to it - training will refuse.
-  #
-  # GP COST NOTE: a GP is fitted per (depth x time step), so adding depths
-  # multiplies GP training time linearly. PCE is far less sensitive to this.
+  # Depths to train on: specific numeric z values (e.g. -400.0) or rock layer boundaries
   z_interest:
-    - Host_rock_top        # the upper boundary of the host rock
-    - Host_rock_bottom     # the lower boundary
+    - Host_rock_top                  # upper boundary of the host rock
+    - Host_rock_bottom               # lower boundary of the host rock
+
+  # ---- 2. Polynomial Chaos Expansion (PCE) Options -------------------------
+  # Used when type: pce (and for the PCE component of type: pce_gpe)
+  pce_opts:
+    type: aPCE                       # aPCE (arbitrary polynomial chaos) | PCE (classical) [default: aPCE]
+    reg_method: FastARDExtended      # Regression solver: FastARDExtended | FastARD | OLS | BRR | ARD | LARS | BCS | VBL | EBL [default: OLS]
+    q_norm: 0.5                      # Hyperbolic truncation norm [default: 1.0]
+    degree: [2, 3, 4]                # Polynomial degree(s) to search [default: [1]]
+    dim_red_method: no               # Output dimensionality reduction: no | pca [default: no]
+    bootstrap_method: fast           # fast | normal [default: fast]
+    n_bootstrap_itrs: 1              # Number of bootstrap iterations [default: 1]
+    input_transform: user            # Input space transformation [default: user]
+
+  # ---- 3. Gaussian Process Emulator (GP / GPE) Options ---------------------
+  # Used when type: gpe or gpe_torch (and for the GP residual component of type: pce_gpe)
+  gp_opts:
+    kernel_type: RBF              # Kernel type: Matern | RBF | RQ [default: RBF]
+    isotropy: false                  # false = one length scale PER parameter (anisotropic) [default: false]
+    auto_select: false               # true = fit RBF, Matern & RQ and select best by marginal likelihood [default: false]
+    n_restarts: 10                   # Restarts of hyperparameter optimizer [default: 10]
+    noisy: True                     # true = add WhiteKernel for observation noise [default: false] (always true for pce_gpe)
+    nugget: 1.0e-9                   # Kernel-diagonal jitter regularization [default: 1.0e-9]
+    normalize_x_method: norm         # Input normalization: norm | standard | none [default: norm]
+    transform_y_method: norm         # Output normalization: norm | standard | none [default: norm]
+    gpe_reg_method: LBFGS            # Hyperparameter optimizer: LBFGS [default: LBFGS]
+    dim_red_method: no               # Output dimensionality reduction: no | pca [default: no]
+    input_transform: user            # Input space transformation [default: user]

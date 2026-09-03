@@ -41,37 +41,59 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+import warnings
 import yaml
 
-# Repo root - the folder holding the boxes (sampling/, model/, surrogate/, ...)
-# and output/. This module lives in surrogate/src/, so the root is two levels up.
-# All derived paths hang off it, so an experiment file is portable.
+# Root of the workflow repository (two levels up from surrogate/src/)
 WORKFLOW_DIR = Path(__file__).resolve().parents[2]
 
+# Standard filenames for surrogate outputs and registry
 _MANIFEST_SUFFIX = ".manifest.json"
+ENGINE_FILENAME = "engine.pkl"
+REGISTRY_FILENAME = "engines.json"  # Registry mapping config fingerprints to engine_v{N} directories
+INDEX_FILENAME = "engines.txt"     # Human-readable summary table rendered from engines.json
 
-# Short, supervisor-friendly engine layout (replaces the old descriptive folder
-# name). Every trained engine lives in its own `engine_v{N}/` directory holding a
-# plain `engine.pkl`; what's *inside* it is recorded in the manifest receipt and
-# the per-setup registry/index below — nothing is parsed out of the filename.
-ENGINE_FILENAME   = "engine.pkl"
-REGISTRY_FILENAME = "engines.json"   # machine source of truth: config -> version
-INDEX_FILENAME    = "engines.txt"    # human-readable table rendered from the registry
+def _resolve_surrogate_type(raw_type: str) -> str:
+    """Normalize user-specified surrogate type string into one of:
+    'pce', 'gpe', 'gpe_torch', 'pce_gpe'."""
+    if raw_type is None:
+        return "pce"
+    s = str(raw_type).strip().lower()
+    if "torch" in s:
+        return "gpe_torch"
+    if ("pc" in s and "gp" in s) or s in ("pce_gpe", "pce_gpr", "pcegp", "pcegpr"):
+        return "pce_gpe"
+    if "gp" in s or "gpe" in s or "gpr" in s:
+        return "gpe"
+    if "pc" in s or "pce" in s or "apce" in s:
+        return "pce"
+    raise ValueError(
+        f"Unknown surrogate type: '{raw_type}'. Supported types are: "
+        f"'pce', 'gpe', 'gpe_torch', 'pce_gpe'."
+    )
 
-# GP-SPECIFIC: surrogate.type values that mean "Gaussian process" rather than PCE.
-# Used to pick the model class, the run-name tag, and the fingerprint keys.
-_GP_TYPES = {"GPE", "GPESkl", "GP", "GPEGPy", "GPy"}
 
-# HYBRID: PCE de-trends, a GP is fitted to the PCE's residuals. Takes knobs from
-# BOTH families, so it gets its own branch everywhere _GP_TYPES is consulted.
-_PCEGP_TYPES = {"PCE_GPE", "PCEGPR", "PCE_GPR", "PCEGP"}
+def _import_bvr():
+    """Import bayesvalidrox, supporting both local submodule and installed package."""
+    try:
+        from . import bayesvalidrox as bvr
+        return bvr
+    except (ImportError, ModuleNotFoundError):
+        import bayesvalidrox as bvr
+        return bvr
+
+
+def _check_gpe_torch_available() -> bool:
+    """Check if GPEGPy / GPETorch class is available in bayesvalidrox."""
+    try:
+        bvr = _import_bvr()
+        return hasattr(bvr, "GPEGPy") or hasattr(bvr, "GPETorch")
+    except Exception:
+        return False
 
 
 def _depth_sort_key(v):
-    """Stable sort key for depths: numerics first (by value), symbolic names last
-    (by string). Lets z_interest contain mixed numeric/symbolic values (setups 3/4)
-    without TypeError, while leaving an all-numeric list (setups 1/2) ordered exactly
-    as plain sorted() would — so the surrogate fingerprint stays unchanged."""
+    """Sort key that safely sorts mixed numeric depths and symbolic layer names."""
     try:
         return (0, float(v), "")
     except (ValueError, TypeError):
@@ -200,8 +222,10 @@ def read_manifest(target_file):
 # --------------------------------------------------------------------------- #
 @dataclass(frozen=True)
 class SampleSet:
-    """One sampling design (size + method + seed) and its canonical filenames.
+    """WARNING: NO LONGER USED. Legacy helper for reconstructing filenames from {size, method, seed}.
+    Direct dataset filenames (training_data / validation_data) are now preferred in the config.
 
+    One sampling design (size + method + seed) and its canonical filenames.
     The names must match what the sampling and model boxes actually write:
         sampling box -> sample_{method}_size{N}_seed{S}.h5
         model box    -> ensemble_results_with_{sample stem}.h5
@@ -243,9 +267,7 @@ class Experiment:
         """
         Load an experiment yaml. `path` may be absolute, relative to the
         workflow dir, or a bare name resolved under surrogate/input/ - the
-        same folder the matching .sh script lives in, same convention as
-        the sampling box's sampling_config_{case}.yaml sitting next to its
-        .sh in sampling/input/.
+        same folder the matching .sh script lives in.
         """
         p = Path(path)
         if not p.is_absolute():
@@ -272,17 +294,8 @@ class Experiment:
     # ---- top-level settings ---------------------------------------------- #
     @property
     def case(self):
-        """The case name, e.g. 'Case1_Claystone_Lower-Saxony'.
-
-        Replaces the old numeric `setup`. Every path below is derived from it,
-        and it must match a folder under output/.
-        """
+        """The case name, e.g. 'Case1_Claystone_Lower-Saxony'."""
         return str(self._req("case"))
-
-    @property
-    def qois(self):
-        """Quantities the model box simulated."""
-        return list(self.raw.get("qois", ["I-129", "I-129Flux"]))
 
     @property
     def node_tag(self):
@@ -327,6 +340,7 @@ class Experiment:
 
     # ---- sampling --------------------------------------------------------- #
     def _sample_set(self, which):
+        """WARNING: NO LONGER USED. Legacy helper for parsing sampling block."""
         node = (self.raw.get("sampling") or {}).get(which)
         if node is None:
             return None
@@ -336,6 +350,7 @@ class Experiment:
 
     @property
     def train(self):
+        """WARNING: NO LONGER USED. Kept for legacy compatibility."""
         ts = self._sample_set("train")
         if ts is None:
             raise KeyError(f"Experiment '{self.name}' requires sampling.train")
@@ -343,19 +358,12 @@ class Experiment:
 
     @property
     def val(self):
-        """The validation SampleSet, or None if sampling.val is null/absent."""
+        """WARNING: NO LONGER USED. Kept for legacy compatibility."""
         return self._sample_set("val")
 
     def apply_sampling_overrides(self, train=None, val=None):
-        """Merge CLI-supplied train/val sampling settings on top of whatever
-        the yaml already has, only overriding the keys actually given (a
-        None value means "not passed on the CLI", not "clear this field").
-        Mirrors sampling_func.build_sample_config()'s CLI-onto-yaml merge:
-        the yaml stays the base, the CLI layers specific overrides on top.
-
-        Args:
-            train : dict subset of {size, method, seed} to override, or None
-            val   : dict subset of {size, method, seed} to override, or None
+        """WARNING: NO LONGER USED. Legacy helper for CLI sampling flags.
+        Prefer apply_data_overrides() instead.
         """
         sampling = self.raw.setdefault("sampling", {})
         for key, overrides in (("train", train), ("val", val)):
@@ -366,25 +374,60 @@ class Experiment:
             node.update(given)
             sampling[key] = node
 
-    def apply_surrogate_overrides(self, **overrides):
-        """Merge CLI-supplied surrogate settings on top of whatever the yaml
-        already has, only overriding the keys actually given (a None value
-        means "not passed on the CLI", not "clear this field").
+    def apply_data_overrides(self, training_data=None, validation_data=None):
+        """Override training_data and/or validation_data filenames from config yaml file."""
+        if training_data is not None:
+            self.raw["training_data"] = str(training_data)
+        if validation_data is not None:
+            self.raw["validation_data"] = str(validation_data)
 
-        Same contract as apply_sampling_overrides, one level up: this edits
-        the in-memory config only - the yaml file on disk is never written.
-        Because these keys feed surrogate_specs(), overriding one changes the
-        fingerprint, so a flag-driven run lands in its own engine_v{N}/ rather
-        than overwriting the engine the yaml alone would have produced.
+    def apply_surrogate_overrides(self, **overrides):
+        """Override in-memory surrogate options (e.g. from CLI flags).
 
         Args:
-            **overrides : subset of {n_init, q_norm, degree, t_interest}
+            **overrides: Subset of surrogate keys ({type, n_init, degree, q_norm, reg_method,
+                         kernel_type, isotropy, n_restarts, auto_select, noisy, nugget,
+                         normalize_x_method, dim_red_method, ...}). Only non-None values are applied.
         """
         given = {k: v for k, v in overrides.items() if v is not None}
         if not given:
             return
         node = self.raw.setdefault("surrogate", {})
-        node.update(given)
+
+        pce_keys = {"degree", "q_norm", "reg_method", "pce_type", "bootstrap_method"}
+        gp_keys = {
+            "kernel", "kernel_type", "isotropy", "auto_select", "n_restarts",
+            "noisy", "nugget", "normalize_x_method", "transform_y_method", "gpe_reg_method"
+        }
+
+        # Prefer 'pce_opts' and 'gp_opts' key names
+        pce_key = "pce" if "pce" in node and "pce_opts" not in node else "pce_opts"
+        gp_key = "gp" if "gp" in node and "gp_opts" not in node else "gp_opts"
+
+        for k, v in given.items():
+            if k == "type":
+                node["type"] = v
+            elif k in ("n_init", "parallel", "t_interest", "z_interest", "transform", "output_qoi"):
+                node[k] = v
+            elif k in pce_keys:
+                pce_node = node.setdefault(pce_key, {})
+                if k == "pce_type":
+                    pce_node["type"] = v
+                else:
+                    pce_node[k] = v
+            elif k in gp_keys:
+                gp_node = node.setdefault(gp_key, {})
+                if k == "kernel":
+                    gp_node["kernel_type"] = v
+                else:
+                    gp_node[k] = v
+            elif k == "dim_red_method":
+                pce_node = node.setdefault(pce_key, {})
+                pce_node["dim_red_method"] = v
+                gp_node = node.setdefault(gp_key, {})
+                gp_node["dim_red_method"] = v
+            else:
+                node[k] = v
 
     @property
     def cleanup(self):
@@ -411,10 +454,22 @@ class Experiment:
 
     @property
     def training_path(self):
+        """Path to the .h5 training dataset in model_results/."""
+        val = self.raw.get("training_data") or self.raw.get("training_path")
+        if val is not None:
+            p = Path(val)
+            return p if p.is_absolute() else self.model_results_dir / p.name
+        # Legacy fallback to sampling.train
         return self.model_results_dir / self.train.filename
 
     @property
     def validation_path(self):
+        """Path to the .h5 validation dataset in model_results/, or None if skipped."""
+        val = self.raw.get("validation_data") or self.raw.get("validation_path")
+        if val is not None:
+            p = Path(val)
+            return p if p.is_absolute() else self.model_results_dir / p.name
+        # Legacy fallback to sampling.val
         return None if self.val is None else self.model_results_dir / self.val.filename
 
     # ---- scratch dirs for the parallel OGS runs (kept at original defaults) #
@@ -523,50 +578,144 @@ class Experiment:
 
     @property
     def n_init(self):
-        """"NTP" - training points actually used, capped from the training
-        file. null/omitted in the yaml -> use every point in the training
-        file (self.train.size), same as the previous unconfigurable default."""
+        """"NTP" - training points actually used, capped from the training file.
+        null/omitted in the yaml -> defaults to None (use all available points in the training file).
+        """
         n = self.surrogate.get("n_init")
-        return self.train.size if n is None else int(n)
+        if n is not None:
+            return int(n)
+        try:
+            return self.train.size
+        except Exception:
+            return None
+
+    @property
+    def surrogate_type(self):
+        """Assigns default surrogate label from user input: 'pce', 'gpe', 'gpe_torch', or 'pce_gpe'."""
+        stype = _resolve_surrogate_type(self.surrogate.get("type", "pce"))
+        if stype == "gpe_torch":
+            if not _check_gpe_torch_available():
+                warnings.warn(
+                    "surrogate.type: 'gpe_torch' (GPETorch) is not available in this "
+                    "bayesvalidrox version; falling back to 'gpe' (GPESkl).",
+                    UserWarning,
+                    stacklevel=2,
+                )
+                return "gpe"
+        return stype
+
+    @property
+    def pce_options(self):
+        """PCE-specific hyperparameters with default fallbacks."""
+        pce_dict = (
+            self.surrogate.get("pce_opts")
+            or self.surrogate.get("pce")
+            or self.surrogate.get("pc")
+            or self.surrogate.get("apce")
+            or {}
+        )
+        if not isinstance(pce_dict, dict):
+            pce_dict = {}
+
+        defaults = {
+            "type": "aPCE",
+            "reg_method": "OLS",
+            "q_norm": 1.0,
+            "degree": [1],
+            "dim_red_method": "no",
+            "bootstrap_method": "fast",
+            "n_bootstrap_itrs": 1,
+            "input_transform": "user",
+        }
+        res = {**defaults, **pce_dict}
+        if res.get("dim_red_method") in (False, None):
+            res["dim_red_method"] = "no"
+        return res
+
+    @property
+    def gp_options(self):
+        """GP-specific hyperparameters with default fallbacks."""
+        gp_dict = (
+            self.surrogate.get("gp_opts")
+            or self.surrogate.get("gp")
+            or self.surrogate.get("gpe")
+            or self.surrogate.get("gpr")
+            or {}
+        )
+        if not isinstance(gp_dict, dict):
+            gp_dict = {}
+
+        defaults = {
+            "kernel_type": "RBF",
+            "isotropy": False,
+            "auto_select": False,
+            "n_restarts": 10,
+            "noisy": False,
+            "nugget": 1.0e-9,
+            "normalize_x_method": "norm",
+            "transform_y_method": "norm",
+            "gpe_reg_method": "LBFGS",
+            "dim_red_method": "no",
+            "input_transform": "user",
+        }
+        if "kernel" in gp_dict and "kernel_type" not in gp_dict:
+            gp_dict["kernel_type"] = gp_dict["kernel"]
+
+        res = {**defaults, **gp_dict}
+        if res.get("dim_red_method") in (False, None):
+            res["dim_red_method"] = "no"
+        return res
+
+    @property
+    def pce_gpe_options(self):
+        """Combined options for PCEGPR (PCE+GP hybrid) directly constructed from pce_opts and gp_opts."""
+        pce = self.pce_options
+        gp = self.gp_options
+        deg = pce.get("degree", [1])
+        deg_scalar = max(deg) if isinstance(deg, (list, tuple)) else int(deg)
+
+        return {
+            "meta_model_type": "PCE_GPR",
+            "pce_model_type": pce.get("type", "aPCE"),
+            "pce_reg_method": pce.get("reg_method", "OLS"),
+            "pce_deg": deg_scalar,
+            "pce_q_norm": float(pce.get("q_norm", 1.0)),
+            "kernel_type": gp.get("kernel_type", "RBF"),
+            "auto_select": gp.get("auto_select", False),
+            "noisy": True,  # PCEGPR is always noisy
+            "normalize_x_method": gp.get("normalize_x_method", "norm"),
+            "dim_red_method": pce.get("dim_red_method", "no"),
+            "bootstrap_method": pce.get("bootstrap_method", "fast"),
+            "n_bootstrap_itrs": pce.get("n_bootstrap_itrs", 1),
+            "input_transform": pce.get("input_transform", "user"),
+        }
 
     @property
     def _q_tag(self):
-        """Short suffix encoding q_norm and degree, e.g. '_q05d5'. Included in run_name
-        so changing either value in the yaml automatically produces a different folder
-        name — no silent overwrites."""
-        s = self.surrogate
-        # GP-SPECIFIC: q_norm/degree are PCE-only concepts. A GP run is tagged with
-        # its kernel + isotropy instead, so two GP runs that differ only by kernel
-        # still get distinct, readable labels.
-        if self.surrogate_type in _GP_TYPES:
-            kern = s.get("kernel", "Matern")
-            iso  = "iso" if s.get("isotropy", False) else "aniso"
-            # n_restarts/auto_select must appear here too: run_name is a SECONDARY
-            # resolution key in _find_registry_entry(), so two GP configs that share
-            # a run_name would resolve to each other's engine even though their
-            # fingerprints differ.
-            tag = f"_{kern}{iso}r{int(s.get('n_restarts', 10))}"
-            if s.get("auto_select", False):
+        """Short suffix encoding surrogate parameters for the engine folder / run name."""
+        st = self.surrogate_type
+        if st in ("gpe", "gpe_torch"):
+            gp = self.gp_options
+            iso = "iso" if gp["isotropy"] else "aniso"
+            tag = f"_{gp['kernel_type']}{iso}r{int(gp['n_restarts'])}"
+            if gp["auto_select"]:
                 tag += "auto"
-            if s.get("noisy", False):
+            if gp["noisy"]:
                 tag += "noisy"
             return tag
-        # HYBRID: carries both families' knobs, so the tag must show both.
-        if self.surrogate_type in _PCEGP_TYPES:
-            deg = s.get("degree", [2])
-            deg_str = "-".join(str(d) for d in deg) if isinstance(deg, list) else str(int(deg))
-            q_str = str(float(s.get("q_norm", 0.5))).replace(".", "")
-            tag = f"_q{q_str}d{deg_str}_{s.get('kernel', 'Matern')}"
-            if s.get("auto_select", False):
+
+        if st == "pce_gpe":
+            pg = self.pce_gpe_options
+            q_str = str(pg["pce_q_norm"]).replace(".", "")
+            tag = f"_q{q_str}d{pg['pce_deg']}_{pg['kernel_type']}"
+            if pg["auto_select"]:
                 tag += "auto"
             return tag
-        q   = s.get("q_norm", 0.5)
-        deg = s.get("degree", [5])
-        if isinstance(deg, list):
-            deg_str = "-".join(str(d) for d in deg)   # [4,5,6] -> "4-5-6"
-        else:
-            deg_str = str(int(deg))
-        q_str = str(float(q)).replace(".", "")   # 0.5->"05", 0.75->"075", 1.0->"10"
+
+        pce = self.pce_options
+        deg = pce["degree"]
+        deg_str = "-".join(str(d) for d in deg) if isinstance(deg, (list, tuple)) else str(int(deg))
+        q_str = str(pce["q_norm"]).replace(".", "")
         return f"_q{q_str}d{deg_str}"
 
     @property
@@ -575,25 +724,21 @@ class Experiment:
         return f"_x{self.transform}" if self.transform else ""
 
     @property
-    def surrogate_type(self):
-        return self.surrogate.get("type", "aPCE")
-
-    @property
     def reg_method(self):
-        # GP-SPECIFIC: reg_method names the PCE coefficient solver; a GP has none.
-        # Return "" for GP types so a leftover `reg_method:` in the yaml cannot leak
-        # "FastARDExtended" into a GP run name or manifest.
-        if self.surrogate_type in _GP_TYPES:
+        if self.surrogate_type in ("gpe", "gpe_torch"):
             return ""
-        return self.surrogate.get("reg_method", "")
+        if self.surrogate_type == "pce_gpe":
+            return self.pce_gpe_options["pce_reg_method"]
+        return self.pce_options["reg_method"]
 
     @property
     def q_norm(self):
-        return self.surrogate.get("q_norm", 0.5)
+        return self.pce_options["q_norm"]
 
     @property
     def degree(self):
-        return self.surrogate.get("degree", [5])
+        deg = self.pce_options["degree"]
+        return [int(deg)] if isinstance(deg, (int, float)) else deg
 
     @property
     def n_nodes(self):
@@ -601,94 +746,36 @@ class Experiment:
 
     @property
     def run_name(self):
-        """Descriptive label for this surrogate config: {type}_{reg}_{qoi}_{N}N_{n}TP_q{q}d{deg}{x}.
-        This is NO LONGER the folder name (engines now live in short engine_v{N}/ dirs);
-        it is kept as a human-readable label stored in the manifest and the per-setup
-        index, and as a secondary key for resolving legacy engines (see resolve_engine_dir)."""
+        """Descriptive label for this surrogate config: {type}_{reg}_{qoi}_{N}N_{n}TP_q{q}d{deg}{x}."""
+        tp_tag = f"{self.n_init}TP" if self.n_init is not None else "allTP"
         base = (f"{self.surrogate_type}{'_' + self.reg_method if self.reg_method else ''}"
-                f"_{self.output_qoi}_{self.n_nodes}N_{self.n_init}TP")
+                f"_{self.output_qoi}_{self.n_nodes}N_{tp_tag}")
         return base + self._q_tag + self._transform_tag
 
     def surrogate_specs(self):
-        """The surrogate-defining settings, as a plain dict. Used both for the
-        fingerprint and as the human-readable `specs` block in the registry/index.
-
-        NOTE: the key order / contents here define surrogate_fingerprint(); changing
-        them changes every fingerprint. Keep in sync with the surviving engines.json."""
-        # GP-SPECIFIC: a GP has no q_norm/degree/reg_method. Keeping those keys for
-        # GP runs would make two GPs differing only by kernel hash to the SAME
-        # fingerprint -> same engine_v{N} dir -> one silently overwriting the other.
-        # GP runs therefore carry their own keys. The PCE branch below is unchanged,
-        # so every existing PCE fingerprint (and trained engine) stays valid.
-        if self.surrogate_type in _GP_TYPES:
-            sg = self.surrogate
-            return {
-                "case": self.case,
-                "node_tag": self.node_tag,
-                "output_qoi": self.output_qoi,
-                "type": self.surrogate_type,
-                "kernel": sg.get("kernel", "Matern"),
-                "isotropy": sg.get("isotropy", False),
-                "auto_select": sg.get("auto_select", False),
-                "n_restarts": sg.get("n_restarts", 10),
-                "noisy": sg.get("noisy", False),
-                "nugget": sg.get("nugget", 1e-9),
-                "n_nodes": self.n_nodes,
-                "z_interest": sorted(self.z_interest, key=_depth_sort_key),
-                "t_interest": self.t_interest,
-                "transform": self.transform,
-                "n_init": self.n_init,
-                "train": {"size": self.train.size,
-                          "method": self.train.method,
-                          "seed": self.train.seed},
-            }
-        # HYBRID: fingerprint on both families' knobs.
-        if self.surrogate_type in _PCEGP_TYPES:
-            sg = self.surrogate
-            return {
-                "case": self.case,
-                "node_tag": self.node_tag,
-                "output_qoi": self.output_qoi,
-                "type": self.surrogate_type,
-                "reg_method": self.reg_method,
-                "q_norm": self.q_norm,
-                "degree": self.degree,
-                "kernel": sg.get("kernel", "Matern"),
-                "auto_select": sg.get("auto_select", False),
-                "n_nodes": self.n_nodes,
-                "z_interest": sorted(self.z_interest, key=_depth_sort_key),
-                "t_interest": self.t_interest,
-                "transform": self.transform,
-                "n_init": self.n_init,
-                "train": {"size": self.train.size,
-                          "method": self.train.method,
-                          "seed": self.train.seed},
-            }
-        return {
+        """The surrogate-defining settings as a structured dict for fingerprinting
+        and the manifest receipt."""
+        st = self.surrogate_type
+        base = {
             "case": self.case,
             "node_tag": self.node_tag,
             "output_qoi": self.output_qoi,
-            "type": self.surrogate_type,
-            "reg_method": self.reg_method,
-            "q_norm": self.q_norm,
-            "degree": self.degree,
+            "type": st,
             "n_nodes": self.n_nodes,
             "z_interest": sorted(self.z_interest, key=_depth_sort_key),
             "t_interest": self.t_interest,
             "transform": self.transform,
             "n_init": self.n_init,
-            "train": {"size": self.train.size,
-                      "method": self.train.method,
-                      "seed": self.train.seed},
+            "training_data": self.training_path.name,
         }
+        if st in ("gpe", "gpe_torch"):
+            return {**base, "gp_opts": self.gp_options}
+        if st == "pce_gpe":
+            return {**base, "pce_opts": self.pce_options, "gp_opts": self.gp_options}
+        return {**base, "pce_opts": self.pce_options}
 
     def surrogate_fingerprint(self):
-        """Short, stable hash of the settings that determine the trained engine.
-
-        Plot options and the validation set are deliberately excluded — they do
-        not change the surrogate model, so tweaking them must not spawn a new
-        engine version. Same surrogate config -> same fingerprint -> same engine_v{N}.
-        """
+        """Short, stable hash of the settings that determine the trained engine."""
         canonical = json.dumps(self.surrogate_specs(), sort_keys=True, default=str)
         return hashlib.sha256(canonical.encode()).hexdigest()[:12]
 
@@ -714,23 +801,11 @@ class Experiment:
         else:
             data = {}
         data.setdefault("engines", {})
-        # next_version is intentionally NOT stored: it is derived from the
-        # registry and the directory listing on every load (see _next_version).
-        # A stored counter only ever climbs, so deleting engine_v3 and training
-        # again produced v1, v2, v4 - a gap with no meaning. Deriving it means
-        # a deleted number is handed out again.
         data.pop("next_version", None)
         return data
 
     def _next_version(self, registry):
-        """Lowest version number not currently taken, checking BOTH the registry
-        and the directories on disk.
-
-        Disk matters as well as the registry: a crashed run can leave an
-        engine_v{N}/ dir that was never registered, and reusing that number
-        would overwrite it. Taking the lowest free number fills gaps left by
-        deleted engines instead of counting past them.
-        """
+        """Return the lowest unused version number (checking registry and disk)."""
         used = {e.get("version") for e in registry.get("engines", {}).values()}
         root = self.surrogate_results_root
         if root.is_dir():
@@ -749,9 +824,7 @@ class Experiment:
         self._registry_path.write_text(json.dumps(data, indent=2, default=str) + "\n")
 
     def _find_registry_entry(self, registry):
-        """Return the registry entry for this experiment's config, or None.
-        Match on the fingerprint first; fall back to the descriptive run_name so
-        legacy engines (migrated, real fingerprint unknown) still resolve."""
+        """Look up an existing engine entry in engines.json by fingerprint (or run_name)."""
         engines = registry.get("engines", {})
         fp = self.surrogate_fingerprint()
         if fp in engines:
@@ -767,45 +840,23 @@ class Experiment:
         return None
 
     def resolve_engine_dir(self, create=False):
-        """Resolve this experiment's `engine_v{N}/` directory via the registry.
-
-        Version numbers are a GLOBAL per-setup counter (engine_v1 = first config
-        trained in this setup, engine_v2 = second, ...), NOT per-experiment. So the
-        right engine is found by matching THIS config's fingerprint in engines.json,
-        never by "latest version".
-
-        - existing config (fingerprint or run_name hit) -> its engine_v{N} dir.
-        - miss + create=True  -> reserve the next version number and return the new
-          dir WITHOUT writing to the registry yet; call register_engine_dir() after
-          training succeeds to persist the entry.
-        - miss + create=False -> return the *prospective* dir without persisting,
-          so describe() can show it; existence is checked by require_engine().
-        """
+        """Get the engine_v{N}/ directory for this config (existing or next available if new)."""
         registry = self._load_registry()
         entry = self._find_registry_entry(registry)
         if entry is not None:
             self._reserved_version = entry["version"]
             return self.surrogate_results_root / entry["dir"]
 
-        # Remember the number handed out: training creates this directory, so
-        # re-deriving it afterwards would see it as taken and pick the next one,
-        # registering a different number than the one on disk.
+        # Remember the version handed out so training and registration stay consistent
         self._reserved_version = self._next_version(registry)
         return self.surrogate_results_root / f"engine_v{self._reserved_version}"
 
     def register_engine_dir(self):
-        """Persist this config's engine_v{N}/ entry in the registry.
-
-        Call this AFTER engine.pkl has been successfully saved, so that a crashed
-        training run never leaves a ghost entry in engines.json / engines.txt.
-        Idempotent: if the fingerprint is already registered, does nothing.
-        """
+        """Record the trained surrogate in engines.json and update engines.txt."""
         registry = self._load_registry()
         if self._find_registry_entry(registry) is not None:
-            return  # already registered (e.g. re-run after partial failure)
+            return  # already registered
 
-        # Prefer the number resolve_engine_dir() already handed out and trained
-        # into; only derive a fresh one if register is somehow called first.
         version = getattr(self, "_reserved_version", None)
         if version is None:
             version = self._next_version(registry)
@@ -829,90 +880,125 @@ class Experiment:
 
     @property
     def surrogate_results_dir(self):
-        """The engine_v{N}/ dir for this config (read-only resolve; never persists)."""
+        """Directory path (engine_v{N}/) for this surrogate configuration."""
         return self.resolve_engine_dir(create=False)
 
     @property
     def engine_path(self):
         return self.surrogate_results_dir / ENGINE_FILENAME
 
-    # ---- BVR option builders (lazy import - keeps stage 1 light) ---------- #
     def build_meta_model_opts(self):
-        """Return a lambda that builds the (untrained) surrogate once `inputs` exists.
+        """Builds the bvr metamodel object
+        Returns  a lambda that builds the (untrained) surrogate once `inputs` exists.
 
-        Dispatches on surrogate.type:
-          aPCE / PCE   -> PCE     (polynomial chaos: q_norm + degree + reg_method)
-          GPE / GPESkl -> GPESkl  (Gaussian process, scikit-learn backend)
-
-        Everything downstream (Engine, training, the decision_support_uq box) is
-        identical for both: they subclass MetaModel and expose the same
-        fit()/eval_metamodel() interface, and both return (mean, std).
+        Dispatches on surrogate_type:
+          pce       -> PCE     (polynomial chaos)
+          gpe       -> GPESkl  (Gaussian process, scikit-learn backend)
+          gpe_torch -> GPEGPy  (PyTorch Gaussian process, if available)
+          pce_gpe   -> PCEGPR  (PCE + GP hybrid)
         """
-        s = self.surrogate
+        bvr = _import_bvr()
         stype = self.surrogate_type
 
-        # ---- GP branch (GP-SPECIFIC) ------------------------------------- #
-        if stype in _GP_TYPES:
-            if stype in ("GPEGPy", "GPy"):
+        # ---- GP branch (PyTorch option) --------------------------------- #
+        if stype == "gpe_torch":
+            TorchGP = getattr(bvr, "GPEGPy", None) or getattr(bvr, "GPETorch", None)
+            if TorchGP is None:
                 raise ValueError(
-                    "surrogate.type: GPEGPy needs the 'GPy' package, which is not "
-                    "installed in this environment. Use type: GPE (the scikit-learn "
-                    "backend) instead, or install GPy."
+                    "surrogate.type: 'gpe_torch' requested but neither 'GPEGPy' nor 'GPETorch' "
+                    "was found in bayesvalidrox."
                 )
-            from .bayesvalidrox import GPESkl
+            gp = self.gp_options
+            return lambda inputs: TorchGP(
+                input_obj=inputs,
+                meta_model_type="GPE",
+                kernel_type=gp.get("kernel_type", "RBF"),
+                isotropy=gp.get("isotropy", False),
+                auto_select=gp.get("auto_select", False),
+                n_restarts=gp.get("n_restarts", 10),
+                noisy=gp.get("noisy", False),
+                nugget=gp.get("nugget", 1e-5),
+                normalize_x_method=gp.get("normalize_x_method", "norm"),
+                dim_red_method=gp.get("dim_red_method", "no"),
+                input_transform=gp.get("input_transform", "user"),
+            )
+
+        # ---- GP branch (Scikit-Learn option) ---------------------------- #
+        if stype == "gpe":
+            GPESkl = bvr.GPESkl
+            gp = self.gp_options
             return lambda inputs: GPESkl(
                 input_obj=inputs,
                 meta_model_type="GPE",
-                kernel_type=s.get("kernel", "Matern"),
-                isotropy=s.get("isotropy", False),
-                auto_select=s.get("auto_select", False),
-                n_restarts=s.get("n_restarts", 10),
-                noisy=s.get("noisy", False),
-                nugget=s.get("nugget", 1e-9),
+                kernel_type=gp.get("kernel_type", "RBF"),
+                isotropy=gp.get("isotropy", False),
+                auto_select=gp.get("auto_select", False),
+                n_restarts=gp.get("n_restarts", 10),
+                noisy=gp.get("noisy", False),
+                nugget=gp.get("nugget", 1e-9),
+                normalize_x_method=gp.get("normalize_x_method", "norm"),
+                transform_y_method=gp.get("transform_y_method", "norm"),
+                gpe_reg_method=gp.get("gpe_reg_method", "LBFGS"),
+                dim_red_method=gp.get("dim_red_method", "no"),
+                input_transform=gp.get("input_transform", "user"),
             )
 
-        # ---- PCE+GP hybrid branch ---------------------------------------- #
-        # The PCE captures the global trend; the GP is fitted to what the PCE
-        # got wrong. Uses knobs from both families. NOTE: PCEGPR takes a scalar
-        # pce_deg (no adaptive degree search), so a list degree takes its max.
-        if stype in _PCEGP_TYPES:
-            from .bayesvalidrox import PCEGPR
-            deg = s.get("degree", [2])
-            deg = max(deg) if isinstance(deg, (list, tuple)) else int(deg)
+        # ---- PCE+GP hybrid ---------------------------------------- #
+        if stype == "pce_gpe":
+            PCEGPR = bvr.PCEGPR
+            pg = self.pce_gpe_options
             return lambda inputs: PCEGPR(
                 input_obj=inputs,
-                meta_model_type="PCE_GPR",
-                pce_reg_method=s.get("reg_method", "FastARDExtended"),
-                pce_deg=deg,
-                pce_q_norm=s.get("q_norm", 0.5),
-                kernel_type=s.get("kernel", "Matern"),
-                auto_select=s.get("auto_select", False),
+                meta_model_type=pg.get("meta_model_type", "PCE_GPR"),
+                pce_model_type=pg.get("pce_model_type", "aPCE"),
+                pce_reg_method=pg.get("pce_reg_method", "OLS"),
+                pce_deg=pg.get("pce_deg", 1),
+                pce_q_norm=pg.get("pce_q_norm", 1.0),
+                kernel_type=pg.get("kernel_type", "RBF"),
+                auto_select=pg.get("auto_select", False),
+                normalize_x_method=pg.get("normalize_x_method", "norm"),
+                dim_red_method=pg.get("dim_red_method", "no"),
+                bootstrap_method=pg.get("bootstrap_method", "fast"),
+                n_bootstrap_itrs=pg.get("n_bootstrap_itrs", 1),
+                input_transform=pg.get("input_transform", "user"),
             )
 
-        # ---- PCE branch (unchanged) -------------------------------------- #
-        from .bayesvalidrox import PCE
+        # ---- PCE -------------------------------------------------- #
+        PCE = bvr.PCE
+        pce = self.pce_options
         return lambda inputs: PCE(
             input_obj=inputs,
-            meta_model_type=s.get("type", "aPCE"),
-            pce_reg_method=s.get("reg_method", "FastARDExtended"),
-            pce_q_norm=s.get("q_norm", 0.5),
-            pce_deg=s.get("degree", [5]),
+            meta_model_type=pce.get("type", "aPCE"),
+            pce_reg_method=pce.get("reg_method", "OLS"),
+            pce_q_norm=pce.get("q_norm", 1.0),
+            pce_deg=pce.get("degree", [1]),
+            dim_red_method=pce.get("dim_red_method", "no"),
+            bootstrap_method=pce.get("bootstrap_method", "fast"),
+            n_bootstrap_itrs=pce.get("n_bootstrap_itrs", 1),
+            input_transform=pce.get("input_transform", "user"),
         )
 
     def build_exp_design_opts(self, training_path):
-        from .bayesvalidrox import ExpDesigns
+        """ 
+        Create an experimental design object that holds the sampling method and size. 
+        If training_path is provided, the sampling method is "user", otherwise it is "sobol".
+        Currently not used in the workflow. Kept for future flexibility.
+        """
+        bvr = _import_bvr()
+        ExpDesigns = bvr.ExpDesigns
         return lambda inputs: ExpDesigns(
             input_object=inputs,
             sampling_method="user" if training_path is not None else "sobol",
             n_init_samples=self.n_init,
         )
 
-    # ---- plot settings (read directly by stage 3) ------------------------- #
+    # ---- plot settings --------------------------------------------------- #
     @property
     def plots(self):
+        """Plot settings from config (NOTE: Used in post-processing)."""
         return self.raw.get("plots") or {}
 
-    # ---- manifests / provenance ------------------------------------------ #
+    # ---- manifests ------------------------------------------ #
     def config_hash(self):
         """Content hash of the experiment file + the two input yamls it points to."""
         return _hash_files([self.path, self.parameters_path, self.config_path])
@@ -934,8 +1020,9 @@ class Experiment:
         man.write_text(json.dumps(payload, indent=2) + "\n")
         return man
 
-    # ---- guards (friendly errors instead of cryptic downstream crashes) --- #
+    # ---- error-catching ---- #
     def require_training_data(self):
+        """Checks if training data exists and if it belongs to the current experiment."""
         if not self.training_path.exists():
             raise FileNotFoundError(
                 f"Training data not found:\n  {self.training_path}\n\n"
@@ -951,6 +1038,7 @@ class Experiment:
             )
 
     def require_engine(self):
+        """Checks if the trained engine exists (NOTE: Used in post-processing)."""
         if not self.engine_path.exists():
             raise FileNotFoundError(
                 f"Trained engine not found:\n  {self.engine_path}\n\n"
@@ -962,17 +1050,7 @@ class Experiment:
 
     @staticmethod
     def validate_subset(requested, available, label="depth", tol=1.0):
-        """Raise a clear error if any requested value is not in `available`.
-
-        Values may be numeric depths or symbolic layer-boundary names; numbers
-        match by tolerance, names by string equality.
-
-        The tolerance is deliberately loose (1 m by default). Depths are snapped
-        to the nearest MESH NODE when the data is read, so a config asking for
-        -461.62 m trains an output labelled -461.6235407758471 - the actual node.
-        Requiring an exact match would reject every realistic config, since the
-        user cannot know the node positions in advance.
-        """
+        """Ensure all requested values exist in `available` (NOTE: Used in post-processing)."""
         if requested is None:
             return
 
@@ -1001,24 +1079,32 @@ class Experiment:
 
     # ---- human-readable plan --------------------------------------------- #
     def describe(self):
-        val = self.val
+        try:
+            train_rel = self.training_path.relative_to(self.workflow_dir)
+        except Exception:
+            train_rel = self.training_path
+        n_init_str = f" (n_init={self.n_init})" if self.n_init is not None else ""
         lines = [
             f"Experiment : {self.name}   ({self.path})",
-            f"Case       : {self.case}   qois={self.qois}",
-            f"Train      : {self.train.size} {self.train.method} seed={self.train.seed}"
-            f"  -> {self.training_path.relative_to(self.workflow_dir)}",
+            f"Case       : {self.case}",
+            f"Train      : {self.training_path.name}{n_init_str}  -> {train_rel}",
         ]
-        if val is not None:
-            lines.append(
-                f"Validation : {val.size} {val.method} seed={val.seed}"
-                f"  -> {self.validation_path.relative_to(self.workflow_dir)}"
-            )
+        if self.validation_path is not None:
+            try:
+                val_rel = self.validation_path.relative_to(self.workflow_dir)
+            except Exception:
+                val_rel = self.validation_path
+            lines.append(f"Validation : {self.validation_path.name}  -> {val_rel}")
         else:
             lines.append("Validation : (none)")
-        engine_rel = self.engine_path.relative_to(self.workflow_dir)
+        try:
+            engine_rel = self.engine_path.relative_to(self.workflow_dir)
+        except Exception:
+            engine_rel = self.engine_path
         status = "exists" if self.engine_path.exists() else "not trained yet"
         lines += [
             f"Surrogate  : {self.run_name}",
+            f"Type       : {self.surrogate_type}",
             f"Engine     -> {engine_rel}  ({status})",
             f"Depths     : {self.z_interest}",
         ]

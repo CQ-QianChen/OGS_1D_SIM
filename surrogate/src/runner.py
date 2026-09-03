@@ -234,16 +234,16 @@ def train_surrogate(
     # two can never pair a column with the wrong distribution.
     param_names = prepare_data.get_param_names_from_config(uncertain_parameters)
 
-    # 2. Load training and validation datasets if paths are provided and files exist
-    X_train, train_output_at_x, t_values_array = None, None, None
-    if training_path is not None:
-        if Path(training_path).exists():
-            X_train, train_output_at_x, _, t_values_array = load_and_extract_data(
-                training_path, output_qoi, z_interest, t_interest,
-                param_names=param_names
-            )
-        else:
-            sys.exit("Training path does not exist. Provide valid input training data or modify sampling_method in exp_design_opts.")
+    # 2. Load training and validation datasets: path must exist
+    if training_path is None or not Path(training_path).exists():
+        raise FileNotFoundError(
+            f"Training data path is required and must exist. Received: {training_path}"
+        )
+
+    X_train, train_output_at_x, _, t_values_array = load_and_extract_data(
+        training_path, output_qoi, z_interest, t_interest,
+        param_names=param_names
+    )
 
     # Refuse to train on an output that does not vary across the samples.
     # PCE cannot fit a constant: its leave-one-out error is inf, and BVR then
@@ -307,11 +307,12 @@ def train_surrogate(
     # from the case's data folders - no hard-coded layer names.
     inputs = prepare_data.create_input_space(uncertain_parameters, case_dir)
 
-    # Bind the inputs to the metamodel options
+    # Add inputs to the meta_model_opts
     if callable(meta_model_opts):
         meta_model_opts = meta_model_opts(inputs)
     else:
         meta_model_opts.input_obj = inputs
+
     # 5. Create / Resolve Experimental Design
     if callable(exp_design_opts):
         exp_design = exp_design_opts(inputs)
@@ -328,10 +329,7 @@ def train_surrogate(
             n_init_samples=n_init
         )
         
-    if not hasattr(exp_design, 'param_space') or exp_design.param_space is None:
-        exp_design.init_param_space()
-
-    # Populate loaded data
+    # Provide existing training and validation data to exp_design object
     if X_train is not None:
         if hasattr(exp_design, 'n_init_samples') and exp_design.n_init_samples is not None:
             n_init = exp_design.n_init_samples
@@ -340,7 +338,7 @@ def train_surrogate(
         if num_tp < n_init:
             warnings.warn(
                 f"Number of training points provided ({num_tp}) is smaller than n_init ({n_init}). "
-                "Fewer training points will be used.",
+                f"{num_tp} points will be used.",
                 UserWarning
             )
         exp_design.x = X_train[0:n_init, :]
@@ -353,40 +351,20 @@ def train_surrogate(
         exp_design.x_valid = X_val
         exp_design.y_valid = valid_y
 
-    # User message before training. Sequential design is disabled in this
-    # workflow: if the config asks for extra points, warn and carry on with what
-    # we have rather than silently pretending to do active learning.
-    init_n_samples = getattr(exp_design, 'n_init_samples', n_init)
-    n_max_samples = getattr(exp_design, 'n_max_samples', init_n_samples)
-    if n_max_samples is None:
-        n_max_samples = init_n_samples
-
-    warn_if_sequential_requested(init_n_samples, n_max_samples)
-    if n_max_samples > init_n_samples:
-        exp_design.n_max_samples = init_n_samples   # stop BVR entering the loop
-
-    print(f'Training surrogate with {init_n_samples} points.')
+    print(f'Training surrogate with {exp_design.x.shape[0]} points.')
 
     # 6. Train the Metamodel
     engine = Engine(meta_model_opts, model, exp_design)
     engine.scaling_config = scaling_config
     t_start = time.time()  # ADDED: start training timer
-    engine.train_sequential(parallel=parallel, verbose=verbose)
+    engine.train_normal(parallel=parallel, verbose=verbose)
     t_elapsed = time.time() - t_start  # ADDED: compute elapsed training time
 
     # 7. Save the trained engine
-    if engine_path is not None:
-        # Caller (Experiment) decides the exact path — short engine_v{N}/engine.pkl.
-        # The runner no longer invents a descriptive folder/file name.
-        engine_file = Path(engine_path)
-        output_path = engine_file.parent
-    else:
-        # Legacy fallback for standalone callers: build a descriptive path here.
-        reg_method   = getattr(meta_model_opts, 'pce_reg_method', '')
-        n_nodes      = len(engine.out_names)
-        run_name     = f"{meta_model_opts.meta_model_type}{'_' + reg_method if reg_method else ''}_{output_qoi}_{n_nodes}N_{n_init}TP"
-        output_path  = results_folder / 'surrogate_results' / run_name
-        engine_file  = output_path / f"engine_{run_name}.pkl"
+    if engine_path is None:
+        raise ValueError("engine_path is required: provide the destination path for engine.pkl.")
+    engine_file = Path(engine_path)
+    output_path = engine_file.parent
     output_path.mkdir(parents=True, exist_ok=True)
     joblib.dump(engine, engine_file)
 
