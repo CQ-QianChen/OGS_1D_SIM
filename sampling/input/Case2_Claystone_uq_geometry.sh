@@ -1,7 +1,7 @@
 #!/bin/bash
 python -m sampling_func \
 --config ./input/sampling_config_Case2_Claystone_uq_geometry.yaml \
---sample_size 4 \
+--sample_size 1000 \
 --sampling_method sobol \
 --seed 21 \
 --path_to_geometry_data ../output/Case2_Claystone_uq_geometry/geometry \

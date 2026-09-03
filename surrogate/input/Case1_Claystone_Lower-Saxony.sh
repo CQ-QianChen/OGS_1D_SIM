@@ -34,7 +34,7 @@ VAL_SEED=21
 N_INIT=1000
 
 # ---- surrogate family: aPCE | GPE | PCE_GPE --------------------------------
-TYPE=GPE
+TYPE=PCE_GPE
 
 # ---- PCE params  (used by aPCE and PCE_GPE) --------------------------------
 DEGREE="3 4 5"    # one value, or several to search: "3 4 5"

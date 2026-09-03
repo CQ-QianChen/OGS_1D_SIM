@@ -1,7 +1,7 @@
 #!/bin/bash
 python -m sampling_func \
 --config ./input/sampling_config_Case1_Claystone_Lower-Saxony.yaml \
---sample_size 4 \
+--sample_size 400 \
 --sampling_method sobol \
 --seed 21 \
 --path_to_geometry_data ../output/Case1_Claystone_Lower-Saxony/geometry \

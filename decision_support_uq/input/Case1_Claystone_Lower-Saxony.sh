@@ -20,7 +20,7 @@ CONFIG=./input/uq_config_Case1_Claystone_Lower-Saxony.yaml
 
 # ---- which engine to plot (see: python list_engines.py) --------------------
 CASE=1
-ENGINE=6
+ENGINE=7
 
 # ---- which plots to generate ----------------------------------------------
 WHAT_TO_PLOT="scatter timeseries timeseries_grid sobol distribution depth_profile surrogate_uncertainty"
