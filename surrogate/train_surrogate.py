@@ -1,43 +1,17 @@
 """
-train_surrogate.py - CLI entry point for the surrogate box.
+Trains a surrogate on the model box's output and saves it.
 
-Trains a surrogate on the model box's output and registers the trained
-engine. Plotting/reporting is a separate box (decision_support_uq) - this
-script only trains and saves engine.pkl; nothing here imports matplotlib or
-any plotting code.
+This is the script the .sh files in input/ run. Plotting and reporting happen
+in decision_support_uq; nothing here imports matplotlib.
 
-Usage (from inside surrogate/, same convention as the sampling and model
-boxes' .sh scripts):
+    python train_surrogate.py --config ./input/surrogate_config_Case1.yaml \
+        --training_data train.h5 --validation_data val.h5 --n_init 400 --type pce
 
-    python train_surrogate.py --config ./input/surrogate_config_Case1_....yaml \
-        --train_size 100 --train_method random --train_seed 21 \
-        --val_size 20 --val_method sobol --val_seed 21 \
-        --n_init 80 --degree 2 --q_norm 0.5
-
---config is the only required flag. The split follows one rule, the same in
-every box: the YAML says what the STUDY is (case, output_qoi, z_interest,
-type, reg_method - change these and it is a different study), while the FLAGS
-say what THIS RUN does - which model runs to read (--train_*/--val_*, mirroring
-sampling_func's --sample_size/--sampling_method/--seed), how many of their
-points to use (--n_init), and which PCE settings to try (--degree/--q_norm).
-Any flag left out falls back to whatever the yaml already has.
-
-Two surrogate families are supported, chosen by --type (or surrogate.type in
-the yaml): aPCE (polynomial chaos, tuned with --degree/--q_norm) and GPE (a
-Gaussian process, tuned with --kernel/--isotropy/--n_restarts/--auto_select).
-Both produce an engine with the same interface, so the decision_support_uq box
-reads either without changes.
-
-There is ONE config per case holding the fallbacks for both families, since the
-family is not what makes a study: the case, QoI and depths are. Training the
-same case as PCE and as GP is therefore two runs of one config, and they land in
-separate engine_v{N} dirs because type feeds the fingerprint.
-
-Flags never write to the yaml: they are merged onto an in-memory copy of it.
-Because the merged values are what get fingerprinted, a flag-driven run lands
-in its own engine_v{N}/ and records what it actually ran in that engine's
-manifest - the yaml on disk is untouched, and re-running with --config alone
-reproduces the yaml's own configuration.
+The yaml says what the study is: case, output_qoi, z_interest and the surrogate
+options. Flags change those for one run only and never write back to the yaml.
+Types are pce, gpe, gpe_torch and pce_gpe; all are saved the same way, so
+decision_support_uq reads any of them. Settings feed the fingerprint, so each
+different configuration gets its own engine_v{N}/ folder.
 """
 import argparse
 import sys

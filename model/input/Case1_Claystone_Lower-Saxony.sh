@@ -9,7 +9,7 @@ python -m yaml2nuctrans.get_model.ogs_model \
     --sorption_data_folder_path ./output/Case1_Claystone_Lower-Saxony/nuclide_sorption_data \
     --nuclide_water_diffusivity_folder_path ./output/Case1_Claystone_Lower-Saxony/nuclide_water_diffusivity_data \
     --model_config_path ./model/input/config_Case1_Claystone_Lower-Saxony.yaml \
-    --sampled_data_file_path ./output/Case1_Claystone_Lower-Saxony/sampled_data/sample_sobol_size1000_seed21.h5 \
+    --sampled_data_file_path ./output/Case1_Claystone_Lower-Saxony/sampled_data/sample_sobol_size650_seed21.h5 \
     --get_field_component_index "[0, 1, 2]" \
     --sort_by_index 2 \
     --run_mode ensemble \

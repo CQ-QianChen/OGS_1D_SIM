@@ -23,7 +23,7 @@ dependencies = [
     "torch>=2.11.0",
     "umbridge>=1.2.4",
     "vtuinterface>=0.704",
-    "yaml2nuctrans@git+https://github.com/CQ-QianChen/yaml2nuctrans.git@v1.0.0",
+    "yaml2nuctrans@git+https://github.com/CQ-QianChen/yaml2nuctrans.git@d103b3cc4d0ff18e89656c83eadd92c878dbd0a5",
 ]
 
 [build-system]

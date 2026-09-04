@@ -165,7 +165,7 @@ def build_reader(cfg: UQConfig) -> SurrogateReader:
         X_sample = np.load(cfg.sample_path)
         reader.y_pred, reader.y_std = reader.evaluate(X_sample)
         reader.X_val, reader.valid_y = X_sample, None
-        reader.metrics = reader.pooled_metrics = None
+        reader.metrics = None
     else:
         reader.forward_uq(n=cfg.n_samples)
 

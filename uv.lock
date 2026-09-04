@@ -1,5 +1,5 @@
 version = 1
-revision = 2
+revision = 3
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
@@ -2184,7 +2184,7 @@ requires-dist = [
     { name = "torch", specifier = ">=2.11.0" },
     { name = "umbridge", specifier = ">=1.2.4" },
     { name = "vtuinterface", specifier = ">=0.704" },
-    { name = "yaml2nuctrans", git = "https://github.com/CQ-QianChen/yaml2nuctrans.git?rev=v1.0.0" },
+    { name = "yaml2nuctrans", git = "https://github.com/CQ-QianChen/yaml2nuctrans.git?rev=d103b3cc4d0ff18e89656c83eadd92c878dbd0a5" },
 ]
 
 [[package]]
@@ -3881,14 +3881,15 @@ wheels = [
 [[package]]
 name = "yaml2nuctrans"
 version = "1.0.0"
-source = { git = "https://github.com/CQ-QianChen/yaml2nuctrans.git?rev=v1.0.0#5423047943939f3d5287b702d7b2406415115e70" }
+source = { git = "https://github.com/CQ-QianChen/yaml2nuctrans.git?rev=d103b3cc4d0ff18e89656c83eadd92c878dbd0a5#d103b3cc4d0ff18e89656c83eadd92c878dbd0a5" }
 dependencies = [
-    { name = "astropy" },
     { name = "gmsh" },
     { name = "joblib" },
     { name = "ogs" },
     { name = "ogstools" },
+    { name = "pyyaml" },
     { name = "radioactivedecay" },
+    { name = "scipy" },
     { name = "vtuinterface" },
 ]
 

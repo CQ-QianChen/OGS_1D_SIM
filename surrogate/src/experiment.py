@@ -1,40 +1,20 @@
 """
-experiment.py - Single source of truth for one OGS-surrogate experiment.
+Single source of truth for one OGS-surrogate experiment.
 
-The problem this solves
------------------------
-The workflow stages (sampling -> model -> surrogate -> report) each used to carry
-their OWN copy of the same settings: case, sample size, seed, sampling method,
-the z depths, the PCE options, ... The only thing linking a stage's output to the
-next stage's input was a filename string rebuilt by hand in every script, e.g.
+One yaml per experiment holds the settings every stage needs, so paths and
+options are derived here instead of retyped in each script. Each stage writes a
+manifest beside its output recording the config hash, git sha and timestamp.
 
-    ensemble_results_with_sample_sobol_size500_seed21.h5
+    exp = Experiment.load("input/surrogate_config_Case1.yaml")
+    exp.training_path
+    exp.engine_path
 
-If any copy drifted (you bumped the size in one place but not another) the next
-stage either crashed with "file not found" or - worse - silently loaded a stale
-file and you trained on the wrong data without knowing.
-
-This module replaces those scattered copies with ONE yaml file per experiment.
-Every stage loads the same `Experiment` and asks it for paths and settings, so
-the stages can no longer disagree. Each stage also drops a *manifest* (a small
-JSON "receipt") next to its output recording exactly what produced it -
-config hash, git sha, timestamp, how many samples succeeded - so every file on
-disk remembers how it was made.
-
-Usage
------
-    from surrogate.src.experiment import Experiment
-    exp = Experiment.load("experiments/setup2_n500.yaml")
-    print(exp.describe())          # human-readable plan
-    exp.training_path              # derived, never re-typed
-    exp.engine_path                # derived from the same settings
-
-This module deliberately imports nothing heavy (no BayesValidRox), so stage 1
-stays fast. The PCE / ExpDesigns builders import BVR lazily, only when called.
+Imports nothing heavy: BayesValidRox is loaded lazily, only where it is used.
 """
 from __future__ import annotations
 
 import json
+import re
 import hashlib
 import subprocess
 from dataclasses import dataclass
@@ -133,15 +113,57 @@ def manifest_path_for(target_file):
     return Path(str(target_file) + _MANIFEST_SUFFIX)
 
 
-def _tp_label(results_root, entry, specs, train):
-    """The 'TP' cell: "{fitted}/{available}" — points actually fitted over the
-    number in the training file, e.g. "80/100" for a run capped with --n_init.
+# Data filenames look like
+#   ensemble_results_with_sample_{method}_size{N}_seed{S}.h5
+# which is where the sampling design is recovered from now that specs stores the
+# filename instead of the old {size, method, seed} block.
+_SAMPLE_RE = re.compile(r"sample_(.+?)_size(\d+)_seed(\d+)")
 
-    n_init only appears in the registry specs for engines trained after that
-    flag existed; for older ones read the engine's own manifest, and if that is
-    unavailable too, assume every point was used.
+
+def _sample_info(specs, train):
+    """(method, seed, size) for an engine, from either specs layout.
+
+    New engines record `training_data` (a filename); older ones a `train` dict.
+    Returns None for anything that cannot be recovered.
     """
-    size = train.get("size")
+    method, seed, size = train.get("method"), train.get("seed"), train.get("size")
+    if method is None:
+        m = _SAMPLE_RE.search(str(specs.get("training_data", "")))
+        if m:
+            method, size, seed = m.group(1), int(m.group(2)), int(m.group(3))
+    return method, seed, size
+
+
+def _opt(specs, block, key, legacy_key=None):
+    """Read a surrogate option from specs, tolerating both layouts.
+
+    Options moved into `pce_opts` / `gp_opts` sub-dicts; engines registered before
+    that keep them at the top level (and the GP kernel was called `kernel` there,
+    not `kernel_type`). Look in the block first, then fall back to flat.
+    """
+    blk = specs.get(block)
+    if isinstance(blk, dict) and blk.get(key) is not None:
+        return blk[key]
+    for k in (key, legacy_key):
+        if k and specs.get(k) is not None:
+            return specs[k]
+    return None
+
+
+def _cell(value, fmt=str):
+    """Table cell: '-' when a field does not apply to this surrogate family."""
+    return "-" if value is None else fmt(value)
+
+
+def _tp_label(results_root, entry, specs, train):
+    """The 'TP' cell: how many training points the surrogate was actually fitted
+    on, i.e. n_init.
+
+    n_init caps the training file from the start, so it is the real training-set
+    size; when it is null every point in the file was used and the file's own
+    size is the answer. Engines trained before the n_init flag existed have it
+    only in their manifest, not in the registry specs.
+    """
     n_init = specs.get("n_init")
     if n_init is None:
         manifest = Path(results_root) / entry.get("dir", "") / "engine.pkl.manifest.json"
@@ -151,10 +173,8 @@ def _tp_label(results_root, entry, specs, train):
             except (OSError, json.JSONDecodeError):
                 n_init = None
     if n_init is None:
-        n_init = size
-    if size is None and n_init is None:
-        return "?"
-    return f"{n_init}/{size}"
+        _, _, n_init = _sample_info(specs, train)
+    return _cell(n_init)
 
 
 def render_engine_index(results_root, registry, setup_label):
@@ -166,9 +186,10 @@ def render_engine_index(results_root, registry, setup_label):
     results_root = Path(results_root)
     entries = sorted(registry.get("engines", {}).values(),
                      key=lambda e: e.get("version", 0))
-    header = (f"{'Ver':<5}{'Dir':<12}{'QoI':<10}{'Nodes':>6}{'TP':>10}  "
-              f"{'Type':<6}{'Reg':<18}{'q':>5}{'Deg':>8}  "
-              f"{'Transform':<14}{'Sample':<18}{'Created':<20}")
+    header = (f"{'Ver':<5}{'Dir':<12}{'QoI':<10}{'TP':>10}  "
+              f"{'Type':<9}{'Reg':<18}{'q':>5}{'Deg':>8}  "
+              f"{'Kernel':<9}{'Iso':<7}{'Rest':>5}  "
+              f"{'Sample':<18}")
     lines = [
         f"Engine index — {setup_label} (surrogate_results/)",
         f"generated {datetime.now().isoformat(timespec='seconds')}",
@@ -178,13 +199,20 @@ def render_engine_index(results_root, registry, setup_label):
     ]
     for e in entries:
         s = e.get("specs", {})
-        deg = s.get("degree")
-        deg_str = "-".join(str(d) for d in deg) if isinstance(deg, list) else str(deg)
-        transform = s.get("transform")
-        transform_str = str(transform) if transform not in (None, "", "none") else "-"
         tr = s.get("train", {})
-        method, seed = tr.get("method"), tr.get("seed")
-        sample = f"{method} seed{seed}" if method else "unknown"
+        # PCE columns (blank for a pure GP), GP columns (blank for a pure PCE);
+        # a pce_gpe engine carries both, so every column is filled.
+        deg = _opt(s, "pce_opts", "degree")
+        deg_str = ("-".join(str(d) for d in deg) if isinstance(deg, list)
+                   else _cell(deg))
+        reg = _opt(s, "pce_opts", "reg_method")
+        q_norm = _opt(s, "pce_opts", "q_norm")
+        kernel = _opt(s, "gp_opts", "kernel_type", legacy_key="kernel")
+        isotropy = _opt(s, "gp_opts", "isotropy")
+        iso_str = "-" if isotropy is None else ("iso" if isotropy else "aniso")
+        restarts = _opt(s, "gp_opts", "n_restarts")
+        method, seed, _ = _sample_info(s, tr)
+        sample = f"{method} seed{seed}" if method else "-"
         # TP is "fitted/available": n_init points actually used out of the
         # training file's size. Without both numbers a capped run (80 of 100)
         # is indistinguishable from an uncapped one. n_init is absent from
@@ -193,12 +221,12 @@ def render_engine_index(results_root, registry, setup_label):
         tp = _tp_label(results_root, e, s, tr)
         lines.append(
             f"v{e.get('version', '?'):<4}{e.get('dir', '?'):<12}"
-            f"{str(s.get('output_qoi', '?')):<10}{str(s.get('n_nodes', '?')):>6}"
+            f"{str(s.get('output_qoi', '?')):<10}"
             f"{tp:>10}  "
-            f"{str(s.get('type', '?')):<6}{str(s.get('reg_method', '') or '-'):<18}"
-            f"{str(s.get('q_norm', '?')):>5}{deg_str:>8}  "
-            f"{transform_str:<14}"
-            f"{sample:<18}{str(e.get('created', '?')):<20}"
+            f"{_cell(s.get('type')):<9}{_cell(reg):<18}"
+            f"{_cell(q_norm):>5}{deg_str:>8}  "
+            f"{_cell(kernel):<9}{iso_str:<7}{_cell(restarts):>5}  "
+            f"{sample:<18}"
         )
     results_root.mkdir(parents=True, exist_ok=True)
     out = results_root / INDEX_FILENAME

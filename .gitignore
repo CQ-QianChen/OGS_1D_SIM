@@ -35,3 +35,4 @@ eggs/
 model_results/
 sampled_data/
 surrogate_results/
+surrogate_results_*/

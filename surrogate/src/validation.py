@@ -116,46 +116,6 @@ def validation_error(true_y, sim_y, sim_std=None, std_metrics=False):
 
     return criteria_dict
 
-def pooled_validation_error(true_y, sim_y):
-    """
-    Pooled (micro-averaged) counterpart to validation_error(). Instead of computing a ratio-based
-    criterion independently per output location/time step and then averaging the finished ratios
-    (which lets a near-zero denominator at one location dominate the average), this sums the
-    numerator and denominator separately across all locations and divides once. Every location is
-    still included, but a location with no variance/signal (e.g. an early time step where the true
-    value is exactly zero everywhere) can no longer explode the result — it contributes ~0 to both
-    the numerator and denominator instead of being weighted equally with informative locations.
-    Args:
-        true_y: dict, with an array [mc_valid, n_obs] for each output type.
-        sim_y: dict, with an array [mc_valid, n_obs] for each output type.
-
-    Returns: dict
-        with pooled validation criteria, a key for each criterion, and a subkey for each output type.
-        Each value is a single scalar (unlike validation_error, which returns one value per n_obs).
-    """
-    criteria_dict = {'r2_pooled': dict(), 'rmse_pooled': dict(), 'nrmse_range': dict(),
-                      'mean_error_pooled': dict(), 'std_error_pooled': dict()}
-
-    for key in sim_y:
-        t = np.asarray(true_y[key])
-        p = np.asarray(sim_y[key])
-        res = t - p
-        ss_res = np.sum(res ** 2, axis=0)
-        ss_tot = np.sum((t - t.mean(axis=0)) ** 2, axis=0)
-
-        criteria_dict['r2_pooled'][key] = 1.0 - ss_res.sum() / ss_tot.sum()
-        criteria_dict['rmse_pooled'][key] = np.sqrt(np.mean(res ** 2))
-
-        field_range = t.max() - t.min()
-        criteria_dict['nrmse_range'][key] = criteria_dict['rmse_pooled'][key] / field_range
-
-        mean_t, mean_p = t.mean(axis=0), p.mean(axis=0)
-        std_t, std_p = t.std(axis=0), p.std(axis=0)
-        criteria_dict['mean_error_pooled'][key] = np.abs(mean_t - mean_p).sum() / np.abs(mean_t).sum()
-        criteria_dict['std_error_pooled'][key] = np.abs(std_t - std_p).sum() / std_t.sum()
-
-    return criteria_dict
-
 def save_valid_criteria(new_dict, old_dict, x_):
     """
     Saves the validation criteria for the current iteration (n_tp) to an existing dictionary, so we can have the

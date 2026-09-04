@@ -18,11 +18,45 @@ box writes. Nothing here imports the surrogate box, and nothing is written.
 """
 import argparse
 import json
+import re
 from pathlib import Path
 
 BOX_DIR = Path(__file__).resolve().parent
 WORKFLOW_DIR = BOX_DIR.parent
 OUTPUT_DIR = WORKFLOW_DIR / "output"
+
+
+# Engines record their surrogate options under `pce_opts` / `gp_opts`; those
+# registered before that layout keep them at the top level, and named the GP
+# kernel `kernel` rather than `kernel_type`. The same readers live in
+# surrogate/src/experiment.py, mirrored here so this box stays import-free.
+_SAMPLE_RE = re.compile(r"sample_(.+?)_size(\d+)_seed(\d+)")
+
+
+def _sample_info(specs, train):
+    """(method, seed, size) for an engine, from either specs layout."""
+    method, seed, size = train.get("method"), train.get("seed"), train.get("size")
+    if method is None:
+        m = _SAMPLE_RE.search(str(specs.get("training_data", "")))
+        if m:
+            method, size, seed = m.group(1), int(m.group(2)), int(m.group(3))
+    return method, seed, size
+
+
+def _opt(specs, block, key, legacy_key=None):
+    """Read a surrogate option from its block, falling back to the flat layout."""
+    blk = specs.get(block)
+    if isinstance(blk, dict) and blk.get(key) is not None:
+        return blk[key]
+    for k in (key, legacy_key):
+        if k and specs.get(k) is not None:
+            return specs[k]
+    return None
+
+
+def _cell(value, fmt=str):
+    """Table cell: '-' when a field does not apply to this surrogate family."""
+    return "-" if value is None else fmt(value)
 
 
 def discover_cases():
@@ -60,6 +94,7 @@ def load_engines(registry_path):
     for entry in reg.get("engines", {}).values():
         specs = entry.get("specs", {})
         train = specs.get("train", {})
+        method, seed, size = _sample_info(specs, train)
         engine_dir = registry_path.parent / entry.get("dir", "")
         n_init = specs.get("n_init")
         if n_init is None:
@@ -69,8 +104,8 @@ def load_engines(registry_path):
                     n_init = json.loads(manifest.read_text()).get("n_init")
                 except (OSError, json.JSONDecodeError):
                     n_init = None
-        entry["_n_init"] = n_init if n_init is not None else train.get("size")
-        entry["_train"] = train
+        entry["_n_init"] = n_init if n_init is not None else size
+        entry["_sample"] = (method, seed, size)
         entry["_specs"] = specs
         entry["_dir"] = engine_dir
         entry["_exists"] = (engine_dir / "engine.pkl").is_file()
@@ -84,26 +119,32 @@ def format_case(case_no, case_name, engines, show_paths=False):
         lines.append("      (no engines trained yet)")
         return lines
 
-    header = (f"      {'Eng':<6}{'QoI':<10}{'TP':>10}  "
-              f"{'Method':<10}{'Seed':>5}  {'Deg':>4}{'q':>6}  "
-              f"{'Nodes':>6}  {'Trained':<17}")
+    header = (f"      {'Eng':<6}{'QoI':<10}{'TP':>10}  {'Type':<9}"
+              f"{'Deg':>6}{'q':>6}  {'Kernel':<9}"
+              f"{'Nodes':>6}  {'Method':<10}{'Seed':>5}  {'Trained':<17}")
     lines += [header, "      " + "-" * (len(header) - 6)]
 
     for e in engines:
-        s, train = e["_specs"], e["_train"]
-        deg = s.get("degree")
-        deg_str = "-".join(str(d) for d in deg) if isinstance(deg, list) else str(deg)
+        s = e["_specs"]
+        method, seed, size = e["_sample"]
+        # PCE columns are blank for a pure GP and vice versa; a pce_gpe engine
+        # carries both.
+        deg = _opt(s, "pce_opts", "degree")
+        deg_str = ("-".join(str(d) for d in deg) if isinstance(deg, list)
+                   else _cell(deg))
+        q_norm = _opt(s, "pce_opts", "q_norm")
+        kernel = _opt(s, "gp_opts", "kernel_type", legacy_key="kernel")
         created = str(e.get("created", "?"))[:16].replace("T", " ")
         # A capped run is the interesting case: show "80/100" so it can't be
         # confused with an uncapped 100-point engine. Same format as engines.txt.
-        tp = f"{e['_n_init']}/{train.get('size')}"
+        tp = f"{e['_n_init']}/{_cell(size)}"
         flag = "" if e["_exists"] else "  [MISSING engine.pkl]"
         lines.append(
             f"      v{e.get('version','?'):<5}{str(s.get('output_qoi','?')):<10}"
-            f"{tp:>10}  "
-            f"{str(train.get('method','?')):<10}{str(train.get('seed','?')):>5}  "
-            f"{deg_str:>4}{str(s.get('q_norm','?')):>6}  "
-            f"{str(s.get('n_nodes','?')):>6}  {created:<17}{flag}"
+            f"{tp:>10}  {_cell(s.get('type')):<9}"
+            f"{deg_str:>6}{_cell(q_norm):>6}  {_cell(kernel):<9}"
+            f"{str(s.get('n_nodes','?')):>6}  "
+            f"{_cell(method):<10}{_cell(seed):>5}  {created:<17}{flag}"
         )
         if show_paths:
             lines.append(f"             {engine_relpath(e['_dir'])}")

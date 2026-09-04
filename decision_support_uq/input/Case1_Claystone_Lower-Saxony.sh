@@ -1,26 +1,11 @@
-#!/bin/bash
-# ============================================================================
-# Case 1 - plot a trained surrogate.  Run from inside decision_support_uq/:
-#     cd decision_support_uq && bash ./input/Case1_Claystone_Lower-Saxony.sh
-#
-# WHICH ENGINE?  set ENGINE to the v-number you want to plot. List them with
-#     python list_engines.py
-# which prints every trained engine for this case with its family and settings
-# (aPCE, GPE, PCE_GPE). CASE/ENGINE override surrogate_file in the yaml.
-#
-# Nothing here is family-specific: a GP, an aPCE and a PCE+GP hybrid engine are
-# all read the same way - how the engine was trained is recovered from its own
-# manifest, so this file never needs to know which family it is.
-#
-# Settings are plain variables: edit any value without worrying about trailing
-# backslashes or line continuations.
+
 # ============================================================================
 
 CONFIG=./input/uq_config_Case1_Claystone_Lower-Saxony.yaml
 
 # ---- which engine to plot (see: python list_engines.py) --------------------
 CASE=1
-ENGINE=7
+ENGINE=2
 
 # ---- which plots to generate ----------------------------------------------
 WHAT_TO_PLOT="scatter timeseries timeseries_grid sobol distribution depth_profile surrogate_uncertainty"
