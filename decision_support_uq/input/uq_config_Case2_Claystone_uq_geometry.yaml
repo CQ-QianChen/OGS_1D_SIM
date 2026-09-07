@@ -1,40 +1,17 @@
-# ============================================================================
-# Config for the DECISION_SUPPORT_UQ box only - plotting/validation/UQ settings
-# Paired with surrogate/input/surrogate_config_Case2_Claystone_uq_geometry.yaml
-# by name, but never reads it: everything about how the engine was trained
-# (case, qoi, z_interest, training size) is read back from the engine's own
-# engine.pkl.manifest.json, next to surrogate_file below.
-#
-# NOTHING here is family-specific: a GP, a PCE and a PCE+GP hybrid engine are
-# all read identically.
-#
-# Paths are relative to decision_support_uq/ (this box's own directory), the
-# working directory the .sh scripts in input/ run from.
-# ============================================================================
 
-# Fallback only: plot_case.sh passes --case/--engine, which OVERRIDE this line.
-# One uq config per case serves EVERY family - a GP engine and a PCE engine are
-# read identically; --engine picks which one. Run `python list_engines.py` for
-# the menu of trained engines and their types.
 surrogate_file: ../output/Case2_Claystone_uq_geometry/surrogate_results/engine_v1/engine.pkl
 
 uq:
-  n_samples: 10000        # forward-UQ prior sample count, used only if sample_path is empty
-  sample_path: null       # optional: evaluate on a pre-drawn sample file instead of generating one
+  n_samples: 10000        # prior sample count, used only if sample_path is empty
+  sample_path: null       # pre-drawn sample file instead of generating one
   what_to_plot: [scatter, timeseries, timeseries_grid, sobol, distribution,
                  depth_profile, surrogate_uncertainty]
 
 validation:
-  # null -> use whichever validation run the ENGINE was trained against, read
-  # from its manifest. That is almost always what you want: it keeps the
-  # metrics matched to the --val_* the surrogate box was given.
-  # Set a path here only to score against a DIFFERENT run, and make sure it
-  # does not overlap the training design - a Sobol set is a subset of a
-  # larger Sobol set with the same seed, and scores a meaningless R2 of 1.
-  validation_file: null
-  t_start: null            # skip early time steps in metrics; null -> all
-  scatter_t: 100000        # null -> last time step
-  dist_z: null
-  dist_t: null
-  profile_t: null
-  gif: {n_interp: 10, fps: 8}
+  validation_file: null        # null -> the run the engine was validated against
+  t_start: null                # skip time steps before this in metrics; null -> all
+  scatter_t: 100000            # time for the scatter plot; null -> last time step
+  dist_z: null                 # depths for the distribution plot; null -> all trained depths
+  dist_t: null                 # times for the distribution plot; null -> profile_t, then 4 spread out
+  profile_t: null              # time for the depth-profile plot; null -> last time step
+  gif: {n_interp: 10, fps: 8}  # depth-profile animation: frames blended per step, playback speed

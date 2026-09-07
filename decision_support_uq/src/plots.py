@@ -410,6 +410,15 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
         ax2.set_xticks(np.arange(0, t_yrs.max() + 1e5, 1e5))
         ax2.grid(True, alpha=0.3)
 
+        # Zoom lines: link the marked depth on the column to the panel corners.
+        if z_num is not None:
+            for corner in ((0, 1), (0, 0)):
+                fig.add_artist(ConnectionPatch(
+                    xyA=(1, z_num), xyB=corner,
+                    coordsA="data", coordsB="axes fraction",
+                    axesA=ax1, axesB=ax2,
+                    color="black", linestyle="--", alpha=0.5))
+
         if output_qoi == "I-129":
             fig.suptitle(f"{output_qoi} concentration", fontsize=16, y=0.98)
         else:
@@ -558,7 +567,15 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
         else:
             ax_ts.set_xticklabels([])
 
+        # Zoom lines: link this depth on the shared column to its own panel.
         z_num = _get_numeric_depth(z, base_config)
+        if z_num is not None:
+            for corner in ((0, 1), (0, 0)):
+                fig.add_artist(ConnectionPatch(
+                    xyA=(1, z_num), xyB=corner,
+                    coordsA="data", coordsB="axes fraction",
+                    axesA=ax_strat, axesB=ax_ts,
+                    color="black", linestyle="--", alpha=0.5))
 
     z_tag = "_".join(_get_tag(z) for z in z_available)
     if output_qoi == "I-129":

@@ -1,0 +1,48 @@
+# Config for the SURROGATE box - Case3_Claystone.
+# Surrogate types: pce | gpe | gpe_torch | pce_gpe
+# Each family reads only its own block, so the others can stay set.
+
+case: Case3_Claystone                # -> output/Case3_Claystone/
+node_tag: null                       # optional suffix on the surrogate output dir
+
+# data files to train and validate on (inside output/{case}/model_results/)
+training_data: null                  # no model runs for this case yet
+validation_data: null                # null skips validation entirely
+
+surrogate:
+  type: pce                          # pce | gpe | gpe_torch | pce_gpe
+  output_qoi: I-129                  # which QoI to build the surrogate for
+  n_init: null                       # cap on training points; null -> use ALL
+  parallel: true                     # parallelise across output nodes
+  t_interest: null                   # null -> all time steps
+  transform: null                    # null | div_by_max | standardize | minmax
+
+  # depths to train on: numeric z values or rock layer boundaries
+  z_interest:
+    - Host_rock_top
+    - Host_rock_bottom
+
+  # PCE options (type: pce, and the PCE part of pce_gpe)
+  pce_opts:
+    type: aPCE                       # aPCE | PCE
+    reg_method: FastARDExtended      # FastARDExtended | FastARD | OLS | BRR | ARD | LARS | BCS | VBL | EBL
+    q_norm: 0.6                      # hyperbolic truncation norm
+    degree: [2, 3, 4]                # polynomial degree(s) to search
+    dim_red_method: no               # no | pca
+    bootstrap_method: fast           # fast | normal
+    n_bootstrap_itrs: 1
+    input_transform: user
+
+  # GP options (type: gpe or gpe_torch, and the GP part of pce_gpe)
+  gp_opts:
+    kernel_type: Matern              # Matern | RBF | RQ
+    isotropy: false                  # false = one length scale per parameter
+    auto_select: false               # true = fit all three kernels, keep the best
+    n_restarts: 10                   # restarts of hyperparameter optimizer
+    noisy: true                      # add WhiteKernel for observation noise
+    nugget: 1.0e-9                   # kernel-diagonal jitter
+    normalize_x_method: norm         # norm | standard | none
+    transform_y_method: norm         # norm | standard | none
+    gpe_reg_method: LBFGS
+    dim_red_method: no               # no | pca
+    input_transform: user

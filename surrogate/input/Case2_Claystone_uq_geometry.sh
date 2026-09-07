@@ -1,30 +1,10 @@
 #!/bin/bash
-# ============================================================================
-# Case 2 - train a surrogate.  Run from inside surrogate/:
-#     cd surrogate && bash ./input/Case2_Claystone_uq_geometry.sh
-#
-# HOW TO SWITCH SURROGATE FAMILY
-#   change TYPE below to:  pce | gpe | gpe_torch | pce_gpe
-#
-# Every family's parameters can stay set: each TYPE reads only its own block and
-# ignores the rest, so the PCE knobs do nothing on a GP run and vice versa.
-#
-# Each family lands in its OWN engine_v{N}/ (type feeds the engine
-# fingerprint), so switching TYPE never overwrites an engine you already
-# trained.
-# ============================================================================
-
 CONFIG=./input/surrogate_config_Case2_Claystone_uq_geometry.yaml
 
-# ---- shared: which model runs to train/validate on (picks the .h5 by name) --
 TRAINING_DATA="ensemble_results_with_sample_sobol_size100_seed21.h5"
 VALIDATION_DATA="ensemble_results_with_sample_random_size20_seed21.h5"
 
-# ---- shared: how many of those training points to actually fit -------------
-# Counted from the START of the training file. Set empty or null for all.
 N_INIT=100
-
-# ---- surrogate family: pce | gpe | gpe_torch | pce_gpe ---------------------
 TYPE=pce
 
 # ---- PCE params  (used by pce and pce_gpe) ---------------------------------

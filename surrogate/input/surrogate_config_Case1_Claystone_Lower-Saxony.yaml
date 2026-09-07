@@ -17,7 +17,7 @@ node_tag: null                       # optional suffix on the surrogate output d
 
 # ---- data files to train and validate on (inside output/{case}/model_results/)
 training_data: ensemble_results_with_sample_sobol_size500_seed21.h5
-validation_data: ensemble_results_with_sample_random_size100_seed21.h5   # null skips validation entirely
+validation_data: null                # null skips validation entirely
 
 # ---- surrogate training ----------------------------------------------------
 surrogate:
