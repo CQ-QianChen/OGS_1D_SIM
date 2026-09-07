@@ -458,23 +458,9 @@ class Experiment:
                 node[k] = v
 
     @property
-    def cleanup(self):
-        return bool((self.raw.get("sampling") or {}).get("cleanup", True))
-
-    # ---- directories (model data is shared across node variants) ---------- #
-    @property
-    def model_setup_dir(self):
-        # Model data always lives under output/{Case}; node variants reuse it.
-        return self.case_dir
-
-    @property
     def surrogate_setup_dir(self):
         suffix = f"_{self.node_tag}" if self.node_tag else ""
         return self.workflow_dir / "output" / f"{self.case}{suffix}"
-
-    @property
-    def sampled_data_dir(self):
-        return self.case_dir / "sampled_data"
 
     @property
     def model_results_dir(self):
@@ -500,17 +486,6 @@ class Experiment:
         # Legacy fallback to sampling.val
         return None if self.val is None else self.model_results_dir / self.val.filename
 
-    # ---- scratch dirs for the parallel OGS runs (kept at original defaults) #
-    @property
-    def model_base_dir(self):
-        d = (self.raw.get("run_dirs") or {}).get("model_base")
-        return Path(d) if d else self.workflow_dir.parent / "model" / "material_geometry_sampling_batch_runs"
-
-    @property
-    def output_base_dir(self):
-        d = (self.raw.get("run_dirs") or {}).get("output_base")
-        return Path(d) if d else self.workflow_dir.parent / "results" / "material_geometry_sampling_batch_runs"
-
     # ---- surrogate -------------------------------------------------------- #
     @property
     def surrogate(self):
@@ -519,11 +494,6 @@ class Experiment:
     @property
     def output_qoi(self):
         return self.surrogate.get("output_qoi", "I-129")
-
-    @property
-    def qoi_unit(self):
-        """Derive the physical unit from output_qoi: flux → mol/(m²·year), else mol/L."""
-        return "mol/(m²·year)" if "flux" in self.output_qoi.lower() else "mol/L"
 
     @property
     def z_interest(self):
@@ -1006,26 +976,6 @@ class Experiment:
             input_transform=pce.get("input_transform", "user"),
         )
 
-    def build_exp_design_opts(self, training_path):
-        """ 
-        Create an experimental design object that holds the sampling method and size. 
-        If training_path is provided, the sampling method is "user", otherwise it is "sobol".
-        Currently not used in the workflow. Kept for future flexibility.
-        """
-        bvr = _import_bvr()
-        ExpDesigns = bvr.ExpDesigns
-        return lambda inputs: ExpDesigns(
-            input_object=inputs,
-            sampling_method="user" if training_path is not None else "sobol",
-            n_init_samples=self.n_init,
-        )
-
-    # ---- plot settings --------------------------------------------------- #
-    @property
-    def plots(self):
-        """Plot settings from config (NOTE: Used in post-processing)."""
-        return self.raw.get("plots") or {}
-
     # ---- manifests ------------------------------------------ #
     def config_hash(self):
         """Content hash of the experiment file + the two input yamls it points to."""
@@ -1063,46 +1013,6 @@ class Experiment:
                 f"Training data {self.training_path.name} was produced for case "
                 f"'{man.get('case')}', but this experiment is '{self.case}'. "
                 f"Re-run the sampling and model boxes, or fix the config."
-            )
-
-    def require_engine(self):
-        """Checks if the trained engine exists (NOTE: Used in post-processing)."""
-        if not self.engine_path.exists():
-            raise FileNotFoundError(
-                f"Trained engine not found:\n  {self.engine_path}\n\n"
-                f"No engine_v* in {self.surrogate_results_root.relative_to(self.workflow_dir)} "
-                f"matches this config ({self.run_name}).\n"
-                f"Run stage 2 first with this experiment "
-                f"(EXPERIMENT = '{self.path.name}' in surrogate_run_template.py)."
-            )
-
-    @staticmethod
-    def validate_subset(requested, available, label="depth", tol=1.0):
-        """Ensure all requested values exist in `available` (NOTE: Used in post-processing)."""
-        if requested is None:
-            return
-
-        def _num(v):
-            try:
-                return float(v)
-            except (ValueError, TypeError):
-                return None
-
-        def _matches(r, a):
-            rn, an = _num(r), _num(a)
-            if rn is not None and an is not None:
-                return abs(rn - an) <= tol
-            return str(r) == str(a)
-
-        missing = [r for r in requested
-                   if not any(_matches(r, a) for a in available)]
-        if missing:
-            raise ValueError(
-                f"Requested {label}(s) {missing} were not in the trained set "
-                f"(within {tol}).\n"
-                f"Available {label}s: {sorted(str(a) for a in available)}\n"
-                f"Depths are snapped to the nearest mesh node, so ask for a "
-                f"depth close to one of the above."
             )
 
     # ---- human-readable plan --------------------------------------------- #

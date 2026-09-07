@@ -135,7 +135,7 @@ def train(exp):
 
     engine = train_surrogate(
         meta_model_opts=exp.build_meta_model_opts(),
-        exp_design_opts=None, #exp.build_exp_design_opts(exp.training_path),
+        exp_design_opts=None,
         n_init=exp.n_init,
         parameters_path=exp.parameters_path,
         case_dir=exp.case_dir,
