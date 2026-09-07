@@ -1,9 +1,10 @@
 """
 Single source of truth for one OGS-surrogate experiment.
 
-One yaml per experiment holds the settings every stage needs, so paths and
-options are derived here instead of retyped in each script. Each stage writes a
-manifest beside its output recording the config hash, git sha and timestamp.
+You edit one yaml (surrogate_config_{Case}.yaml); the sampling and model
+configs are found from the case name. Paths and options are derived here
+instead of retyped in each script. Training writes a manifest beside
+engine.pkl; the post-processing box reads that, not this config.
 
     exp = Experiment.load("input/surrogate_config_Case1.yaml")
     exp.training_path
@@ -34,8 +35,7 @@ REGISTRY_FILENAME = "engines.json"  # Registry mapping config fingerprints to en
 INDEX_FILENAME = "engines.txt"     # Human-readable summary table rendered from engines.json
 
 def _resolve_surrogate_type(raw_type: str) -> str:
-    """Normalize user-specified surrogate type string into one of:
-    'pce', 'gpe', 'gpe_torch', 'pce_gpe'."""
+    """Normalize a type string to 'pce', 'gpe', 'gpe_torch' or 'pce_gpe'."""
     if raw_type is None:
         return "pce"
     s = str(raw_type).strip().lower()
@@ -54,7 +54,7 @@ def _resolve_surrogate_type(raw_type: str) -> str:
 
 
 def _import_bvr():
-    """Import bayesvalidrox, supporting both local submodule and installed package."""
+    """Import bayesvalidrox from the local submodule or the installed package."""
     try:
         from . import bayesvalidrox as bvr
         return bvr
@@ -73,7 +73,7 @@ def _check_gpe_torch_available() -> bool:
 
 
 def _depth_sort_key(v):
-    """Sort key that safely sorts mixed numeric depths and symbolic layer names."""
+    """Sort key for depths that mix floats and layer names."""
     try:
         return (0, float(v), "")
     except (ValueError, TypeError):
@@ -135,11 +135,10 @@ def _sample_info(specs, train):
 
 
 def _opt(specs, block, key, legacy_key=None):
-    """Read a surrogate option from specs, tolerating both layouts.
+    """Read a surrogate option from specs, block first then flat.
 
-    Options moved into `pce_opts` / `gp_opts` sub-dicts; engines registered before
-    that keep them at the top level (and the GP kernel was called `kernel` there,
-    not `kernel_type`). Look in the block first, then fall back to flat.
+    Options moved into pce_opts/gp_opts sub-dicts; engines registered before that
+    keep them at the top level, where the GP kernel was called `kernel`.
     """
     blk = specs.get(block)
     if isinstance(blk, dict) and blk.get(key) is not None:
@@ -156,13 +155,11 @@ def _cell(value, fmt=str):
 
 
 def _tp_label(results_root, entry, specs, train):
-    """The 'TP' cell: how many training points the surrogate was actually fitted
-    on, i.e. n_init.
+    """The 'TP' cell: training points actually fitted on, i.e. n_init.
 
-    n_init caps the training file from the start, so it is the real training-set
-    size; when it is null every point in the file was used and the file's own
-    size is the answer. Engines trained before the n_init flag existed have it
-    only in their manifest, not in the registry specs.
+    n_init caps the file from the start, so it is the real training-set size;
+    null means every point was used. Engines predating the flag have it only in
+    their manifest, not in the registry specs.
     """
     n_init = specs.get("n_init")
     if n_init is None:
@@ -344,15 +341,11 @@ class Experiment:
 
     @property
     def has_sampled_geometry(self):
-        """True when this case's own sampling config lists 'geometry' as
-        uncertain (e.g. Case2_Claystone_uq_geometry) - i.e. layer boundary
-        depths themselves vary per sample, not just rock properties.
+        """True when the sampling config lists 'geometry' as uncertain, i.e.
+        the layer boundaries move per sample (Case2).
 
-        Changes how z_interest must be read: a single nominal depth does not
-        mean the same physical location across samples when the boundary
-        itself moves, so z_interest stays as NAMES (not resolved to one
-        float) and data_io.read_response_moving_boundary() is used instead
-        of the shared-nearest-node read_response().
+        Then z_interest stays as names and data_io uses the moving-boundary
+        reader: one fixed depth is not one physical location across samples.
         """
         if not self.parameters_path.exists():
             return False
@@ -410,12 +403,9 @@ class Experiment:
             self.raw["validation_data"] = str(validation_data)
 
     def apply_surrogate_overrides(self, **overrides):
-        """Override in-memory surrogate options (e.g. from CLI flags).
+        """Override surrogate options in memory (CLI flags beat the yaml).
 
-        Args:
-            **overrides: Subset of surrogate keys ({type, n_init, degree, q_norm, reg_method,
-                         kernel_type, isotropy, n_restarts, auto_select, noisy, nugget,
-                         normalize_x_method, dim_red_method, ...}). Only non-None values are applied.
+        Keys are routed to pce_opts or gp_opts by name; None values are ignored.
         """
         given = {k: v for k, v in overrides.items() if v is not None}
         if not given:
@@ -499,24 +489,15 @@ class Experiment:
     def z_interest(self):
         """Depths the surrogate is trained at.
 
-        Entries may be plain depths (-522.51) or layer-boundary NAMES from the
-        case's geometry/rock_interface.yaml, e.g. 'Host_rock_bottom'. Names are
-        preferred: they mean the same thing in every case even though the actual
-        depth differs (the host rock sits at -400 m in Case1 and -1000 m in
-        Case3_Crystalline), and they express the quantity that is actually of
-        interest - how much is leaving a given boundary.
+        Entries are plain depths (-522.51) or boundary names from the case's
+        geometry/rock_interface.yaml ('Host_rock_bottom'). Names are preferred:
+        the host rock sits at -400 m in Case1 and -1000 m in Case3_Crystalline.
 
-        When this case samples geometry itself (has_sampled_geometry - the
-        boundary depth is a different, uncertain quantity per sample), names
-        are returned AS STRINGS, not resolved to one nominal float: a single
-        fixed depth does not mean the same physical location across samples
-        once the boundary moves, so data_io.read_response_moving_boundary()
-        must resolve each name per-sample instead. For a fixed-geometry case,
-        names ARE resolved to nominal floats here, same as before.
+        Names resolve to floats here, except when the case samples its own
+        geometry - then they stay strings for data_io to resolve per sample.
 
-        Do NOT train at the source depth: concentration there is imposed by the
-        boundary condition, so it does not vary across samples and nothing can be
-        fitted to it (train_surrogate refuses, with an explanation).
+        Do not train at the source depth: it is fixed by the boundary condition
+        and does not vary across samples, so nothing can be fitted to it.
         """
         z = self.surrogate.get("z_interest")
         if z is None:
@@ -589,7 +570,7 @@ class Experiment:
 
     @property
     def surrogate_type(self):
-        """Assigns default surrogate label from user input: 'pce', 'gpe', 'gpe_torch', or 'pce_gpe'."""
+        """One of 'pce', 'gpe', 'gpe_torch', 'pce_gpe'."""
         stype = _resolve_surrogate_type(self.surrogate.get("type", "pce"))
         if stype == "gpe_torch":
             if not _check_gpe_torch_available():
@@ -604,7 +585,7 @@ class Experiment:
 
     @property
     def pce_options(self):
-        """PCE-specific hyperparameters with default fallbacks."""
+        """PCE hyperparameters, merged over defaults."""
         pce_dict = (
             self.surrogate.get("pce_opts")
             or self.surrogate.get("pce")
@@ -632,7 +613,7 @@ class Experiment:
 
     @property
     def gp_options(self):
-        """GP-specific hyperparameters with default fallbacks."""
+        """GP hyperparameters, merged over defaults."""
         gp_dict = (
             self.surrogate.get("gp_opts")
             or self.surrogate.get("gp")
@@ -666,7 +647,7 @@ class Experiment:
 
     @property
     def pce_gpe_options(self):
-        """Combined options for PCEGPR (PCE+GP hybrid) directly constructed from pce_opts and gp_opts."""
+        """PCEGPR options, built from pce_opts and gp_opts."""
         pce = self.pce_options
         gp = self.gp_options
         deg = pce.get("degree", [1])
@@ -690,7 +671,7 @@ class Experiment:
 
     @property
     def _q_tag(self):
-        """Short suffix encoding surrogate parameters for the engine folder / run name."""
+        """Hyperparameter suffix for the run name."""
         st = self.surrogate_type
         if st in ("gpe", "gpe_torch"):
             gp = self.gp_options
@@ -718,7 +699,7 @@ class Experiment:
 
     @property
     def _transform_tag(self):
-        """Short suffix for the training-time transform, if any."""
+        """Transform suffix for the run name, if any."""
         return f"_x{self.transform}" if self.transform else ""
 
     @property
@@ -751,8 +732,7 @@ class Experiment:
         return base + self._q_tag + self._transform_tag
 
     def surrogate_specs(self):
-        """The surrogate-defining settings as a structured dict for fingerprinting
-        and the manifest receipt."""
+        """Settings that define the engine, for the fingerprint and the manifest."""
         st = self.surrogate_type
         base = {
             "case": self.case,
@@ -773,15 +753,14 @@ class Experiment:
         return {**base, "pce_opts": self.pce_options}
 
     def surrogate_fingerprint(self):
-        """Short, stable hash of the settings that determine the trained engine."""
+        """Short stable hash of surrogate_specs()."""
         canonical = json.dumps(self.surrogate_specs(), sort_keys=True, default=str)
         return hashlib.sha256(canonical.encode()).hexdigest()[:12]
 
     # ---- per-setup engine registry (config -> engine_v{N}) ---------------- #
     @property
     def surrogate_results_root(self):
-        """The folder that holds all engine_v{N}/ dirs + the registry/index for
-        this setup (and node variant)."""
+        """Holds every engine_v{N}/ plus the registry and index."""
         return self.surrogate_setup_dir / "surrogate_results"
 
     @property
@@ -789,7 +768,7 @@ class Experiment:
         return self.surrogate_results_root / REGISTRY_FILENAME
 
     def _load_registry(self):
-        """Load the per-setup registry, or an empty one if it doesn't exist yet."""
+        """The registry, or an empty one if it does not exist yet."""
         p = self._registry_path
         if p.exists():
             try:
@@ -822,7 +801,7 @@ class Experiment:
         self._registry_path.write_text(json.dumps(data, indent=2, default=str) + "\n")
 
     def _find_registry_entry(self, registry):
-        """Look up an existing engine entry in engines.json by fingerprint (or run_name)."""
+        """Find an engine in engines.json by fingerprint, falling back to run_name."""
         engines = registry.get("engines", {})
         fp = self.surrogate_fingerprint()
         if fp in engines:
@@ -838,7 +817,7 @@ class Experiment:
         return None
 
     def resolve_engine_dir(self, create=False):
-        """Get the engine_v{N}/ directory for this config (existing or next available if new)."""
+        """The engine_v{N}/ for this config: existing, or the next free one."""
         registry = self._load_registry()
         entry = self._find_registry_entry(registry)
         if entry is not None:
@@ -878,7 +857,7 @@ class Experiment:
 
     @property
     def surrogate_results_dir(self):
-        """Directory path (engine_v{N}/) for this surrogate configuration."""
+        """The engine_v{N}/ for this config."""
         return self.resolve_engine_dir(create=False)
 
     @property
@@ -886,13 +865,11 @@ class Experiment:
         return self.surrogate_results_dir / ENGINE_FILENAME
 
     def build_meta_model_opts(self):
-        """Builds the bvr metamodel object
-        Returns  a lambda that builds the (untrained) surrogate once `inputs` exists.
+        """Return a lambda that builds the untrained surrogate once `inputs` exists.
 
-        Dispatches on surrogate_type:
           pce       -> PCE     (polynomial chaos)
-          gpe       -> GPESkl  (Gaussian process, scikit-learn backend)
-          gpe_torch -> GPEGPy  (PyTorch Gaussian process, if available)
+          gpe       -> GPESkl  (Gaussian process, scikit-learn)
+          gpe_torch -> GPEGPy  (Gaussian process, PyTorch)
           pce_gpe   -> PCEGPR  (PCE + GP hybrid)
         """
         bvr = _import_bvr()
@@ -978,7 +955,7 @@ class Experiment:
 
     # ---- manifests ------------------------------------------ #
     def config_hash(self):
-        """Content hash of the experiment file + the two input yamls it points to."""
+        """Content hash of this yaml plus the two it points at."""
         return _hash_files([self.path, self.parameters_path, self.config_path])
 
     def write_manifest(self, target_file, stage, extra=None):
@@ -1000,7 +977,7 @@ class Experiment:
 
     # ---- error-catching ---- #
     def require_training_data(self):
-        """Checks if training data exists and if it belongs to the current experiment."""
+        """Fail early if the training file is missing or built for another case."""
         if not self.training_path.exists():
             raise FileNotFoundError(
                 f"Training data not found:\n  {self.training_path}\n\n"
