@@ -801,20 +801,9 @@ class Experiment:
         self._registry_path.write_text(json.dumps(data, indent=2, default=str) + "\n")
 
     def _find_registry_entry(self, registry):
-        """Find an engine in engines.json by fingerprint, falling back to run_name."""
-        engines = registry.get("engines", {})
-        fp = self.surrogate_fingerprint()
-        if fp in engines:
-            return engines[fp]
-        if self.transform is None:
-            for entry in engines.values():
-                specs = entry.get("specs", {})
-                if entry.get("run_name") == self.run_name and specs.get("transform") in (None, "", "none"):
-                    return entry
-        for entry in engines.values():
-            if entry.get("run_name") == self.run_name:
-                return entry
-        return None
+        """Find an engine in engines.json by fingerprint. Exact match only, so
+        any change to surrogate_specs() trains into a new engine_v{N}."""
+        return registry.get("engines", {}).get(self.surrogate_fingerprint())
 
     def resolve_engine_dir(self, create=False):
         """The engine_v{N}/ for this config: existing, or the next free one."""
@@ -831,10 +820,9 @@ class Experiment:
     def register_engine_dir(self):
         """Record the trained surrogate in engines.json and update engines.txt."""
         registry = self._load_registry()
-        if self._find_registry_entry(registry) is not None:
-            return  # already registered
+        existing = self._find_registry_entry(registry)
 
-        version = getattr(self, "_reserved_version", None)
+        version = existing["version"] if existing else getattr(self, "_reserved_version", None)
         if version is None:
             version = self._next_version(registry)
         dirname = f"engine_v{version}"
