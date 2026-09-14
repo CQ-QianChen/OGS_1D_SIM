@@ -592,7 +592,7 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
 
 
 def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
-                       index_types=('ST', 'S1'), min_sensitivity=0.1, t_start=None):
+                       index_types=('ST', 'S1'), min_sensitivity=0, t_start=None):
     """
     Sobol sensitivity index heatmap over time for each depth in z_interest.
 
