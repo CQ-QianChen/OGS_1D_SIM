@@ -147,6 +147,7 @@ def train(exp):
         t_interest=exp.t_interest,
         parallel=exp.surrogate.get("parallel", False),
         transform=exp.surrogate.get("transform"),
+        qoi_floor=exp.qoi_floor,
         engine_path=exp.engine_path,
         verbose=True,
     )
@@ -161,6 +162,7 @@ def train(exp):
         "type": exp.surrogate_type,
         "specs": exp.surrogate_specs(),
         "n_nodes": exp.n_nodes,
+        "qoi_floor": exp.qoi_floor,
         "z_interest": exp.z_interest,
         "t_interest": exp.t_interest,
         "n_init": exp.n_init,

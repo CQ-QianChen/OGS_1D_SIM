@@ -347,7 +347,7 @@ def read_response_moving_boundary(h5file, output_qoi, z_interest, param_names, X
 # --------------------------------------------------------------------------- #
 def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=None,
                           transform_config=None, flux_component=2,
-                          param_names=None):
+                          param_names=None, qoi_floor=1e-12):
     """Load an HDF5 file from the model box, formatted for BayesValidRox.
 
     Drop-in replacement for the old ogs_bvr_adapter.load_and_extract_data().
@@ -357,6 +357,9 @@ def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=Non
             prepare_data.get_param_names_from_config(). Always pass it when the
             data feeds a surrogate, so the columns line up with the marginals of
             the input space (see read_design for why this matters).
+        qoi_floor: values below this are numerical noise and are set to 0.
+            None disables it. Skipped entirely for flux QoIs, which may
+            legitimately be tiny or negative.
 
     Returns:
         X           : np.ndarray (n_samples, n_params)
@@ -393,11 +396,11 @@ def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=Non
             )
 
     if y is not None:
-        # Concentrations below this are numerical noise, not physical signal.
+        # Values below the floor are numerical noise, not physical signal.
         # Fluxes may legitimately be tiny/negative, so leave them alone.
-        if "flux" not in output_qoi.lower():
+        if qoi_floor is not None and "flux" not in output_qoi.lower():
             for key in y:
-                y[key][y[key] < 1e-12] = 0.0
+                y[key][y[key] < qoi_floor] = 0.0
 
         if transform_config is not None:
             from .scaling import scale_data

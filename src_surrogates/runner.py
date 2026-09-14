@@ -182,6 +182,7 @@ def train_surrogate(
     cleanup=True,
     verbose=True,
     transform=None,
+    qoi_floor=1e-12,   # values below this are zeroed at load time (flux excepted)
     engine_path=None,  # ADDED: exact save path chosen by the caller (Experiment.engine_path).
                        # When given, the runner saves the engine here instead of building its
                        # own descriptive folder/file name — one source of truth for naming.
@@ -223,7 +224,7 @@ def train_surrogate(
 
     X_train, train_output_at_x, _, t_values_array = load_and_extract_data(
         training_path, output_qoi, z_interest, t_interest,
-        param_names=param_names
+        param_names=param_names, qoi_floor=qoi_floor
     )
 
     # Refuse to train on an output that does not vary across the samples.
@@ -248,7 +249,7 @@ def train_surrogate(
         if Path(validation_path).exists():
             X_val, valid_y, _, _ = load_and_extract_data(
                 validation_path, output_qoi, z_interest, t_interest,
-                param_names=param_names
+                param_names=param_names, qoi_floor=qoi_floor
             )
             if valid_y is not None and scaling_config is not None:
                 valid_y = scale_data(valid_y, scaling_config)

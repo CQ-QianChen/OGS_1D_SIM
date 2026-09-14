@@ -531,6 +531,15 @@ class Experiment:
         return out
 
     @property
+    def qoi_floor(self):
+        """Values below this are numerical noise and are zeroed at load time.
+
+        null in the yaml -> no floor. Skipped for flux QoIs either way.
+        """
+        f = self.surrogate.get("qoi_floor", 1e-12)
+        return None if f is None else float(f)
+
+    @property
     def transform(self):
         """Optional output transform used during surrogate training."""
         t = self.surrogate.get("transform")
@@ -731,6 +740,7 @@ class Experiment:
             "z_interest": sorted(self.z_interest, key=_depth_sort_key),
             "t_interest": self.t_interest,
             "transform": self.transform,
+            "qoi_floor": self.qoi_floor,
             "n_init": self.n_init,
             "training_data": self.training_path.name,
         }

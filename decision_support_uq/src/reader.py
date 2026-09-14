@@ -479,9 +479,12 @@ class SurrogateReader:
             # of truth for that order, so validation columns can never drift
             # from what marginal each one is actually evaluated against.
             param_names = [m.name for m in self.engine.exp_design.input_object.marginals]
+            # Load validation data the same way training did, so a floor
+            # applied at training time is applied here too.
+            qoi_floor = (self.manifest.get("specs") or {}).get("qoi_floor", 1e-12)
             self.X_val, self.valid_y, _, _ = _load_data(
                 vpath, self.output_qoi, z_interest=self.z_interest,
-                param_names=param_names
+                param_names=param_names, qoi_floor=qoi_floor
             )
             # stash per-sample boundary depths so timeseries plots can draw the
             # hatched uncertainty band for moving-boundary cases (e.g. Case2).
