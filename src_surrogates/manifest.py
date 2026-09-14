@@ -1,20 +1,20 @@
 """
-manifest.py - Read the small JSON "receipt" the surrogate box drops next to
-every output file it writes (e.g. engine.pkl.manifest.json).
+manifest.py - The JSON "receipt" written next to every output file, and the
+filenames of the engine registry.
 
-This box never trains anything, so it has no need for the surrogate box's
-full Experiment/SampleSet machinery - only for reading back the receipt a
-trained engine already carries, which is enough to know what QoI, case, and
-depths it was trained on (see reader.py::_read_manifest()). Kept in sync by
-convention with src_surrogates/experiment.py's write_manifest() - same suffix,
-same registry filename - but deliberately not imported from there, so this
-box stays self-contained.
+The manifest is how the boxes talk to each other: the surrogate box writes one
+beside engine.pkl (see experiment.py::write_manifest), and the decision-support
+box reads it back to learn the QoI, case and depths an engine was trained on
+without opening a surrogate config. Both sides import the format from here, so
+there is one definition of it.
 """
 import json
 from pathlib import Path
 
 _MANIFEST_SUFFIX = ".manifest.json"
-REGISTRY_FILENAME = "engines.json"   # machine source of truth: config -> version
+ENGINE_FILENAME = "engine.pkl"
+REGISTRY_FILENAME = "engines.json"  # Registry mapping config fingerprints to engine_v{N} directories
+INDEX_FILENAME = "engines.txt"      # Human-readable summary table rendered from engines.json
 
 
 def manifest_path_for(target_file):

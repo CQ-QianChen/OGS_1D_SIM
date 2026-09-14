@@ -28,11 +28,15 @@ import yaml
 # Root of the workflow repository (one level up from src_surrogates/)
 WORKFLOW_DIR = Path(__file__).resolve().parents[1]
 
-# Standard filenames for surrogate outputs and registry
-_MANIFEST_SUFFIX = ".manifest.json"
-ENGINE_FILENAME = "engine.pkl"
-REGISTRY_FILENAME = "engines.json"  # Registry mapping config fingerprints to engine_v{N} directories
-INDEX_FILENAME = "engines.txt"     # Human-readable summary table rendered from engines.json
+# The manifest format and the registry filenames are shared with the
+# decision-support box, so they are defined once in manifest.py.
+from .manifest import (  # noqa: F401  (re-exported for callers of this module)
+    ENGINE_FILENAME,
+    INDEX_FILENAME,
+    REGISTRY_FILENAME,
+    manifest_path_for,
+    read_manifest,
+)
 
 def _resolve_surrogate_type(raw_type: str) -> str:
     """Normalize a type string to 'pce', 'gpe', 'gpe_torch' or 'pce_gpe'."""
@@ -106,11 +110,6 @@ def _hash_files(paths):
         except OSError:
             h.update(b"<missing>")
     return h.hexdigest()[:12]
-
-
-def manifest_path_for(target_file):
-    """Path of the receipt that sits next to an output file."""
-    return Path(str(target_file) + _MANIFEST_SUFFIX)
 
 
 # Data filenames look like
@@ -229,17 +228,6 @@ def render_engine_index(results_root, registry, setup_label):
     out = results_root / INDEX_FILENAME
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return out
-
-
-def read_manifest(target_file):
-    """Return the receipt dict for an output file, or None if there is none."""
-    man = manifest_path_for(target_file)
-    if man.exists():
-        try:
-            return json.loads(man.read_text())
-        except (OSError, json.JSONDecodeError):
-            return None
-    return None
 
 
 # --------------------------------------------------------------------------- #
