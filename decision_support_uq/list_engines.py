@@ -29,7 +29,7 @@ OUTPUT_DIR = WORKFLOW_DIR / "output"
 # Engines record their surrogate options under `pce_opts` / `gp_opts`; those
 # registered before that layout keep them at the top level, and named the GP
 # kernel `kernel` rather than `kernel_type`. The same readers live in
-# surrogate/src/experiment.py, mirrored here so this box stays import-free.
+# src_surrogates/experiment.py, mirrored here so this box stays import-free.
 _SAMPLE_RE = re.compile(r"sample_(.+?)_size(\d+)_seed(\d+)")
 
 

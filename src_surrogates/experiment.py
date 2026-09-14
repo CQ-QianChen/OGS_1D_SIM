@@ -25,8 +25,8 @@ from pathlib import Path
 import warnings
 import yaml
 
-# Root of the workflow repository (two levels up from surrogate/src/)
-WORKFLOW_DIR = Path(__file__).resolve().parents[2]
+# Root of the workflow repository (one level up from src_surrogates/)
+WORKFLOW_DIR = Path(__file__).resolve().parents[1]
 
 # Standard filenames for surrogate outputs and registry
 _MANIFEST_SUFFIX = ".manifest.json"

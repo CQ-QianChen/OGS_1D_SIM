@@ -6,7 +6,7 @@ This box never trains anything, so it has no need for the surrogate box's
 full Experiment/SampleSet machinery - only for reading back the receipt a
 trained engine already carries, which is enough to know what QoI, case, and
 depths it was trained on (see reader.py::_read_manifest()). Kept in sync by
-convention with surrogate/src/experiment.py's write_manifest() - same suffix,
+convention with src_surrogates/experiment.py's write_manifest() - same suffix,
 same registry filename - but deliberately not imported from there, so this
 box stays self-contained.
 """

@@ -17,7 +17,10 @@ import yaml
 
 # This box's own root - decision_support_uq/. uq_config.py lives in src/, so
 # the box root is one level up.
-BOX_DIR = Path(__file__).resolve().parents[1]
+WORKFLOW_DIR = Path(__file__).resolve().parents[1]
+# The box whose input/ holds the uq_config yamls; library code no longer
+# lives inside it, so this is named rather than derived from __file__.
+BOX_DIR = WORKFLOW_DIR / "decision_support_uq"
 
 
 @dataclass

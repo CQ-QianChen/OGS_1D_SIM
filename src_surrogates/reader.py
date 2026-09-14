@@ -22,7 +22,7 @@ from pathlib import Path
 
 # One implementation of the validation criteria, owned by the surrogate box.
 # The entry script puts the repo root on sys.path before importing this module.
-from surrogate.src import validation as _validation
+from . import validation as _validation
 from .scaling import descale_data, descale_std
 
 # plots and report now live alongside this module in src_surrogates/, so import
@@ -39,6 +39,22 @@ except ImportError:
     _report = None
 
 from .data_io import load_and_extract_data as _load_data
+
+# Engines pickled before the library moved to src_surrogates/ store their class
+# paths as "surrogate.src.bayesvalidrox...". Alias the old names to this package
+# so those engines still unpickle.
+def _alias_legacy_modules():
+    import importlib
+    import sys as _sys
+    for legacy in ("surrogate.src", "decision_support_uq.src"):
+        if legacy in _sys.modules:
+            continue
+        pkg, _, _ = legacy.partition(".")
+        _sys.modules.setdefault(pkg, importlib.import_module(__package__))
+        _sys.modules[legacy] = importlib.import_module(__package__)
+
+
+_alias_legacy_modules()
 
 
 class SurrogateReader:

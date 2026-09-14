@@ -19,8 +19,8 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
-from surrogate.src.experiment import Experiment
-from surrogate.src.runner import train_surrogate
+from src_surrogates.experiment import Experiment
+from src_surrogates.runner import train_surrogate
 
 
 def parse_args():
