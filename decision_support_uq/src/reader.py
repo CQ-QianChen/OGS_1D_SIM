@@ -22,8 +22,8 @@ from pathlib import Path
 
 # One implementation of the validation criteria, owned by the surrogate box.
 # The entry script puts the repo root on sys.path before importing this module.
-from . import validation as _validation
-from .scaling import descale_data, descale_std
+from src_surrogates import validation as _validation
+from src_surrogates.scaling import descale_data, descale_std
 
 # plots and report now live alongside this module in src_surrogates/, so import
 # them relatively. ogs_bvr_adapter still lives in workflow_ogs/ — the calling
@@ -38,23 +38,7 @@ try:
 except ImportError:
     _report = None
 
-from .data_io import load_and_extract_data as _load_data
-
-# Engines pickled before the library moved to src_surrogates/ store their class
-# paths as "surrogate.src.bayesvalidrox...". Alias the old names to this package
-# so those engines still unpickle.
-def _alias_legacy_modules():
-    import importlib
-    import sys as _sys
-    for legacy in ("surrogate.src", "decision_support_uq.src"):
-        if legacy in _sys.modules:
-            continue
-        pkg, _, _ = legacy.partition(".")
-        _sys.modules.setdefault(pkg, importlib.import_module(__package__))
-        _sys.modules[legacy] = importlib.import_module(__package__)
-
-
-_alias_legacy_modules()
+from src_surrogates.data_io import load_and_extract_data as _load_data
 
 
 class SurrogateReader:
@@ -117,7 +101,7 @@ class SurrogateReader:
             return method, reg, qoi, n_nodes, n_tp, None
 
         def _specs(p):
-            from .manifest import read_manifest
+            from src_surrogates.manifest import read_manifest
             man = read_manifest(p)
             return _specs_from_manifest(man) if man else _specs_from_stem(p.stem)
 
@@ -316,7 +300,7 @@ class SurrogateReader:
              (fallback for engines whose training script was interrupted before write_manifest ran)
         """
         try:
-            from .manifest import read_manifest, REGISTRY_FILENAME
+            from src_surrogates.manifest import read_manifest, REGISTRY_FILENAME
             m = read_manifest(self.engine_path)
             if m:
                 return m
@@ -825,7 +809,7 @@ class SurrogateReader:
             list of Path — saved PNG file paths.
         """
         self._check_plots_available()
-        from .bayesvalidrox import Sobol
+        from src_surrogates.bayesvalidrox import Sobol
         print("Computing Sobol indices (may take a moment)...")
         sobol   = Sobol(self.engine)
         indices = sobol.calc_indices(plot_type='line', save=False, plot=False)

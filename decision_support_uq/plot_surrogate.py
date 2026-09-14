@@ -28,9 +28,9 @@ matplotlib.use("Agg")          # no display on the compute nodes
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
-from src_surrogates.reader import SurrogateReader
-from src_surrogates.plots import units_from_geometry
-from src_surrogates.uq_config import UQConfig, BOX_DIR
+from decision_support_uq.src.reader import SurrogateReader
+from decision_support_uq.src.plots import units_from_geometry
+from decision_support_uq.src.uq_config import UQConfig, BOX_DIR
 
 WORKFLOW_DIR = BOX_DIR.parent
 

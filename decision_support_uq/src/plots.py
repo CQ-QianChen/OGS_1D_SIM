@@ -39,7 +39,7 @@ def units_from_geometry(case_dir):
     Replaces the old base_config['units'] block, which no longer exists: the
     stratigraphy now lives in output/{Case}/geometry/rock_interface.yaml.
     """
-    from .geometry import read_interfaces
+    from src_surrogates.geometry import read_interfaces
     return read_interfaces(case_dir)
 
 
@@ -89,7 +89,7 @@ def _colors_for(base_config):
     have never seen still gets a sensible column. Falls back to LAYERS_COLORS
     for anything the geometry does not cover.
     """
-    from .geometry import LAYER_PALETTE
+    from src_surrogates.geometry import LAYER_PALETTE
     try:
         units = _units_of(base_config)
     except ValueError:
