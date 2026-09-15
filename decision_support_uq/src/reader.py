@@ -482,8 +482,14 @@ class SurrogateReader:
             # Load validation data the same way training did, so a floor
             # applied at training time is applied here too.
             qoi_floor = (self.manifest.get("specs") or {}).get("qoi_floor", 1e-12)
+            # Pin the time axis to the engine's own, or a surrogate trained on
+            # one time step would be scored against all 47 in the file and the
+            # shapes would not line up.
+            t_interest = (list(self.t_values) if self.t_values is not None
+                          else None)
             self.X_val, self.valid_y, _, _ = _load_data(
                 vpath, self.output_qoi, z_interest=self.z_interest,
+                t_interest=t_interest,
                 param_names=param_names, qoi_floor=qoi_floor
             )
             # stash per-sample boundary depths so timeseries plots can draw the
