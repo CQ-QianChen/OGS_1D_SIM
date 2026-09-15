@@ -148,6 +148,8 @@ def train(exp):
         parallel=exp.surrogate.get("parallel", False),
         transform=exp.surrogate.get("transform"),
         qoi_floor=exp.qoi_floor,
+        z_range=exp.z_range,
+        z_min_variance=exp.z_min_variance,
         engine_path=exp.engine_path,
         verbose=True,
     )
@@ -161,7 +163,11 @@ def train(exp):
         "output_qoi": exp.output_qoi,
         "type": exp.surrogate_type,
         "specs": exp.surrogate_specs(),
-        "n_nodes": exp.n_nodes,
+        # In range mode n_nodes is unknown until the data is read, so record
+        # what the engine actually ended up with.
+        "n_nodes": (exp.n_nodes if exp.n_nodes is not None
+                    else len(engine.out_names)),
+        "z_resolved": list(engine.out_names),
         "qoi_floor": exp.qoi_floor,
         "z_interest": exp.z_interest,
         "t_interest": exp.t_interest,

@@ -491,6 +491,17 @@ class Experiment:
         if z is None:
             raise KeyError(f"Experiment '{self.name}' requires surrogate.z_interest")
 
+        # A bare depth or a single boundary name is shorthand for a one-element
+        # list. Without this a string would be iterated character by character.
+        if isinstance(z, (int, float, str)):
+            z = [z]
+
+        # Range form: {range: [top, bottom], min_variance: x}. The nodes cannot
+        # be resolved here - which ones survive depends on the training data -
+        # so hand the request through and let data_io resolve it. See z_range.
+        if isinstance(z, dict):
+            return None
+
         if self.has_sampled_geometry:
             out = []
             for v in z:
@@ -531,6 +542,41 @@ class Experiment:
         return out
 
     @property
+    def z_range(self):
+        """(top, bottom) depth window when z_interest is given in range form.
+
+        None when z_interest is an explicit list. Either bound may be null,
+        meaning "no limit on that side" - [null, null] is the whole column.
+        """
+        z = self.surrogate.get("z_interest")
+        if not isinstance(z, dict):
+            return None
+        r = z.get("range")
+        if r is None:
+            raise KeyError(
+                f"Experiment '{self.name}': z_interest given as a mapping must "
+                f"contain 'range: [top, bottom]'."
+            )
+        top, bottom = (list(r) + [None, None])[:2]
+        return (None if top is None else float(top),
+                None if bottom is None else float(bottom))
+
+    @property
+    def z_min_variance(self):
+        """Nodes varying less than this across samples are dropped.
+
+        Only meaningful with z_range. A node that does not vary cannot be
+        fitted - BayesValidRox weights its leave-one-out error by that
+        variance and divides by zero - so dropping them is what makes
+        "give me the whole column" safe.
+        """
+        z = self.surrogate.get("z_interest")
+        if not isinstance(z, dict):
+            return None
+        v = z.get("min_variance", 1e-30)
+        return None if v is None else float(v)
+
+    @property
     def qoi_floor(self):
         """Values below this are numerical noise and are zeroed at load time.
 
@@ -549,8 +595,17 @@ class Experiment:
 
     @property
     def t_interest(self):
+        """Time steps to train at, or None for all of them.
+
+        A bare scalar is accepted as shorthand for a one-element list, so
+        `t_interest: 1000000` and `t_interest: [1000000]` mean the same thing.
+        """
         t = self.surrogate.get("t_interest")
-        return None if t is None else [float(v) for v in t]
+        if t is None:
+            return None
+        if isinstance(t, (int, float)):
+            t = [t]
+        return [float(v) for v in t]
 
     @property
     def n_init(self):
@@ -718,14 +773,21 @@ class Experiment:
 
     @property
     def n_nodes(self):
-        return len(self.z_interest)
+        """Number of depths trained on, or None in range mode.
+
+        In range mode which nodes survive depends on the training data, so the
+        count is only known after loading; the manifest records it then.
+        """
+        z = self.z_interest
+        return None if z is None else len(z)
 
     @property
     def run_name(self):
         """Descriptive label for this surrogate config: {type}_{reg}_{qoi}_{N}N_{n}TP_q{q}d{deg}{x}."""
         tp_tag = f"{self.n_init}TP" if self.n_init is not None else "allTP"
+        n_tag = "range" if self.n_nodes is None else self.n_nodes
         base = (f"{self.surrogate_type}{'_' + self.reg_method if self.reg_method else ''}"
-                f"_{self.output_qoi}_{self.n_nodes}N_{tp_tag}")
+                f"_{self.output_qoi}_{n_tag}N_{tp_tag}")
         return base + self._q_tag + self._transform_tag
 
     def surrogate_specs(self):
@@ -737,7 +799,10 @@ class Experiment:
             "output_qoi": self.output_qoi,
             "type": st,
             "n_nodes": self.n_nodes,
-            "z_interest": sorted(self.z_interest, key=_depth_sort_key),
+            "z_interest": (sorted(self.z_interest, key=_depth_sort_key)
+                           if self.z_interest is not None else None),
+            "z_range": self.z_range,
+            "z_min_variance": self.z_min_variance,
             "t_interest": self.t_interest,
             "transform": self.transform,
             "qoi_floor": self.qoi_floor,
@@ -1007,6 +1072,8 @@ class Experiment:
             f"Surrogate  : {self.run_name}",
             f"Type       : {self.surrogate_type}",
             f"Engine     -> {engine_rel}  ({status})",
-            f"Depths     : {self.z_interest}",
+            (f"Depths     : {self.z_interest}" if self.z_interest is not None
+             else f"Depths     : range {list(self.z_range)}, "
+                  f"min_variance {self.z_min_variance:g}"),
         ]
         return "\n".join(lines)

@@ -183,6 +183,8 @@ def train_surrogate(
     verbose=True,
     transform=None,
     qoi_floor=1e-12,   # values below this are zeroed at load time (flux excepted)
+    z_range=None,        # (top, bottom) window when z_interest is a range
+    z_min_variance=None, # drop depths that do not vary across samples
     engine_path=None,  # ADDED: exact save path chosen by the caller (Experiment.engine_path).
                        # When given, the runner saves the engine here instead of building its
                        # own descriptive folder/file name — one source of truth for naming.
@@ -224,7 +226,8 @@ def train_surrogate(
 
     X_train, train_output_at_x, _, t_values_array = load_and_extract_data(
         training_path, output_qoi, z_interest, t_interest,
-        param_names=param_names, qoi_floor=qoi_floor
+        param_names=param_names, qoi_floor=qoi_floor,
+        z_range=z_range, z_min_variance=z_min_variance
     )
 
     # Refuse to train on an output that does not vary across the samples.
@@ -247,9 +250,13 @@ def train_surrogate(
     X_val, valid_y = None, None
     if validation_path is not None:
         if Path(validation_path).exists():
+            # Pin validation to the depths training kept, so both have the
+            # same output groups even though their variances differ.
             X_val, valid_y, _, _ = load_and_extract_data(
                 validation_path, output_qoi, z_interest, t_interest,
-                param_names=param_names, qoi_floor=qoi_floor
+                param_names=param_names, qoi_floor=qoi_floor,
+                keep_keys=(list(train_output_at_x)
+                           if train_output_at_x is not None else None)
             )
             if valid_y is not None and scaling_config is not None:
                 valid_y = scale_data(valid_y, scaling_config)

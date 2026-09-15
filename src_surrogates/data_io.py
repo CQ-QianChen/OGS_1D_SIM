@@ -345,9 +345,54 @@ def read_response_moving_boundary(h5file, output_qoi, z_interest, param_names, X
 # --------------------------------------------------------------------------- #
 # public API - same signature as the old NPZ loader
 # --------------------------------------------------------------------------- #
+
+def _filter_depths(y, z_range, z_min_variance, path):
+    """Keep depths inside z_range that vary more than z_min_variance."""
+    keys = list(y)
+    if z_range is not None:
+        top, bottom = z_range
+        kept = []
+        for k in keys:
+            try:
+                z = float(k)
+            except (TypeError, ValueError):
+                kept.append(k)      # symbolic boundary name: no window to apply
+                continue
+            if top is not None and z > top:
+                continue
+            if bottom is not None and z < bottom:
+                continue
+            kept.append(k)
+        keys = kept
+        if not keys:
+            raise ValueError(
+                f"No depth nodes fall inside z_interest.range {list(z_range)} "
+                f"in {path.name}. Check the bounds - they are negative depths, "
+                f"top first (e.g. [-400.01, -522.51])."
+            )
+
+    if z_min_variance is not None:
+        varying = [k for k in keys if np.asarray(y[k]).var(axis=0).max() > z_min_variance]
+        dropped = len(keys) - len(varying)
+        if not varying:
+            raise ValueError(
+                f"Every depth in z_interest.range varies less than "
+                f"min_variance={z_min_variance:g}, so none can be fitted. "
+                f"Lower min_variance, widen the range, or pick a later "
+                f"t_interest - the plume may not have arrived yet."
+            )
+        if dropped:
+            print(f"  z_interest range: kept {len(varying)} depths, "
+                  f"dropped {dropped} with variance <= {z_min_variance:g}")
+        keys = varying
+
+    return {k: y[k] for k in keys}
+
+
 def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=None,
                           transform_config=None, flux_component=2,
-                          param_names=None, qoi_floor=1e-12):
+                          param_names=None, qoi_floor=1e-12,
+                          z_range=None, z_min_variance=None, keep_keys=None):
     """Load an HDF5 file from the model box, formatted for BayesValidRox.
 
     Drop-in replacement for the old ogs_bvr_adapter.load_and_extract_data().
@@ -360,6 +405,15 @@ def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=Non
         qoi_floor: values below this are numerical noise and are set to 0.
             None disables it. Skipped entirely for flux QoIs, which may
             legitimately be tiny or negative.
+        z_range: (top, bottom) depth window to keep, used when z_interest is
+            None. Either bound may be None for "no limit on that side".
+        z_min_variance: drop depths varying less than this across the samples.
+            A constant output cannot be fitted - BayesValidRox weights its
+            leave-one-out error by that variance and divides by zero - so this
+            is what makes "train on the whole column" safe.
+        keep_keys: exact depth labels to keep, overriding z_range/z_min_variance.
+            Pass the training set's surviving keys when loading validation data,
+            so both end up with the same output groups.
 
     Returns:
         X           : np.ndarray (n_samples, n_params)
@@ -401,6 +455,20 @@ def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=Non
         if qoi_floor is not None and "flux" not in output_qoi.lower():
             for key in y:
                 y[key][y[key] < qoi_floor] = 0.0
+
+        # Range mode: keep a depth window, then drop nodes that do not vary.
+        # Runs AFTER the floor clamp, so a node the clamp flattens is judged on
+        # the values the surrogate would actually be fitted to.
+        if keep_keys is not None:
+            missing = [k for k in keep_keys if k not in y]
+            if missing:
+                raise KeyError(
+                    f"Depths kept for training are absent from {path.name}: "
+                    f"{missing[:5]}{'...' if len(missing) > 5 else ''}"
+                )
+            y = {k: y[k] for k in keep_keys}
+        elif z_range is not None or z_min_variance is not None:
+            y = _filter_depths(y, z_range, z_min_variance, path)
 
         if transform_config is not None:
             from .scaling import scale_data
