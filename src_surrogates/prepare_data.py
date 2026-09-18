@@ -1,16 +1,12 @@
-"""File formats input/output data for training surrogate models with BayesValidRox"""
+"""Input parameters and distributions for BayesValidRox."""
 
-# Imports
 import numpy as np
 from pathlib import Path
 import re
 import yaml
 
-# The order uncertain-parameter groups are walked in. Each name is BOTH the key
-# used in sampling_config_{Case}.yaml and the folder name under output/{Case}/ -
-# that equivalence is what removed the old hard-coded layer-name lookup table.
-# Keep this in sync with data_io.GROUP_ORDER so the columns of X built from the
-# HDF5 design and the distributions built from the YAMLs stay aligned.
+# Order of the parameter groups. Each name is the key in the sampling config
+# and the folder name under output/{Case}/. Must match data_io.GROUP_ORDER.
 GROUP_ORDER = (
     "geometry",
     "rock_data",
@@ -19,33 +15,23 @@ GROUP_ORDER = (
 )
 
 
-# Input data 
+# Input data
 def dict_to_array(param_dict, layer_list=None):
-    """
-    Converts a dictionary of parameter samples into a 2D NumPy array and a list of parameter names.
-    Supports both the new structured format (with 'units' and/or 'material_properties' keys)
-    and the legacy format (where rock units are at the top level).
-
-    Args:
-        param_dict (dict): The parameter samples dictionary.
-        layer_list (list, optional): List of rock layers/units to filter by.
-
-    Returns:
-        tuple: (samples_array, param_names)
-            - samples_array (np.ndarray): 2D array of shape (sample_size, n_params)
-            - param_names (list): List of parameter names in the order they were extracted.
+    """Turn a dict of parameter samples into (array (n_samples, n_params), names).
+    Handles the 'units'/'material_properties' format and the old one.
+    layer_list: only keep these layers.
     """
     samples_array = None
     param_names = []
 
-    # Check if this is the new structured format containing 'units' or 'material_properties'
+    # new format with 'units' / 'material_properties'
     has_new_keys = "units" in param_dict or "material_properties" in param_dict
 
     if has_new_keys:
-        # 1. Extract 'units' (geometry) if present
+        # 1. 'units' (geometry)
         if "units" in param_dict:
             for layer in param_dict["units"].keys():
-                # Filter by layer_list if provided
+                # only layers in layer_list
                 if layer_list is not None and not any(r in layer for r in layer_list):
                     continue
                 param_names.append(f"units_{layer}")
@@ -55,10 +41,10 @@ def dict_to_array(param_dict, layer_list=None):
                 else:
                     samples_array = np.hstack((samples_array, param_samples))
 
-        # 2. Extract 'material_properties' if present
+        # 2. 'material_properties'
         if "material_properties" in param_dict:
             for rock_unit in param_dict["material_properties"].keys():
-                # Filter by layer_list if provided
+                # only layers in layer_list
                 if layer_list is not None and rock_unit not in layer_list:
                     continue
                 for param in param_dict["material_properties"][rock_unit].keys():
@@ -70,9 +56,9 @@ def dict_to_array(param_dict, layer_list=None):
                         samples_array = np.hstack((samples_array, param_samples))
 
     else:
-        # Legacy format: top level keys are rock units
+        # old format: top-level keys are rock units
         for layer in param_dict.keys():
-            # Filter by layer_list if provided
+            # only layers in layer_list
             if layer_list is not None and layer not in layer_list:
                 continue
             for param in param_dict[layer].keys():
@@ -86,13 +72,7 @@ def dict_to_array(param_dict, layer_list=None):
     return samples_array, param_names
 
 def parse_truncnorm(spec: str):
-    """
-    Parses a string specification of a truncated normal distribution 
-
-    Args:
-        spec (str): String specifying the truncated normal distribution in the format:
-            "truncnorm(a, b, loc=mean, scale=std).rvs(size=N, random_state=seed)"
-    """
+    """Parse "truncnorm(a, b, loc=..., scale=...).rvs(...)"."""
     pattern = (
         r"truncnorm\s*\(\s*([^,]+)\s*,\s*([^,]+)\s*,\s*loc\s*=\s*([^,]+)\s*,\s*scale\s*=\s*([^)]+)\s*\)"
         r"\.rvs\(\s*size\s*=\s*(\d+)\s*,\s*random_state\s*=\s*(\d+)\s*\)"
@@ -101,19 +81,13 @@ def parse_truncnorm(spec: str):
     if not match:
         raise ValueError("String format does not match expected truncnorm pattern.")
     
-    # Extract parameters
     a, b, loc, scale = map(float, match.groups()[:4])
     orig_size, orig_seed = map(int, match.groups()[4:])
 
     return a, b, loc, scale, orig_size, orig_seed
 
 def parse_lognorm(spec: str):
-    """
-    Parses a string specification of a lognormal distribution from scipy.stats.
-    Format: "scipy.stats.lognorm(s=..., scale=..., loc=...).rvs(size=..., random_state=...)"
-    """
-    # Regex pattern to capture s, scale, loc, size, and random_state
-    # Handles optional 'scipy.stats.' prefix and variable spacing
+    """Parse "scipy.stats.lognorm(s=..., scale=..., loc=...).rvs(...)"."""
     pattern = (
         r"(?:scipy\.stats\.)?lognorm\s*\(\s*"
         r"s\s*=\s*([^,]+)\s*,\s*"
@@ -128,18 +102,14 @@ def parse_lognorm(spec: str):
     if not match:
         raise ValueError(f"String format does not match expected lognorm pattern: {spec}")
     
-    # Extracting and converting values
     s, scale, loc = map(float, match.groups()[:3])
     size, seed = map(int, match.groups()[3:])
     
     return s, scale, loc, size, seed
 
 def parse_uniform(spec: str):
-    """Parses a uniform distribution spec from scipy.stats.
-
-    Format: "scipy.stats.uniform(loc=..., scale=...).rvs(size=..., random_state=...)"
-    In scipy, uniform spans [loc, loc + scale] - NOT [loc, scale].
-    Used by the geometry (rock_interface) bounds.
+    """Parse "scipy.stats.uniform(loc=..., scale=...).rvs(...)".
+    Note scipy's uniform is [loc, loc + scale], not [loc, scale].
     """
     pattern = (
         r"(?:scipy\.stats\.)?uniform\s*\(\s*"
@@ -156,18 +126,11 @@ def parse_uniform(spec: str):
 
 
 def get_params_chaospy(spec: str):
-    """Extracts the parameters the input distribution from a string specification
-    and returns them in a format suitable for chaospy.
-    Args:
-        spec (str): String specifying the truncated normal distribution in the format:
-            "truncnorm(a, b, loc=mean, scale=std).rvs(size=N, random_state=seed)"
-            "lognorm(s=..., scale=..., loc=...).rvs(size=..., random_state=...)"
-            "uniform(loc=..., scale=...).rvs(size=..., random_state=...)"
-    Returns:
-        tuple: A tuple containing (lower, upper, loc, scale) for chaospy.
+    """Distribution parameters from a truncnorm, lognorm or uniform string, in
+    the form BayesValidRox wants.
     """
     if "uniform" in spec:
-        # scipy's uniform spans [loc, loc + scale]; BVR wants the two bounds.
+        # scipy: [loc, loc + scale]; BVR wants the two bounds
         loc, scale = parse_uniform(spec)
         return loc, loc + scale, None, None, "uniform"
     elif "truncnorm" in spec:
@@ -182,10 +145,10 @@ def get_params_chaospy(spec: str):
         dist_name = "lognorm"
         s, scale, loc, orig_size, orig_seed = parse_lognorm(spec)
 
-        # 1. Calculate the Arithmetic Mean (m)
+        # arithmetic mean
         m = scale * np.exp((s**2) / 2)
 
-        # 2. Calculate the Arithmetic Variance (v), then get Std Dev
+        # arithmetic variance -> std
         v = (scale**2 * np.exp(s**2)) * (np.exp(s**2) - 1)
         std_dev = np.sqrt(v)
         
@@ -202,10 +165,7 @@ def _load_yaml(path):
 
 
 def _spec_from_entry(entry):
-    """Pull the scipy distribution string out of a data-hub YAML entry.
-
-    Entries are normally a list with one dict; tolerate a bare dict too.
-    """
+    """Distribution string of a data-hub entry (a list of one dict, or a dict)."""
     if isinstance(entry, list):
         if not entry:
             raise ValueError("Empty property entry in data file.")
@@ -214,21 +174,14 @@ def _spec_from_entry(entry):
 
 
 def iter_uncertain(uncertain_parameters):
-    """Walk the `uncertain_parameters` block in a fixed, documented order.
+    """Yield (param_name, folder, layer, prop) for every uncertain parameter.
 
-    Yields (param_name, folder, layer, prop) where
+    folder: key in the config and folder under output/{Case}/
+    layer:  yaml file in that folder (without .yaml)
+    prop:   key inside that file
+    geometry is different: geometry -> rock_interface -> [interface names].
 
-        folder  is BOTH the config key and the directory name under the case
-                folder - that equivalence is the whole point of the new layout,
-                and it is why no lookup table is needed any more.
-        layer   is the YAML file name inside that folder (minus .yaml)
-        prop    is the key to read inside that file
-
-    `geometry` nests one level differently: geometry -> rock_interface -> [names],
-    where the names are keys inside geometry/rock_interface.yaml.
-
-    The ordering here defines the column order of X, so get_param_names() and
-    extract_distributions() must both use it and cannot drift apart.
+    This order is the column order of X.
     """
     block = uncertain_parameters.get("uncertain_parameters", uncertain_parameters)
 
@@ -244,26 +197,16 @@ def iter_uncertain(uncertain_parameters):
 
 
 def get_param_names_from_config(uncertain_parameters):
-    """Parameter names in the same order the columns of X use."""
+    """Parameter names, in the column order of X."""
     return [name for name, _, _, _ in iter_uncertain(uncertain_parameters)]
 
 
 def extract_distributions(uncertain_parameters, case_dir):
-    """Read each uncertain parameter's distribution from the case data folders.
+    """Distribution of each uncertain parameter, read from the case folders.
 
-    Fully generic: nothing about layer or property names is hard-coded, so the
-    same code works for any case even though the rock names differ completely
-    between them (Case1 has Aptian/Valanginian_Wealden, Case3_Crystalline has
-    Zechstein/basement, ...).
-
-    Args:
-        uncertain_parameters (dict): parsed sampling_config_{Case}.yaml.
-        case_dir (str|Path): output/{Case}/ - the folder holding rock_data/,
-            geometry/, nuclide_*_data/ ...
-
-    Returns:
-        list[dict]: one {name, dist_type, parameters} per uncertain parameter,
-        in the same order as get_param_names_from_config().
+    uncertain_parameters: the parsed sampling config.
+    case_dir: output/{Case}/
+    Returns [{name, dist_type, parameters}], in the same order as the names.
     """
     case_dir = Path(case_dir)
     distributions = []
@@ -271,7 +214,7 @@ def extract_distributions(uncertain_parameters, case_dir):
 
     for name, folder, layer, prop in iter_uncertain(uncertain_parameters):
         if folder == "geometry":
-            # one shared file whose keys are the interface names
+            # one file, keys are the interface names
             path = case_dir / folder / f"{layer}.yaml"
             key = prop
         else:
@@ -308,38 +251,29 @@ def extract_distributions(uncertain_parameters, case_dir):
 
     return distributions
 
-# Output data functions have been moved to the specific OGS BVR adapter (ogs_bvr_adapter.py)
+# Output data is read in data_io.py
 
 def get_param_names(uncertain_parameters):
-    """
-    Extracts the parameter names in the correct aligned order directly from
-    the uncertain_parameters dictionary structure.
-    
-    Args:
-        uncertain_parameters (dict): The dictionary listing uncertain parameters.
-        
-    Returns:
-        list: List of aligned parameter names.
-    """
+    """Parameter names in order, from the uncertain_parameters dict."""
     param_names = []
-    # 1. Geometry (units)
+    # 1. geometry (units)
     if "units" in uncertain_parameters:
         for layer in uncertain_parameters["units"].keys():
             param_names.append(f"units_{layer}")
             
-    # 2. Material properties (medium and nuclide) grouped by rock unit
+    # 2. material properties per rock unit
     medium_props = uncertain_parameters.get("medium_properties", {})
     nuclide_props = uncertain_parameters.get("nuclide_properties", {})
     
-    # Get all rock units in order
+    # rock units in order
     all_rock_units = list(dict.fromkeys(list(medium_props.keys()) + list(nuclide_props.keys())))
     
     for rock_unit in all_rock_units:
-        # First, add medium properties for this rock unit
+        # medium properties first
         if rock_unit in medium_props:
             for prop in medium_props[rock_unit]:
                 param_names.append(f"{rock_unit}_{prop}")
-        # Second, add nuclide properties for this rock unit
+        # then nuclide properties
         if rock_unit in nuclide_props:
             for nuclide, props in nuclide_props[rock_unit].items():
                 for prop in props:
@@ -349,20 +283,10 @@ def get_param_names(uncertain_parameters):
 
 
 def get_output_names(z_interest=None, t_interest=None, output_qoi="I-129"):
-    """
-    Computes output names for BayesValidRox Model based on depth/time interests.
-    
-    Args:
-        z_interest (list/float/int, optional): Depth of interest.
-        t_interest (list/float/int, optional): Time of interest.
-        output_qoi (str): The default quantity of interest.
-        
-    Returns:
-        list: List of output names.
-    """
+    """Output names for the BVR model from z_interest."""
     if z_interest is not None:
         z_list = z_interest if isinstance(z_interest, (list, np.ndarray)) else [z_interest]
-        # Numeric depths -> "-225.0"; symbolic boundaries (setups 3/4) kept as-is.
+        # numbers -> '-225.0'; names stay as they are
         def _name(z):
             try:
                 return str(float(z))
@@ -379,39 +303,28 @@ def get_output_names(z_interest=None, t_interest=None, output_qoi="I-129"):
 
 
 def create_input_space(uncertain_parameters, case_dir):
-    """
-    Creates and initializes a BayesValidRox Input object with marginal distributions
-    read from the case's data folders, applying physical correction constraints.
-
-    Args:
-        uncertain_parameters (dict): parsed sampling_config_{Case}.yaml.
-        case_dir (str/Path): output/{Case}/ - holds rock_data/, geometry/, ...
-
-    Returns:
-        Input: The initialized BayesValidRox Input object.
-    """
+    """BayesValidRox Input with the marginals read from the case folders."""
     from .bayesvalidrox import Input
     from .bayesvalidrox.surrogate_models.input_space import InputSpace
 
     inputs = Input()
 
-    # Extract distribution configurations (generic - no hard-coded layer names)
+    # distributions from the case folders
     distributions = extract_distributions(uncertain_parameters, case_dir)
 
-    # Add marginal distributions to BVR Input Space sequentially
+    # add the marginals in order
     for dist in distributions:
         name = dist["name"]
         d_type = dist["dist_type"]
         params = list(dist["parameters"])
         
-        # Enforce physical positivity constraints on truncnorm bounds to prevent negative values
+        # keep truncnorm lower bounds physical (positive)
         if d_type == "truncnorm":
             lower_chaos = params[0]
             upper_chaos = params[1]
             loc = params[2]
             scale = params[3]
             
-            # Enforce physical positivity constraints on bounds
             if "porosity" in name:
                 lower_chaos = max(lower_chaos, 0.01)
             elif "permeability" in name:
@@ -427,7 +340,7 @@ def create_input_space(uncertain_parameters, case_dir):
             parameters=params
         )
         
-    # Initialize parameter space to compute moments
+    # build the input space
     input_space = InputSpace(inputs)
     input_space.init_param_space()
     

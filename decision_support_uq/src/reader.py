@@ -1,13 +1,10 @@
 """
-reader.py - SurrogateReader: single entry point for loading, validating, and
-visualising a trained BVR surrogate. The user provides only the engine path;
-all metadata (method, training size, time grid, output depths) is read directly
-from the engine object so the user never has to remember training settings.
+reader.py - SurrogateReader: load a trained engine, validate it and make the plots.
+Training settings (method, size, times, depths) are read from the engine and
+its manifest.
 
-Typical usage:
-    reader = SurrogateReader("Setup1/surrogate_results/engine_aPCE_..._2000TP.pkl",
-                              config_path="inputs/config_python_bc.yaml")
-    reader.load_validation("Setup1/model_results/samples_500_seed21_random.npz")
+    reader = SurrogateReader("output/<Case>/surrogate_results/engine_v1/engine.pkl")
+    reader.load_validation("output/<Case>/model_results/<validation>.h5")
     reader.plot_scatter()
     reader.plot_timeseries(z_interest=[-225.0])
     reader.plot_sobol()
@@ -20,14 +17,10 @@ import yaml
 import numpy as np
 from pathlib import Path
 
-# One implementation of the validation criteria, owned by the surrogate box.
-# The entry script puts the repo root on sys.path before importing this module.
+# needs the repo root on sys.path
 from src_surrogates import validation as _validation
 from src_surrogates.scaling import descale_data, descale_std
 
-# plots and report now live alongside this module in src_surrogates/, so import
-# them relatively. ogs_bvr_adapter still lives in workflow_ogs/ — the calling
-# script is expected to add that directory to sys.path before importing this module.
 try:
     from . import plots as _plots
 except ImportError:
@@ -42,35 +35,20 @@ from src_surrogates.data_io import load_and_extract_data as _load_data
 
 
 class SurrogateReader:
-    """
-    Loads a saved BVR surrogate and exposes validation metrics and plots through
-    a minimal interface. Everything that can be read from the engine is read
-    automatically; the user only declares intent (which depths, which time steps,
-    where to save).
-    """
+    """Load a trained engine and give access to its metrics and plots."""
 
     @staticmethod
     def find_engines(search_dir):
-        """
-        Scan search_dir recursively for engines, group by the first subdirectory
-        (e.g. Setup1, Setup1_12_nodes, Setup2), and print a numbered table showing
-        version, method, QOI, node count, and training points.
+        """Print a numbered table of the engines under search_dir, grouped by
+        their first subfolder.
 
-        Pass the workflow_ogs root to see every setup at once:
-            SurrogateReader.find_engines(script_dir)
-
-        Or point at a single Setup folder to filter:
-            SurrogateReader.find_engines(script_dir / 'Setup1')
-
-        Specs are read from each engine's manifest receipt (engine.pkl.manifest.json),
-        NOT from the filename — engines now live in engine_v{N}/engine.pkl. Legacy
-        descriptive engines (engine_*.pkl with no manifest) are still listed, with
-        their specs parsed from the filename as a fallback.
+        Specs come from each engine.pkl.manifest.json. Old engine_*.pkl files
+        without a manifest are still listed, with specs read from the filename.
         """
         from collections import defaultdict
 
         search_path = Path(search_dir)
-        # engine.pkl (new) and engine_<desc>.pkl (legacy); dedupe + skip manifests.
+        # engine.pkl and old engine_<desc>.pkl, no duplicates, no manifests
         pkls = sorted({p for p in search_path.rglob("engine*.pkl")
                        if p.suffix == ".pkl"})
 
@@ -105,7 +83,7 @@ class SurrogateReader:
             man = read_manifest(p)
             return _specs_from_manifest(man) if man else _specs_from_stem(p.stem)
 
-        # Group by the first path component below search_path (e.g. "Setup1")
+        # group by first subfolder
         groups = defaultdict(list)
         for p in pkls:
             try:
@@ -120,7 +98,7 @@ class SurrogateReader:
         for group_name in sorted(groups):
             bar = "─" * max(1, 52 - len(group_name))
             print(f"  {group_name} {bar}")
-            # show the version-folder name (engine_v1) rather than the bare file name
+            # show engine_v1 instead of the file name
             for (method, reg, qoi, n_nodes, n_tp, version), p in groups[group_name]:
                 label_method = f"{method}/{reg}" if reg else method
                 nodes_str    = f"{n_nodes}N" if n_nodes is not None else "?N"
@@ -135,18 +113,10 @@ class SurrogateReader:
 
     @staticmethod
     def validate_subset(requested, available, label="depth", tol=1.0):
-        """Raise a clear error if any requested value is not in `available`.
+        """Raise if a requested depth/time is not in `available`.
 
-        Values may be numeric depths or symbolic layer-boundary names; numbers
-        match by tolerance, names by string equality. Ported from the surrogate
-        box's Experiment.validate_subset (no dependency on Experiment itself -
-        it only ever compared two plain lists).
-
-        The tolerance is deliberately loose (1 m by default). Depths are snapped
-        to the nearest MESH NODE when the data is read, so a config asking for
-        -461.62 m trains an output labelled -461.6235407758471 - the actual node.
-        Requiring an exact match would reject every realistic config, since the
-        user cannot know the node positions in advance.
+        Numbers match within tol (1 m by default), because depths are snapped to
+        the nearest mesh node when the data is read. Names must match exactly.
         """
         if requested is None:
             return
@@ -175,13 +145,9 @@ class SurrogateReader:
             )
 
     def __init__(self, engine_path, config_path=None, qoi_unit="mol/L"):
-        """
-        Load the engine and read all metadata from it.
+        """Load the engine and read its metadata.
 
-        Args:
-            engine_path : str or Path — path to the saved .pkl engine file.
-            config_path : str or Path or None — path to config_python_bc.yaml;
-                          required only for the stratigraphy / time-series plot.
+        config_path is only needed for the stratigraphy plots.
         """
         self.engine_path = Path(engine_path)
         if not self.engine_path.exists():
@@ -191,16 +157,14 @@ class SurrogateReader:
         self.engine = joblib.load(self.engine_path)
         print("Engine loaded.")
 
-        # --- read everything that is stored on the engine object ---
+        # --- metadata stored on the engine ---
         self.meta_model_type = getattr(self.engine.meta_model, 'meta_model_type', 'PCE')
-        # GP-SPECIFIC fallback: a GP metamodel has no `pce_reg_method`. Report its
-        # kernel instead, so summaries read "GPE / Matern" not "GPE / ".
+        # GPs have no pce_reg_method, so show the kernel
         self.reg_method      = (getattr(self.engine.meta_model, 'pce_reg_method', '')
                                 or str(getattr(self.engine.meta_model,
                                                '_kernel_type', '') or ''))
         self.n_train         = self.engine.exp_design.x.shape[0]
-        # After engine.fit(), x_values is moved from exp_design.y to exp_design.x_values.
-        # Try both locations; warn if neither has it (old engine pkl may lack x_values).
+        # x_values is in exp_design.y or exp_design.x_values; old pkls may have neither
         _xv = getattr(self.engine.exp_design, 'x_values', None)
         if _xv is None:
             _xv = self.engine.exp_design.y.get('x_values') if isinstance(self.engine.exp_design.y, dict) else None
@@ -212,8 +176,7 @@ class SurrogateReader:
                 UserWarning
             )
         self.t_values = _xv
-        # out_names is the list of output keys — for z-based surrogates these are
-        # string representations of the depth, e.g. ['-225.0', '-250.0']
+        # output keys, e.g. ['-225.0', '-250.0']
         self.out_names       = self.engine.out_names
         self.z_interest      = []
         for k in self.out_names:
@@ -222,16 +185,14 @@ class SurrogateReader:
             except ValueError:
                 self.z_interest.append(k)
 
-        # output_qoi (e.g. 'I-129') is not stored on the engine — read it from the
-        # manifest receipt next to the engine. Falls back to the old filename parse
-        # only for legacy engines that have no manifest.
+        # output_qoi is not on the engine: read it from the manifest
         self.manifest   = self._read_manifest()
         self.output_qoi = self._resolve_output_qoi()
 
-        # default output directory: same folder as the engine file
+        # default output folder: the engine's folder
         self.output_dir = self.engine_path.parent
 
-        # optional config for the stratigraphic column in plot_timeseries
+        # only needed for the stratigraphy column
         self.base_config = None
         if config_path is not None:
             with open(config_path) as f:
@@ -239,17 +200,16 @@ class SurrogateReader:
 
         self.qoi_unit = qoi_unit
 
-        # plot options — populated by from_experiment() from the yaml `plots:` block,
-        # consumed by the plot methods / run_all(). Empty dict means "use defaults".
+        # plot options, set by plot_surrogate.py; empty = defaults
         self.plots = {}
 
-        # Target scaling configuration stored on the engine
+        # output scaling saved on the engine
         self.scaling_config = getattr(self.engine, 'scaling_config', None)
         if self.scaling_config is not None and self.scaling_config.get('type') == 'none':
             self.scaling_config = None
             
         if self.scaling_config is None:
-            # Fallback for backward compatibility if y_scaling_factor was used
+            # older engines stored y_scaling_factor instead
             y_scaling_factor = getattr(self.engine, 'y_scaling_factor', 1.0)
             if y_scaling_factor != 1.0:
                 self.scaling_config = {
@@ -257,30 +217,20 @@ class SurrogateReader:
                     'max_val': 1.0 / y_scaling_factor
                 }
 
-        # validation state — populated by load_validation() or forward_uq()
-        self.X_val        = None   # input samples used for evaluation
-        self.valid_y      = None   # reference OGS outputs (None after forward_uq)
-        self.y_pred       = None   # surrogate mean predictions
-        self.y_std        = None   # surrogate predictive std
-        self.metrics      = None   # validation metrics dict (None after forward_uq)
-        self.t_mask       = None   # boolean mask over time axis (set by load_validation t_start)
-        self.t_start      = None   # stored so plot methods can forward it
-        self.sampled_units = None  # per-sample boundary depths for moving-boundary setups
+        # set by load_validation() or forward_uq()
+        self.X_val        = None   # input samples
+        self.valid_y      = None   # OGS outputs (None after forward_uq)
+        self.y_pred       = None   # surrogate mean
+        self.y_std        = None   # surrogate std
+        self.metrics      = None   # validation metrics (None after forward_uq)
+        self.t_mask       = None   # time steps kept (t_start)
+        self.t_start      = None
+        self.sampled_units = None  # per-sample boundary depths (moving boundary)
 
         self._print_summary()
 
     def evaluate(self, X):
-        """
-        Evaluate surrogate and return un-scaled/de-scaled mean and std predictions in original physical units.
-        
-        Args:
-            X (np.ndarray): 2D input samples array.
-            
-        Returns:
-            tuple: (y_pred, y_std)
-                - y_pred (dict): Dictionary of descaled mean predictions.
-                - y_std (dict): Dictionary of descaled prediction standard deviations.
-        """
+        """Evaluate the surrogate at X. Returns (y_pred, y_std) in physical units."""
         y_pred, y_std = self.engine.eval_metamodel(X)
         if self.scaling_config is not None:
             y_pred = descale_data(y_pred, self.scaling_config)
@@ -292,19 +242,17 @@ class SurrogateReader:
     # ------------------------------------------------------------------ #
 
     def _read_manifest(self):
-        """Return the manifest receipt dict for this engine, or {} if absent.
+        """Manifest of this engine, or {}.
 
-        Checks two sources in order:
-          1. engine_v{N}/engine.pkl.manifest.json  — written by write_manifest()
-          2. surrogate_results/engines.json registry — written earlier by resolve_engine_dir()
-             (fallback for engines whose training script was interrupted before write_manifest ran)
+        Reads engine.pkl.manifest.json, or else the entry in engines.json (for a
+        run that stopped before the manifest was written).
         """
         try:
             from src_surrogates.manifest import read_manifest, REGISTRY_FILENAME
             m = read_manifest(self.engine_path)
             if m:
                 return m
-            # Fall back to engines.json: find the entry whose dir matches this engine's dir.
+            # fall back to engines.json
             registry_path = self.engine_path.parent.parent / REGISTRY_FILENAME
             if registry_path.exists():
                 import json as _json
@@ -318,38 +266,33 @@ class SurrogateReader:
         return {}
 
     def _resolve_output_qoi(self):
-        """Output QOI from the manifest (preferred — works with engine.pkl names),
-        falling back to parsing the engine filename for legacy engines."""
+        """output_qoi from the manifest, or from the filename for old engines."""
         qoi = self.manifest.get("output_qoi")
         if qoi:
             return qoi
         return self._parse_qoi_from_filename()
 
     def _parse_qoi_from_filename(self):
+        """Old engines only: read the QoI from a name like
+        engine_aPCE_FastARDExtended_I-129_2000TP.pkl -> 'I-129'.
         """
-        Legacy fallback: extract the output QOI from a descriptive engine filename.
-
-        Old naming convention (pre engine_v{N}/engine.pkl):
-            engine_{meta_model_type}_{reg_method}_{qoi}_{n_init}TP.pkl
-        e.g. engine_aPCE_FastARDExtended_I-129_2000TP.pkl  →  'I-129'
-        """
-        stem = self.engine_path.stem   # without .pkl extension
+        stem = self.engine_path.stem
 
         if self.reg_method:
             prefix = f"engine_{self.meta_model_type}_{self.reg_method}_"
         else:
             prefix = f"engine_{self.meta_model_type}_"
 
-        # Optional hyperparameter tag at the very end, e.g. '_q05d5' or '_q05d4-5-6'.
+        # optional tag at the end, e.g. '_q05d5'
         qtag = r"(?:_q\d+d[\d-]+)?"
 
-        # Newest convention: ..._{qoi}_{N}N_{n}TP[_q..d..]
+        # ..._{qoi}_{N}N_{n}TP[_q..d..]
         pattern_new = rf"^{re.escape(prefix)}(.+?)_\d+N_\d+TP{qtag}$"
         m = re.match(pattern_new, stem)
         if m:
             return m.group(1)
 
-        # Old convention: ..._{qoi}_{n}TP[_q..d..]
+        # older: ..._{qoi}_{n}TP[_q..d..]
         pattern = rf"^{re.escape(prefix)}(.+?)_\d+TP{qtag}$"
         m = re.match(pattern, stem)
         if m:
@@ -364,7 +307,7 @@ class SurrogateReader:
         return fallback
 
     def _print_summary(self):
-        """Print a concise summary of the loaded surrogate so the user can verify."""
+        """Print a short summary of the loaded engine."""
         depths_str = ', '.join(f"{z:.1f} m" if isinstance(z, (int, float)) else str(z) for z in self.z_interest)
         n_t     = len(self.t_values) if self.t_values is not None else '?'
         t_range = (f"{self.t_values[0]:.3g} – {self.t_values[-1]:.3g} yr"
@@ -381,7 +324,7 @@ class SurrogateReader:
         print("=" * 60 + "\n")
 
     def _require_prediction(self):
-        """Raise a clear error if the surrogate has not been evaluated yet."""
+        """Raise if the surrogate has not been evaluated yet."""
         if self.y_pred is None:
             raise RuntimeError(
                 "Surrogate has not been evaluated yet.\n"
@@ -389,7 +332,7 @@ class SurrogateReader:
             )
 
     def _require_validation(self):
-        """Raise if load_validation() has not been called (valid_y is needed)."""
+        """Raise if load_validation() has not been called."""
         self._require_prediction()
         if self.valid_y is None:
             raise RuntimeError(
@@ -398,7 +341,7 @@ class SurrogateReader:
             )
 
     def _resolve_output_dir(self, output_dir):
-        """Return output_dir as a Path (defaults to the engine directory)."""
+        """output_dir as a Path; the engine folder by default."""
         d = Path(output_dir) if output_dir is not None else self.output_dir
         d.mkdir(parents=True, exist_ok=True)
         return d
@@ -411,8 +354,7 @@ class SurrogateReader:
             )
 
     def _require_base_config(self):
-        """Raise if config_path was not passed to __init__ (needed for the
-        stratigraphy column in timeseries / depth-profile plots)."""
+        """Raise if config_path was not given (needed for the stratigraphy)."""
         if self.base_config is None:
             raise RuntimeError(
                 "base_config is not loaded. "
@@ -420,17 +362,13 @@ class SurrogateReader:
             )
 
     def _z_for_plot(self, z_interest):
-        """Resolve the depths for a plot: explicit arg > plots.z_interest > all
-        trained depths. Values may be numeric depths or symbolic layer names."""
+        """Depths to plot: the argument, else plots.z_interest, else all."""
         if z_interest is not None:
             return z_interest
         return self.plots.get("z_interest") or self.z_interest
 
     def _emit(self, paths, show=None):
-        """Print each saved path and (optionally) display it inline, then return
-        the path list unchanged. `show` is a callable taking one path; when None,
-        nothing is displayed. Centralises the print/display behaviour so every
-        plot method and run_all share it."""
+        """Print each saved path, show it if `show` is given, return the paths."""
         for path in (paths or []):
             if path is None:
                 continue
@@ -444,24 +382,12 @@ class SurrogateReader:
     # ------------------------------------------------------------------ #
 
     def load_validation(self, validation_path=None, t_start=None):
-        """
-        Load validation data and evaluate the surrogate on it.
+        """Load validation data, evaluate the surrogate on it and print the metrics.
 
-        Fallback chain (first that works wins):
-          1. validation_path argument — load from the given .npz file.
-          2. engine.exp_design.x_valid — validation data saved inside the engine
-             during training (only present if validation_path was passed to
-             train_surrogate() at training time).
-          3. Raises ValueError with a helpful message.
-
-        After loading, validation metrics are computed and printed automatically.
-
-        Args:
-            validation_path : str or Path or None
-            t_start         : float or None — if given, time steps before this value
-                              are excluded from metrics and plots. Useful for skipping
-                              early zero-concentration steps that cause metric explosion.
-                              Example: t_start=10000 skips the first ~10k years.
+        Uses validation_path if given, else the validation data saved in the
+        engine at training time, else raises.
+        t_start: time steps before this are left out of metrics and plots
+        (early steps with zero concentration blow up the metrics).
         """
         if _load_data is None:
             raise ImportError(
@@ -474,17 +400,11 @@ class SurrogateReader:
             if not vpath.exists():
                 raise FileNotFoundError(f"Validation file not found: {vpath}")
             print(f"Loading validation data from: {vpath}")
-            # param_names MUST match the order the engine was trained on (see
-            # data_io.read_design) - the engine's own input space is the source
-            # of truth for that order, so validation columns can never drift
-            # from what marginal each one is actually evaluated against.
+            # column order must match the engine's input space
             param_names = [m.name for m in self.engine.exp_design.input_object.marginals]
-            # Load validation data the same way training did, so a floor
-            # applied at training time is applied here too.
+            # same qoi_floor as in training
             qoi_floor = (self.manifest.get("specs") or {}).get("qoi_floor", 1e-12)
-            # Pin the time axis to the engine's own, or a surrogate trained on
-            # one time step would be scored against all 47 in the file and the
-            # shapes would not line up.
+            # use the engine's time steps, so the shapes match
             t_interest = (list(self.t_values) if self.t_values is not None
                           else None)
             self.X_val, self.valid_y, _, _ = _load_data(
@@ -492,11 +412,8 @@ class SurrogateReader:
                 t_interest=t_interest,
                 param_names=param_names, qoi_floor=qoi_floor
             )
-            # stash per-sample boundary depths so timeseries plots can draw the
-            # hatched uncertainty band for moving-boundary cases (e.g. Case2).
-            # {boundary_name: array(n_samples)}, pulled straight from the design
-            # columns already loaded above - no second file read needed. Empty
-            # (not None) for a fixed-geometry case, same as "nothing to draw".
+            # per-sample boundary depths {name: array(n_samples)}, for the hatched
+            # bands in moving-boundary cases. Empty for fixed geometry.
             geometry_prefix = "geometry_rock_interface_"
             self.sampled_units = {
                 name[len(geometry_prefix):]: self.X_val[:, i]
@@ -507,10 +424,10 @@ class SurrogateReader:
 
         elif (hasattr(self.engine.exp_design, 'x_valid') and
               self.engine.exp_design.x_valid is not None):
-            # Validation data was passed at training time and saved in the engine
+            # validation data saved in the engine at training time
             print("No validation path given — using validation data stored in the engine.")
             self.X_val   = self.engine.exp_design.x_valid
-            # Descale validation data stored in the engine to original physical units
+            # back to physical units
             if self.scaling_config is not None:
                 self.valid_y = descale_data(self.engine.exp_design.y_valid, self.scaling_config)
             else:
@@ -527,7 +444,7 @@ class SurrogateReader:
                 "  • Use forward_uq() for plots that don't need reference data"
             )
 
-        # build time mask — all steps kept if t_start is None
+        # time mask; keeps all steps if t_start is None
         self.t_start = t_start
         if t_start is not None and self.t_values is not None:
             self.t_mask = self.t_values >= t_start
@@ -551,7 +468,7 @@ class SurrogateReader:
         self._print_metrics()
 
     def _print_metrics(self):
-        """Print a formatted metrics table (nanmean over kept time steps)."""
+        """Print the metrics table (nanmean over the kept time steps)."""
         mask_label = (f"t >= {self.t_start:.3g} yr" if self.t_start is not None
                       else "all time steps")
         print(f"\nValidation metrics (nanmean over {mask_label}):")
@@ -581,23 +498,17 @@ class SurrogateReader:
     # ------------------------------------------------------------------ #
 
     def forward_uq(self, n=10000):
-        """
-        Generate n samples from the prior and evaluate the surrogate on them.
-        Useful when no OGS validation dataset is available: the user can still
-        get time-series uncertainty bands and distribution plots.
+        """Draw n samples from the prior and evaluate the surrogate on them.
 
-        Note: scatter and distribution plots (which require OGS reference data)
-        will not be available after calling this method.
-
-        Args:
-            n : int — number of prior samples to draw (default 10 000)
+        For when there is no validation set. Scatter and distribution plots need
+        OGS data, so they are skipped afterwards.
         """
         print("No validation data provided — scatter and distribution plots will be skipped.")
         print(f"Running forward UQ: generating {n} prior samples from the prior and evaluating the surrogate...")
         X_sample = self.engine.exp_design.generate_samples(n_samples=n)
         self.y_pred, self.y_std = self.evaluate(X_sample)
         self.X_val   = X_sample
-        self.valid_y = None   # no OGS reference data
+        self.valid_y = None
         self.metrics = None
         print("Forward UQ complete. Available plots: timeseries, Sobol heatmap, surrogate uncertainty.")
 
@@ -606,15 +517,15 @@ class SurrogateReader:
     # ------------------------------------------------------------------ #
 
     def _masked_mean(self, arr):
-        """nanmean over the active time mask (t_start), if any."""
+        """nanmean over the kept time steps."""
         v = np.asarray(arr)
         if self.t_mask is not None:
             v = v[self.t_mask]
         return np.nanmean(v)
 
     def _metric_rows(self):
-        """Return (rows, mask_label). One row per output depth:
-        (key, r2, rmse, pearson_r, nse, mean_err, std_err), nanmean over t_mask."""
+        """(rows, mask_label). One row per depth:
+        (key, r2, rmse, pearson_r, nse, mean_err, std_err)."""
         self._require_validation()
         mask_label = (f"t >= {self.t_start:.3g} yr" if self.t_start is not None
                       else "all time steps")
@@ -632,8 +543,7 @@ class SurrogateReader:
         return rows, mask_label
 
     def _key_depth_label(self):
-        """The Opalinus Clay key depth (-225 m) if the surrogate covers it,
-        otherwise the first trained output."""
+        """-225 m if the surrogate has it, else the first output."""
         for k in self.out_names:
             try:
                 if abs(float(k) - (-225.0)) < 1e-6:
@@ -647,16 +557,8 @@ class SurrogateReader:
     # ------------------------------------------------------------------ #
 
     def save_metrics(self, output_dir=None):
-        """
-        Save the current validation metrics (respecting t_start mask) to disk.
-
-        Two files are written to output_dir (defaults to the engine directory):
-          • validation_metrics.txt  — human-readable table (same format as the
-                                      terminal output from load_validation)
-          • validation_metrics.csv  — one row per output, importable in Excel/Python
-
-        Returns:
-            tuple(Path, Path) — (txt_path, csv_path)
+        """Write validation_metrics.txt and validation_metrics.csv (t_start
+        applied). Returns (txt_path, csv_path).
         """
         self._require_validation()
         d = self._resolve_output_dir(output_dir)
@@ -711,23 +613,11 @@ class SurrogateReader:
         return txt_path, csv_path
 
     def plot_scatter(self, output_dir=None, t=None, show=None):
-        """
-        Scatter plot of surrogate prediction vs OGS output at a single time step.
-        Needs OGS reference data (load_validation()); in forward-UQ mode it prints
-        a notice and returns [] rather than raising, so a bare call never crashes.
+        """Scatter of surrogate vs OGS. Needs load_validation(); returns [] otherwise.
 
-        Args:
-            output_dir : str or Path or None — save location; defaults to engine dir.
-            t          : float, list of floats, or None — time(s) in years to plot.
-                         A list produces one PNG per time; the filename encodes the
-                         time (…_t100000.png), so they do not overwrite each other.
-                         None falls back to plots.scatter_t in the yaml, then to
-                         the last time step.
-            show       : callable or None — called with each saved path to display
-                         it inline (e.g. the template's _show); None = don't display.
-
-        Returns:
-            list of Path — saved PNG file paths ([] when skipped).
+        t: time or list of times (one PNG each); None = plots.scatter_t, else
+        the last time step.
+        show: function called with each saved path, to display it.
         """
         self._check_plots_available()
         if self.valid_y is None:
@@ -736,8 +626,7 @@ class SurrogateReader:
         t = t if t is not None else self.plots.get("scatter_t")
         d = self._resolve_output_dir(output_dir)
 
-        # One PNG per requested time. A bare float stays a single plot, so this
-        # is transparent to callers that pass one value (or none).
+        # one PNG per time
         times = t if isinstance(t, (list, tuple)) else [t]
         saved = []
         for one_t in times:
@@ -749,28 +638,17 @@ class SurrogateReader:
         return self._emit(saved, show=show)
 
     def plot_timeseries(self, z_interest=None, output_dir=None, show=None):
-        """
-        Stratigraphic column + concentration time series with uncertainty bands.
-        Works with both validation data (two bands: OGS + surrogate) and
-        forward_uq() output (one band: surrogate only).
-        Requires config_path to have been passed to __init__.
+        """Stratigraphic column + time series with bands (OGS and surrogate, or
+        surrogate only after forward_uq). Needs config_path.
 
-        Args:
-            z_interest : list of float or None — depths to plot; None falls back to
-                         plots.z_interest, then to all trained depths.
-            output_dir : str or Path or None.
-            show       : callable or None — display each saved path inline.
-
-        Returns:
-            list of Path — saved PNG file paths.
+        z_interest: None = plots.z_interest, else all trained depths.
         """
         self._check_plots_available()
         self._require_prediction()
         self._require_base_config()
         z = self._z_for_plot(z_interest)
         d = self._resolve_output_dir(output_dir)
-        # valid_y is None after forward_uq(); plot_timeseries handles that case
-        # by drawing only the surrogate band (no OGS reference lines)
+        # valid_y is None after forward_uq: surrogate band only
         return self._emit(_plots.plot_timeseries(
             self.valid_y, self.y_pred, self.t_values,
             self.base_config, z, self.output_qoi, self.n_train, d,
@@ -779,18 +657,8 @@ class SurrogateReader:
         ), show=show)
 
     def plot_timeseries_grid(self, z_interest=None, output_dir=None, show=None):
-        """
-        Single figure: stratigraphy column on the left, one time-series panel
-        per depth stacked on the right. All depths in a single PNG.
-
-        Args:
-            z_interest : list of float or None — None falls back to plots.z_interest,
-                         then to all trained depths.
-            output_dir : str or Path or None.
-            show       : callable or None — display each saved path inline.
-
-        Returns:
-            list of Path — saved PNG file paths (single element).
+        """All depths in one figure: shared column on the left, one panel per
+        depth on the right.
         """
         self._check_plots_available()
         self._require_prediction()
@@ -805,18 +673,7 @@ class SurrogateReader:
         ), show=show)
 
     def plot_sobol(self, z_interest=None, output_dir=None, show=None):
-        """
-        Sobol total-order and first-order sensitivity index heatmaps over time.
-
-        Args:
-            z_interest : list of float or None — None falls back to plots.z_interest,
-                         then to all trained depths.
-            output_dir : str or Path or None.
-            show       : callable or None — display each saved path inline.
-
-        Returns:
-            list of Path — saved PNG file paths.
-        """
+        """Sobol ST and S1 heatmaps over time."""
         self._check_plots_available()
         from src_surrogates.bayesvalidrox import Sobol
         print("Computing Sobol indices (may take a moment)...")
@@ -830,25 +687,11 @@ class SurrogateReader:
             show=show)
 
     def plot_distribution(self, z=None, t=None, output_dir=None, show=None):
-        """
-        Subplot grid of histograms comparing OGS output and surrogate predictions.
-        Needs OGS reference data; in forward-UQ mode it prints a notice and returns
-        [] rather than raising.
+        """Histograms of OGS vs surrogate (rows = depths, columns = times).
+        Needs load_validation(); returns [] otherwise.
 
-        Rows = depths (z), columns = time steps (t).  Scalar inputs are accepted
-        and promoted to one-element lists automatically.
-
-        Args:
-            z          : float, list of float, or None — depth(s). None falls back to
-                         plots.dist_z, then plots.z_interest / all trained depths.
-            t          : float, list of float, or None — time(s) in years. None falls
-                         back to plots.dist_t, then plots.profile_t, then 4 evenly
-                         spaced steps across the available range.
-            output_dir : str or Path or None.
-            show       : callable or None — display the saved path inline.
-
-        Returns:
-            list of Path — saved PNG file paths ([] when skipped).
+        z: None = plots.dist_z, else plots.z_interest / all depths.
+        t: None = plots.dist_t, else plots.profile_t, else 4 evenly spaced steps.
         """
         self._check_plots_available()
         if self.valid_y is None:
@@ -871,22 +714,10 @@ class SurrogateReader:
         )], show=show)
 
     def plot_depth_profile(self, t=None, z_interest=None, output_dir=None, show=None):
-        """
-        Concentration vs depth at a fixed time (the inverse of plot_timeseries).
-        Plots surrogate mean ± 1σ across all trained depths at the chosen time point,
-        with OGS reference bands when validation data is available.
+        """Concentration vs depth at fixed times, with OGS bands if available.
 
-        Args:
-            t          : float, list of float, or None — time(s) in years to plot;
-                         None falls back to plots.profile_t, then the last time step.
-                         A list produces one file per time.
-            z_interest : list of float or None — None falls back to plots.z_interest,
-                         then to all trained depths.
-            output_dir : str or Path or None.
-            show       : callable or None — display each saved path inline.
-
-        Returns:
-            list of Path — saved PNG file paths.
+        t: None = plots.profile_t, else the last time step. A list gives one
+        file per time.
         """
         self._check_plots_available()
         self._require_prediction()
@@ -902,29 +733,12 @@ class SurrogateReader:
 
     def plot_depth_profile_gif(self, t=None, z_interest=None, output_dir=None,
                                n_interp=None, fps=None, show=None):
-        """
-        Animated depth profile (GIF): the plume evolving smoothly over time.
+        """Animated depth profile (GIF).
 
-        Same style as plot_depth_profile; consecutive time steps are interpolated
-        so the plume morphs rather than jumping. Works with both validation data
-        (OGS + surrogate bands) and forward_uq() output (surrogate band only).
-
-        Args:
-            t          : list of float or None — time steps (years) to animate
-                         through, in increasing order; None falls back to
-                         plots.gif.t, then plots.profile_t, then all available steps.
-            z_interest : list of float or None — None falls back to plots.z_interest,
-                         then to all trained depths.
-            output_dir : str or Path or None.
-            n_interp   : int or None — blended frames between each pair of time steps
-                         (higher = smoother, longer GIF); None falls back to
-                         plots.gif.n_interp, then 10.
-            fps        : int or None — playback speed in frames per second; None falls
-                         back to plots.gif.fps, then 6.
-            show       : callable or None — display the saved GIF inline.
-
-        Returns:
-            list of Path — [gif_path] (single element).
+        t: times to animate, increasing; None = plots.gif.t, else plots.profile_t,
+        else all steps.
+        n_interp: blended frames between steps (default plots.gif.n_interp, else 10).
+        fps: frames per second (default plots.gif.fps, else 6).
         """
         self._check_plots_available()
         self._require_prediction()
@@ -945,23 +759,10 @@ class SurrogateReader:
 
     def plot_surrogate_uncertainty(self, x_sample=None, z_interest=None,
                                    output_dir=None, show=None):
-        """
-        Evaluate the surrogate on a single input parameter set and plot the
-        predicted mean ± std concentration over time.
+        """Surrogate mean ± std over time for one input sample.
 
-        Args:
-            x_sample   : array-like of shape (n_params,) or (1, n_params), or None.
-                         When None, the sample at row plots.uq_sample_index (default 0)
-                         of the evaluation set is used. Pass an explicit vector — e.g.
-                         reader.X_val[5] or reader.X_val.mean(axis=0) — to plot a
-                         different input scenario.
-            z_interest : list of float or None — None falls back to plots.z_interest,
-                         then to all trained depths.
-            output_dir : str or Path or None.
-            show       : callable or None — display each saved path inline.
-
-        Returns:
-            list of Path — saved PNG file paths.
+        x_sample: shape (n_params,) or (1, n_params). None = row
+        plots.uq_sample_index (default 0) of the evaluation set.
         """
         self._check_plots_available()
         self._require_prediction()
@@ -984,21 +785,8 @@ class SurrogateReader:
     # ------------------------------------------------------------------ #
 
     def run_all(self, output_dir=None, show=None):
-        """
-        Generate every diagnostic plot, save metrics, and build the HTML report —
-        the whole read pipeline in one call. Every per-plot option (depths, time
-        steps, gif speed, uq sample) defaults from self.plots inside each method,
-        and scatter/distribution skip themselves cleanly without validation data —
-        so this is just the call order. To change what a plot shows, edit the yaml
-        `plots:` block.
-
-        Args:
-            output_dir : str or Path or None — save location; defaults to engine dir.
-            show       : callable or None — called with each saved path so a
-                         notebook front-end can display it inline. Ignored if None.
-
-        Returns:
-            Path — the written report.html.
+        """Make all plots, save the metrics and build the report. Returns the
+        report path. Plot options come from self.plots.
         """
         d = self._resolve_output_dir(output_dir)
 
@@ -1032,16 +820,8 @@ class SurrogateReader:
     # ------------------------------------------------------------------ #
 
     def build_report(self, output_dir=None, title=None):
-        """
-        Assemble a single self-contained report.html for this engine: a headline
-        metric, the metrics table, every plot/GIF found in output_dir embedded
-        inline, and the provenance read from the run manifest.
-
-        Call this AFTER the plots have been generated so they get picked up.
-        Works with or without validation data (forward-UQ runs just omit metrics).
-
-        Returns:
-            Path — the written report.html
+        """Build report.html from the plots in output_dir and the manifest.
+        Run it after the plots. Returns the report path.
         """
         if _report is None:
             raise ImportError(
@@ -1049,7 +829,7 @@ class SurrogateReader:
             )
         d = self._resolve_output_dir(output_dir)
 
-        # --- run metadata ---
+        # --- run info ---
         n_t = len(self.t_values) if self.t_values is not None else '?'
         t_range = (f"{self.t_values[0]:.3g} – {self.t_values[-1]:.3g} yr"
                    if self.t_values is not None else 'unknown')
@@ -1064,7 +844,7 @@ class SurrogateReader:
             ("Time steps",      f"{n_t}  ({t_range})"),
         ]
 
-        # --- headline cards + metrics table (validation only) ---
+        # --- headline + metrics table (validation only) ---
         headline, metrics_table = [], None
         if self.metrics is not None:
             rows, mask_label = self._metric_rows()
@@ -1090,12 +870,10 @@ class SurrogateReader:
             headline.append(("Mode", "forward UQ", None))
             headline.append(("Validation data", "none", None))
 
-        # --- provenance from the manifest written by stage 2 ---
+        # --- manifest ---
         provenance = self.manifest or None
 
-        # subtitle: "engine_v1 — aPCE_FastARDExtended_I-129_12N_500TP_q05d5"
-        # (version dir + descriptive label from the manifest), falling back to the
-        # engine file stem for legacy engines with no manifest.
+        # subtitle: engine_v1 — <label from manifest>, or the file name for old engines
         descriptive = (self.manifest.get("descriptive_name")
                        or self.manifest.get("run_name"))
         version_dir = self.engine_path.parent.name

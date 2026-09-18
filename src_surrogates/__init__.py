@@ -1,8 +1,6 @@
-"""Shared library code for the surrogate and decision-support boxes.
-
-Holds what both boxes need: the experiment config, the HDF5 data layer,
-geometry, scaling, validation, the manifest format and bayesvalidrox.
-Plotting and report rendering belong to decision_support_uq/src/.
+"""Code shared by the surrogate and decision-support boxes: experiment
+config, HDF5 reading, geometry, scaling, validation, manifests and
+bayesvalidrox. Plots and the report are in decision_support_uq/src/.
 
 Usage from the repo root:
     from src_surrogates.runner import train_surrogate
@@ -10,10 +8,8 @@ Usage from the repo root:
 
 
 def _alias_legacy_modules():
-    """Let engines pickled before this package existed still unpickle.
-
-    They store class paths such as "surrogate.src.bayesvalidrox...", which is
-    where bayesvalidrox used to live; point those names at this package.
+    """Map the old "surrogate.src..." module names to this package, so
+    older engine pickles still load.
     """
     import sys as _sys
 

@@ -1,16 +1,14 @@
 """
-Single source of truth for one OGS-surrogate experiment.
+experiment.py - One surrogate experiment, loaded from surrogate_config_{Case}.yaml.
 
-You edit one yaml (surrogate_config_{Case}.yaml); the sampling and model
-configs are found from the case name. Paths and options are derived here
-instead of retyped in each script. Training writes a manifest beside
-engine.pkl; the post-processing box reads that, not this config.
+All paths and options are derived here. The sampling and model configs are
+found from the case name.
 
     exp = Experiment.load("input/surrogate_config_Case1.yaml")
     exp.training_path
     exp.engine_path
 
-Imports nothing heavy: BayesValidRox is loaded lazily, only where it is used.
+BayesValidRox is only imported where it is needed.
 """
 from __future__ import annotations
 
@@ -25,12 +23,11 @@ from pathlib import Path
 import warnings
 import yaml
 
-# Root of the workflow repository (one level up from src_surrogates/)
+# repo root
 WORKFLOW_DIR = Path(__file__).resolve().parents[1]
 
-# The manifest format and the registry filenames are shared with the
-# decision-support box, so they are defined once in manifest.py.
-from .manifest import (  # noqa: F401  (re-exported for callers of this module)
+# manifest format and registry names are shared with decision_support_uq
+from .manifest import (  # noqa: F401  (re-exported)
     ENGINE_FILENAME,
     INDEX_FILENAME,
     REGISTRY_FILENAME,
@@ -88,7 +85,7 @@ def _depth_sort_key(v):
 # Provenance helpers
 # --------------------------------------------------------------------------- #
 def _git_sha(cwd):
-    """Short git SHA of the repo containing `cwd`, or None if unavailable."""
+    """Short git SHA of the repo at `cwd`, or None."""
     try:
         out = subprocess.run(
             ["git", "-C", str(cwd), "rev-parse", "--short", "HEAD"],
@@ -102,7 +99,7 @@ def _git_sha(cwd):
 
 
 def _hash_files(paths):
-    """Short content hash over a set of files (used to detect stale outputs)."""
+    """Short hash of the content of some files."""
     h = hashlib.sha256()
     for p in sorted(str(Path(x)) for x in paths):
         try:
@@ -112,18 +109,14 @@ def _hash_files(paths):
     return h.hexdigest()[:12]
 
 
-# Data filenames look like
-#   ensemble_results_with_sample_{method}_size{N}_seed{S}.h5
-# which is where the sampling design is recovered from now that specs stores the
-# filename instead of the old {size, method, seed} block.
+# Data filenames look like ensemble_results_with_sample_{method}_size{N}_seed{S}.h5;
+# the sampling design is read back from the name.
 _SAMPLE_RE = re.compile(r"sample_(.+?)_size(\d+)_seed(\d+)")
 
 
 def _sample_info(specs, train):
-    """(method, seed, size) for an engine, from either specs layout.
-
-    New engines record `training_data` (a filename); older ones a `train` dict.
-    Returns None for anything that cannot be recovered.
+    """(method, seed, size) of an engine, from `training_data` (new) or the
+    `train` dict (old). None if it cannot be found.
     """
     method, seed, size = train.get("method"), train.get("seed"), train.get("size")
     if method is None:
@@ -134,10 +127,8 @@ def _sample_info(specs, train):
 
 
 def _opt(specs, block, key, legacy_key=None):
-    """Read a surrogate option from specs, block first then flat.
-
-    Options moved into pce_opts/gp_opts sub-dicts; engines registered before that
-    keep them at the top level, where the GP kernel was called `kernel`.
+    """A surrogate option from specs: pce_opts/gp_opts first, then the top
+    level (older engines; the GP kernel was called `kernel` there).
     """
     blk = specs.get(block)
     if isinstance(blk, dict) and blk.get(key) is not None:
@@ -149,16 +140,13 @@ def _opt(specs, block, key, legacy_key=None):
 
 
 def _cell(value, fmt=str):
-    """Table cell: '-' when a field does not apply to this surrogate family."""
+    """'-' when a field does not apply to this surrogate type."""
     return "-" if value is None else fmt(value)
 
 
 def _tp_label(results_root, entry, specs, train):
-    """The 'TP' cell: training points actually fitted on, i.e. n_init.
-
-    n_init caps the file from the start, so it is the real training-set size;
-    null means every point was used. Engines predating the flag have it only in
-    their manifest, not in the registry specs.
+    """The 'TP' cell: n_init, or all points if it is null. Older engines only
+    have it in their manifest.
     """
     n_init = specs.get("n_init")
     if n_init is None:
@@ -174,11 +162,7 @@ def _tp_label(results_root, entry, specs, train):
 
 
 def render_engine_index(results_root, registry, setup_label):
-    """Render the human-readable engines.txt table for one setup from its registry.
-
-    Shared by Experiment.write_engine_index() (stage 2) and the one-off migration
-    script, so the per-setup summary always has one format. Returns the written path.
-    """
+    """Write engines.txt for one case from its registry. Returns the path."""
     results_root = Path(results_root)
     entries = sorted(registry.get("engines", {}).values(),
                      key=lambda e: e.get("version", 0))
@@ -196,8 +180,7 @@ def render_engine_index(results_root, registry, setup_label):
     for e in entries:
         s = e.get("specs", {})
         tr = s.get("train", {})
-        # PCE columns (blank for a pure GP), GP columns (blank for a pure PCE);
-        # a pce_gpe engine carries both, so every column is filled.
+        # PCE columns blank for a GP and GP columns blank for a PCE; pce_gpe fills both
         deg = _opt(s, "pce_opts", "degree")
         deg_str = ("-".join(str(d) for d in deg) if isinstance(deg, list)
                    else _cell(deg))
@@ -209,11 +192,8 @@ def render_engine_index(results_root, registry, setup_label):
         restarts = _opt(s, "gp_opts", "n_restarts")
         method, seed, _ = _sample_info(s, tr)
         sample = f"{method} seed{seed}" if method else "-"
-        # TP is "fitted/available": n_init points actually used out of the
-        # training file's size. Without both numbers a capped run (80 of 100)
-        # is indistinguishable from an uncapped one. n_init is absent from
-        # specs for engines trained before that flag existed, so fall back to
-        # the engine's own manifest, then to "all points used".
+        # TP = used/available, so a capped run (80 of 100) is visible. Older
+        # engines: n_init from the manifest, else all points.
         tp = _tp_label(results_root, e, s, tr)
         lines.append(
             f"v{e.get('version', '?'):<4}{e.get('dir', '?'):<12}"
@@ -235,14 +215,11 @@ def render_engine_index(results_root, registry, setup_label):
 # --------------------------------------------------------------------------- #
 @dataclass(frozen=True)
 class SampleSet:
-    """WARNING: NO LONGER USED. Legacy helper for reconstructing filenames from {size, method, seed}.
-    Direct dataset filenames (training_data / validation_data) are now preferred in the config.
+    """NOT USED ANY MORE. Builds filenames from {size, method, seed}; configs
+    now give training_data / validation_data directly.
 
-    One sampling design (size + method + seed) and its canonical filenames.
-    The names must match what the sampling and model boxes actually write:
         sampling box -> sample_{method}_size{N}_seed{S}.h5
         model box    -> ensemble_results_with_{sample stem}.h5
-    Both are defined here, so a rename only has to happen in one place.
     """
     size: int
     method: str
@@ -250,15 +227,13 @@ class SampleSet:
 
     @property
     def sample_filename(self):
-        """What the sampling box writes into output/{Case}/sampled_data/."""
+        """File the sampling box writes to output/{Case}/sampled_data/."""
         return f"sample_{self.method}_size{self.size}_seed{self.seed}.h5"
 
     @property
     def filename(self):
-        """What the model box writes into output/{Case}/model_results/.
-
-        This is the file the surrogate actually trains on: it holds BOTH the
-        design (sampled_data) and the response (simulation_results).
+        """File the model box writes to output/{Case}/model_results/ (design +
+        results; this is what the surrogate trains on).
         """
         return f"ensemble_results_with_{Path(self.sample_filename).stem}.h5"
 
@@ -268,7 +243,7 @@ class SampleSet:
 # --------------------------------------------------------------------------- #
 @dataclass
 class Experiment:
-    """A fully-resolved experiment, loaded from one yaml file."""
+    """One experiment, loaded from a yaml file."""
     name: str
     path: Path
     raw: dict
@@ -277,11 +252,7 @@ class Experiment:
     # ---- loading ---------------------------------------------------------- #
     @classmethod
     def load(cls, path):
-        """
-        Load an experiment yaml. `path` may be absolute, relative to the
-        workflow dir, or a bare name resolved under surrogate/input/ - the
-        same folder the matching .sh script lives in.
-        """
+        """Load an experiment yaml. A bare name is looked up in surrogate/input/."""
         p = Path(path)
         if not p.is_absolute():
             for cand in (WORKFLOW_DIR / p,
@@ -312,28 +283,25 @@ class Experiment:
 
     @property
     def node_tag(self):
-        """Optional surrogate-output suffix, e.g. '12_nodes' -> {Case}_12_nodes."""
+        """Optional suffix for the output folder: '12_nodes' -> {Case}_12_nodes."""
         return self.raw.get("node_tag")
 
     # ---- input files ------------------------------------------------------ #
     @property
     def parameters_path(self):
-        """The sampling config: which parameters are uncertain for this case."""
+        """Sampling config: which parameters are uncertain."""
         return (self.workflow_dir / "sampling" / "input"
                 / f"sampling_config_{self.case}.yaml")
 
     @property
     def config_path(self):
-        """The model config. Not needed to train, kept for provenance."""
+        """Model config. Not needed for training, only recorded."""
         return self.workflow_dir / "model" / "input" / f"config_{self.case}.yaml"
 
     @property
     def has_sampled_geometry(self):
-        """True when the sampling config lists 'geometry' as uncertain, i.e.
-        the layer boundaries move per sample (Case2).
-
-        Then z_interest stays as names and data_io uses the moving-boundary
-        reader: one fixed depth is not one physical location across samples.
+        """True if the sampling config has 'geometry' as uncertain (Case2).
+        Then z_interest stays as names and data_io reads per sample.
         """
         if not self.parameters_path.exists():
             return False
@@ -344,12 +312,12 @@ class Experiment:
 
     @property
     def case_dir(self):
-        """output/{Case}/ - holds rock_data/, geometry/, nuclide_*_data/, ..."""
+        """output/{Case}/"""
         return self.workflow_dir / "output" / self.case
 
     # ---- sampling --------------------------------------------------------- #
     def _sample_set(self, which):
-        """WARNING: NO LONGER USED. Legacy helper for parsing sampling block."""
+        """NOT USED ANY MORE. Old sampling block parser."""
         node = (self.raw.get("sampling") or {}).get(which)
         if node is None:
             return None
@@ -359,7 +327,7 @@ class Experiment:
 
     @property
     def train(self):
-        """WARNING: NO LONGER USED. Kept for legacy compatibility."""
+        """NOT USED ANY MORE."""
         ts = self._sample_set("train")
         if ts is None:
             raise KeyError(f"Experiment '{self.name}' requires sampling.train")
@@ -367,13 +335,11 @@ class Experiment:
 
     @property
     def val(self):
-        """WARNING: NO LONGER USED. Kept for legacy compatibility."""
+        """NOT USED ANY MORE."""
         return self._sample_set("val")
 
     def apply_sampling_overrides(self, train=None, val=None):
-        """WARNING: NO LONGER USED. Legacy helper for CLI sampling flags.
-        Prefer apply_data_overrides() instead.
-        """
+        """NOT USED ANY MORE. Use apply_data_overrides()."""
         sampling = self.raw.setdefault("sampling", {})
         for key, overrides in (("train", train), ("val", val)):
             given = {k: v for k, v in (overrides or {}).items() if v is not None}
@@ -384,16 +350,15 @@ class Experiment:
             sampling[key] = node
 
     def apply_data_overrides(self, training_data=None, validation_data=None):
-        """Override training_data and/or validation_data filenames from config yaml file."""
+        """Override training_data / validation_data from the CLI."""
         if training_data is not None:
             self.raw["training_data"] = str(training_data)
         if validation_data is not None:
             self.raw["validation_data"] = str(validation_data)
 
     def apply_surrogate_overrides(self, **overrides):
-        """Override surrogate options in memory (CLI flags beat the yaml).
-
-        Keys are routed to pce_opts or gp_opts by name; None values are ignored.
+        """Override surrogate options with CLI values (in memory only).
+        PCE/GP keys go into pce_opts/gp_opts; None values are skipped.
         """
         given = {k: v for k, v in overrides.items() if v is not None}
         if not given:
@@ -406,7 +371,7 @@ class Experiment:
             "noisy", "nugget", "normalize_x_method", "transform_y_method", "gpe_reg_method"
         }
 
-        # Prefer 'pce_opts' and 'gp_opts' key names
+        # use 'pce_opts'/'gp_opts' unless the yaml uses 'pce'/'gp'
         pce_key = "pce" if "pce" in node and "pce_opts" not in node else "pce_opts"
         gp_key = "gp" if "gp" in node and "gp_opts" not in node else "gp_opts"
 
@@ -446,22 +411,22 @@ class Experiment:
 
     @property
     def training_path(self):
-        """Path to the .h5 training dataset in model_results/."""
+        """Training .h5 in model_results/."""
         val = self.raw.get("training_data") or self.raw.get("training_path")
         if val is not None:
             p = Path(val)
             return p if p.is_absolute() else self.model_results_dir / p.name
-        # Legacy fallback to sampling.train
+        # old configs: sampling.train
         return self.model_results_dir / self.train.filename
 
     @property
     def validation_path(self):
-        """Path to the .h5 validation dataset in model_results/, or None if skipped."""
+        """Validation .h5 in model_results/, or None."""
         val = self.raw.get("validation_data") or self.raw.get("validation_path")
         if val is not None:
             p = Path(val)
             return p if p.is_absolute() else self.model_results_dir / p.name
-        # Legacy fallback to sampling.val
+        # old configs: sampling.val
         return None if self.val is None else self.model_results_dir / self.val.filename
 
     # ---- surrogate -------------------------------------------------------- #
@@ -475,30 +440,21 @@ class Experiment:
 
     @property
     def z_interest(self):
-        """Depths the surrogate is trained at.
+        """Depths to train at: numbers (-522.51) or boundary names
+        ('Host_rock_bottom'). Names are converted to depths, except for sampled
+        geometry, where data_io resolves them per sample.
 
-        Entries are plain depths (-522.51) or boundary names from the case's
-        geometry/rock_interface.yaml ('Host_rock_bottom'). Names are preferred:
-        the host rock sits at -400 m in Case1 and -1000 m in Case3_Crystalline.
-
-        Names resolve to floats here, except when the case samples its own
-        geometry - then they stay strings for data_io to resolve per sample.
-
-        Do not train at the source depth: it is fixed by the boundary condition
-        and does not vary across samples, so nothing can be fitted to it.
+        Don't use the source depth: it is fixed and cannot be fitted.
         """
         z = self.surrogate.get("z_interest")
         if z is None:
             raise KeyError(f"Experiment '{self.name}' requires surrogate.z_interest")
 
-        # A bare depth or a single boundary name is shorthand for a one-element
-        # list. Without this a string would be iterated character by character.
+        # single value -> list (a string would otherwise be split into letters)
         if isinstance(z, (int, float, str)):
             z = [z]
 
-        # Range form: {range: [top, bottom], min_variance: x}. The nodes cannot
-        # be resolved here - which ones survive depends on the training data -
-        # so hand the request through and let data_io resolve it. See z_range.
+        # range form {range: [top, bottom], min_variance: x}: data_io picks the nodes
         if isinstance(z, dict):
             return None
 
@@ -526,9 +482,7 @@ class Experiment:
                 continue
             except (ValueError, TypeError):
                 pass
-            # a name: look it up in this case's geometry. resolve_depth also
-            # understands '<Layer>_top', which the file usually does not store
-            # (a layer starts where the one above it ends).
+            # a name: look it up in the case geometry (also handles '<Layer>_top')
             if interfaces is None:
                 from .geometry import read_interfaces
                 interfaces = read_interfaces(self.case_dir)
@@ -543,11 +497,7 @@ class Experiment:
 
     @property
     def z_range(self):
-        """(top, bottom) depth window when z_interest is given in range form.
-
-        None when z_interest is an explicit list. Either bound may be null,
-        meaning "no limit on that side" - [null, null] is the whole column.
-        """
+        """(top, bottom) when z_interest is a range, else None. null = no limit."""
         z = self.surrogate.get("z_interest")
         if not isinstance(z, dict):
             return None
@@ -563,13 +513,7 @@ class Experiment:
 
     @property
     def z_min_variance(self):
-        """Nodes varying less than this across samples are dropped.
-
-        Only meaningful with z_range. A node that does not vary cannot be
-        fitted - BayesValidRox weights its leave-one-out error by that
-        variance and divides by zero - so dropping them is what makes
-        "give me the whole column" safe.
-        """
+        """Range mode: drop depths that vary less than this (they cannot be fitted)."""
         z = self.surrogate.get("z_interest")
         if not isinstance(z, dict):
             return None
@@ -578,16 +522,15 @@ class Experiment:
 
     @property
     def qoi_floor(self):
-        """Values below this are numerical noise and are zeroed at load time.
-
-        null in the yaml -> no floor. Skipped for flux QoIs either way.
+        """QoI values below this are set to 0 when loading. null = off. Not
+        used for flux.
         """
         f = self.surrogate.get("qoi_floor", 1e-12)
         return None if f is None else float(f)
 
     @property
     def transform(self):
-        """Optional output transform used during surrogate training."""
+        """Output transform for training, or None."""
         t = self.surrogate.get("transform")
         if t in (None, "", "none"):
             return None
@@ -595,11 +538,7 @@ class Experiment:
 
     @property
     def t_interest(self):
-        """Time steps to train at, or None for all of them.
-
-        A bare scalar is accepted as shorthand for a one-element list, so
-        `t_interest: 1000000` and `t_interest: [1000000]` mean the same thing.
-        """
+        """Time steps to train at, or None for all. A single value is allowed."""
         t = self.surrogate.get("t_interest")
         if t is None:
             return None
@@ -609,9 +548,7 @@ class Experiment:
 
     @property
     def n_init(self):
-        """"NTP" - training points actually used, capped from the training file.
-        null/omitted in the yaml -> defaults to None (use all available points in the training file).
-        """
+        """Number of training points to use; None = all in the file."""
         n = self.surrogate.get("n_init")
         if n is not None:
             return int(n)
@@ -637,7 +574,7 @@ class Experiment:
 
     @property
     def pce_options(self):
-        """PCE hyperparameters, merged over defaults."""
+        """PCE options from the yaml, over the defaults."""
         pce_dict = (
             self.surrogate.get("pce_opts")
             or self.surrogate.get("pce")
@@ -665,7 +602,7 @@ class Experiment:
 
     @property
     def gp_options(self):
-        """GP hyperparameters, merged over defaults."""
+        """GP options from the yaml, over the defaults."""
         gp_dict = (
             self.surrogate.get("gp_opts")
             or self.surrogate.get("gp")
@@ -699,7 +636,7 @@ class Experiment:
 
     @property
     def pce_gpe_options(self):
-        """PCEGPR options, built from pce_opts and gp_opts."""
+        """PCEGPR options, from pce_opts and gp_opts."""
         pce = self.pce_options
         gp = self.gp_options
         deg = pce.get("degree", [1])
@@ -773,17 +710,13 @@ class Experiment:
 
     @property
     def n_nodes(self):
-        """Number of depths trained on, or None in range mode.
-
-        In range mode which nodes survive depends on the training data, so the
-        count is only known after loading; the manifest records it then.
-        """
+        """Number of depths, or None in range mode (known only after loading)."""
         z = self.z_interest
         return None if z is None else len(z)
 
     @property
     def run_name(self):
-        """Descriptive label for this surrogate config: {type}_{reg}_{qoi}_{N}N_{n}TP_q{q}d{deg}{x}."""
+        """Name for this config: {type}_{reg}_{qoi}_{N}N_{n}TP_q{q}d{deg}{x}."""
         tp_tag = f"{self.n_init}TP" if self.n_init is not None else "allTP"
         n_tag = "range" if self.n_nodes is None else self.n_nodes
         base = (f"{self.surrogate_type}{'_' + self.reg_method if self.reg_method else ''}"
@@ -791,7 +724,7 @@ class Experiment:
         return base + self._q_tag + self._transform_tag
 
     def surrogate_specs(self):
-        """Settings that define the engine, for the fingerprint and the manifest."""
+        """Settings that define the engine (for the fingerprint and manifest)."""
         st = self.surrogate_type
         base = {
             "case": self.case,
@@ -816,14 +749,14 @@ class Experiment:
         return {**base, "pce_opts": self.pce_options}
 
     def surrogate_fingerprint(self):
-        """Short stable hash of surrogate_specs()."""
+        """12-character hash of surrogate_specs()."""
         canonical = json.dumps(self.surrogate_specs(), sort_keys=True, default=str)
         return hashlib.sha256(canonical.encode()).hexdigest()[:12]
 
-    # ---- per-setup engine registry (config -> engine_v{N}) ---------------- #
+    # ---- engine registry (config -> engine_v{N}) -------------------------- #
     @property
     def surrogate_results_root(self):
-        """Holds every engine_v{N}/ plus the registry and index."""
+        """Folder with all engine_v{N}/, engines.json and engines.txt."""
         return self.surrogate_setup_dir / "surrogate_results"
 
     @property
@@ -831,7 +764,7 @@ class Experiment:
         return self.surrogate_results_root / REGISTRY_FILENAME
 
     def _load_registry(self):
-        """The registry, or an empty one if it does not exist yet."""
+        """engines.json, or an empty registry."""
         p = self._registry_path
         if p.exists():
             try:
@@ -845,7 +778,7 @@ class Experiment:
         return data
 
     def _next_version(self, registry):
-        """Return the lowest unused version number (checking registry and disk)."""
+        """Lowest version number not used in the registry or on disk."""
         used = {e.get("version") for e in registry.get("engines", {}).values()}
         root = self.surrogate_results_root
         if root.is_dir():
@@ -864,24 +797,24 @@ class Experiment:
         self._registry_path.write_text(json.dumps(data, indent=2, default=str) + "\n")
 
     def _find_registry_entry(self, registry):
-        """Find an engine in engines.json by fingerprint. Exact match only, so
-        any change to surrogate_specs() trains into a new engine_v{N}."""
+        """Registry entry with this fingerprint, or None. Any change to
+        surrogate_specs() gives a new engine_v{N}."""
         return registry.get("engines", {}).get(self.surrogate_fingerprint())
 
     def resolve_engine_dir(self, create=False):
-        """The engine_v{N}/ for this config: existing, or the next free one."""
+        """engine_v{N}/ for this config: the existing one, or the next free one."""
         registry = self._load_registry()
         entry = self._find_registry_entry(registry)
         if entry is not None:
             self._reserved_version = entry["version"]
             return self.surrogate_results_root / entry["dir"]
 
-        # Remember the version handed out so training and registration stay consistent
+        # keep the number so register_engine_dir() uses the same one
         self._reserved_version = self._next_version(registry)
         return self.surrogate_results_root / f"engine_v{self._reserved_version}"
 
     def register_engine_dir(self):
-        """Record the trained surrogate in engines.json and update engines.txt."""
+        """Add this engine to engines.json and update engines.txt."""
         registry = self._load_registry()
         existing = self._find_registry_entry(registry)
 
@@ -901,14 +834,14 @@ class Experiment:
         self.write_engine_index(registry)
 
     def write_engine_index(self, registry=None):
-        """(Re)render the human-readable engines.txt table from the registry."""
+        """Rewrite engines.txt from the registry."""
         registry = registry or self._load_registry()
         return render_engine_index(self.surrogate_results_root, registry,
                                    self.surrogate_setup_dir.name)
 
     @property
     def surrogate_results_dir(self):
-        """The engine_v{N}/ for this config."""
+        """engine_v{N}/ for this config."""
         return self.resolve_engine_dir(create=False)
 
     @property
@@ -916,17 +849,17 @@ class Experiment:
         return self.surrogate_results_dir / ENGINE_FILENAME
 
     def build_meta_model_opts(self):
-        """Return a lambda that builds the untrained surrogate once `inputs` exists.
+        """Function that builds the untrained surrogate from `inputs`.
 
-          pce       -> PCE     (polynomial chaos)
-          gpe       -> GPESkl  (Gaussian process, scikit-learn)
-          gpe_torch -> GPEGPy  (Gaussian process, PyTorch)
-          pce_gpe   -> PCEGPR  (PCE + GP hybrid)
+          pce       -> PCE
+          gpe       -> GPESkl  (scikit-learn GP)
+          gpe_torch -> GPEGPy  (PyTorch GP)
+          pce_gpe   -> PCEGPR
         """
         bvr = _import_bvr()
         stype = self.surrogate_type
 
-        # ---- GP branch (PyTorch option) --------------------------------- #
+        # ---- GP (PyTorch) ---------------------------------------------- #
         if stype == "gpe_torch":
             TorchGP = getattr(bvr, "GPEGPy", None) or getattr(bvr, "GPETorch", None)
             if TorchGP is None:
@@ -949,7 +882,7 @@ class Experiment:
                 input_transform=gp.get("input_transform", "user"),
             )
 
-        # ---- GP branch (Scikit-Learn option) ---------------------------- #
+        # ---- GP (scikit-learn) ----------------------------------------- #
         if stype == "gpe":
             GPESkl = bvr.GPESkl
             gp = self.gp_options
@@ -1006,11 +939,11 @@ class Experiment:
 
     # ---- manifests ------------------------------------------ #
     def config_hash(self):
-        """Content hash of this yaml plus the two it points at."""
+        """Hash of this yaml and the two configs it points to."""
         return _hash_files([self.path, self.parameters_path, self.config_path])
 
     def write_manifest(self, target_file, stage, extra=None):
-        """Write a JSON receipt next to `target_file` and return its path."""
+        """Write a JSON manifest next to `target_file` and return its path."""
         payload = {
             "experiment": self.name,
             "stage": stage,
@@ -1026,9 +959,9 @@ class Experiment:
         man.write_text(json.dumps(payload, indent=2) + "\n")
         return man
 
-    # ---- error-catching ---- #
+    # ---- checks ---- #
     def require_training_data(self):
-        """Fail early if the training file is missing or built for another case."""
+        """Stop early if the training file is missing or from another case."""
         if not self.training_path.exists():
             raise FileNotFoundError(
                 f"Training data not found:\n  {self.training_path}\n\n"
@@ -1043,7 +976,7 @@ class Experiment:
                 f"Re-run the sampling and model boxes, or fix the config."
             )
 
-    # ---- human-readable plan --------------------------------------------- #
+    # ---- summary ------------------------------------------------------------- #
     def describe(self):
         try:
             train_rel = self.training_path.relative_to(self.workflow_dir)

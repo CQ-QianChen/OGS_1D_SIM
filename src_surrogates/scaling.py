@@ -1,32 +1,21 @@
 """
-scaling.py - Target scaling/transformations for surrogate training and evaluation.
+scaling.py - Output scaling for training, and undoing it for evaluation.
 """
 import numpy as np
 from sklearn.preprocessing import StandardScaler, MinMaxScaler
 
 def fit_scaling(train_output_at_x, scale_type=None, **kwargs):
-    """
-    Fits a target scaler based on the training outputs.
-    
-    Args:
-        train_output_at_x (dict): Dict of {key: array(n_samples, n_features)}
-                                  representing target variables at different locations/depths.
-        scale_type (str, optional): The type of scaling to fit:
-                                    - None or 'none': No scaling.
-                                    - 'div_by_max': Divide by maximum absolute target value.
-                                    - 'standardize': Standardize to mean 0, variance 1.
-                                    - 'minmax': Scale to range [0, 1].
-                                    Defaults to None.
-        
-    Returns:
-        dict: A scaling configuration dictionary to be stored on the engine.
+    """Fit an output scaling on {key: array(n_samples, n_features)}.
+
+    scale_type: None/'none', 'div_by_max', 'standardize' or 'minmax'.
+    Returns the scaling config that is stored on the engine.
     """
     config = {'type': scale_type}
     if scale_type is None or scale_type == 'none':
         config['type'] = 'none'
         return config
         
-    # Flatten all training output values to fit a global scaler
+    # one scaler for all outputs together
     all_vals = np.concatenate([arr.ravel() for arr in train_output_at_x.values()]).reshape(-1, 1)
     
     if scale_type == 'div_by_max':
@@ -49,16 +38,7 @@ def fit_scaling(train_output_at_x, scale_type=None, **kwargs):
     return config
 
 def scale_data(data, config):
-    """
-    Scales target data (arrays, dictionary of arrays, or scalar) using the fitted scaling config.
-    
-    Args:
-        data (dict, np.ndarray, or float): Target data to be scaled.
-        config (dict): The scaling configuration dictionary.
-        
-    Returns:
-        dict, np.ndarray, or float: The scaled target data.
-    """
+    """Scale data (dict of arrays, array or float) with the config."""
     scale_type = config.get('type', 'none')
     if scale_type == 'none' or scale_type is None:
         return data
@@ -83,16 +63,7 @@ def scale_data(data, config):
         return transform(data)
 
 def descale_data(data, config):
-    """
-    Descales/inverse transforms scaled target data back to original physical units.
-    
-    Args:
-        data (dict, np.ndarray, or float): Scaled target data to be descaled.
-        config (dict): The scaling configuration dictionary.
-        
-    Returns:
-        dict, np.ndarray, or float: The descaled target data in original physical units.
-    """
+    """Undo the scaling (dict of arrays, array or float)."""
     scale_type = config.get('type', 'none')
     if scale_type == 'none' or scale_type is None:
         return data
@@ -117,17 +88,7 @@ def descale_data(data, config):
         return inv_transform(data)
 
 def descale_std(std_scaled, config):
-    """
-    Descales prediction standard deviation back to physical units.
-    For linear scalings, standard deviation only scales by the scaling factor.
-    
-    Args:
-        std_scaled (dict, np.ndarray, or float): Scaled prediction standard deviation.
-        config (dict): The scaling configuration dictionary.
-        
-    Returns:
-        dict, np.ndarray, or float: The descaled prediction standard deviation.
-    """
+    """Undo the scaling for a std (only the factor applies, no shift)."""
     scale_type = config.get('type', 'none')
     if scale_type == 'none' or scale_type is None:
         return std_scaled

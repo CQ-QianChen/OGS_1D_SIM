@@ -1,12 +1,9 @@
 """
-report.py - Assemble a single self-contained report.html for a trained surrogate.
+report.py - Build report.html for a trained surrogate.
 
-The reader produces a folder full of PNGs, a GIF, a metrics file and a manifest
-that nobody opens. This module collects all of that into ONE portable HTML file
-(images base64-embedded, so it works when emailed or moved) with a headline
-metric, a metrics table, every plot inline, the animation, and the provenance.
+Puts the plots, metrics and manifest of an engine folder into one HTML file.
+Images are embedded, so the file can be moved or emailed on its own.
 
-Public API:
     collect_images(folder)            -> [(caption, Path), ...] in display order
     build_html(context, images, out)  -> writes `out`, returns Path
 
@@ -27,7 +24,7 @@ from html import escape
 from pathlib import Path
 
 
-# Filename-prefix -> (display order, human caption). Lower order shows first.
+# Filename prefix -> caption, in display order
 _PLOT_TITLES = [
     ("scatter",                "Surrogate vs OGS — scatter"),
     ("timeseries_grid",        "Concentration time series — all depths"),
@@ -43,15 +40,14 @@ _PLOT_TITLES = [
 
 
 def _caption(name: str) -> str:
-    """Human caption for a plot file, with the z/t detail appended if present."""
+    """Caption for a plot file, with z/t added if they are in the name."""
     stem = Path(name).stem
     title = stem
     for prefix, nice in _PLOT_TITLES:
         if stem.startswith(prefix):
             title = nice
             break
-    # Strip the trailing run tokens (..._{N}TP and optional _q..d..) so they don't
-    # leak into the time/depth detail extracted below.
+    # Drop the _{N}TP and _q..d.. tokens before reading z and t
     core = re.sub(r"_q[\d]+d[\d-]+$", "", stem)
     core = re.sub(r"_\d+TP$", "", core)
     detail = []
@@ -88,21 +84,7 @@ def _data_uri(path: Path) -> str:
 
 
 _CSS = """
-/* ---------------------------------------------------------------------------
-   Visual language: a laboratory record, not a dashboard.
-
-   Deliberately avoids the card/tile/shadow idiom - no rounded boxes, no big
-   coloured number tiles, no drop shadows. Structure is carried by hairline
-   rules, numbered sections and whitespace, the way a printed technical report
-   is. Type does the work: a serif for prose and headings because this is a
-   document meant to be read, monospace for every number and identifier so
-   figures line up and can be checked at a glance.
-
-   The single accent is an iron-oxide red - a mineral tone, chosen to sit with
-   the subject (rock, oxidation, radionuclide transport) rather than the usual
-   interface blue. It is used sparingly: section numbers, rules, and nothing
-   else.
-   --------------------------------------------------------------------------- */
+/* Plain printed-report style: serif text, monospace numbers, one accent colour. */
 :root {
   --paper:#FBFAF8;      /* warm paper white */
   --ink:#171512;        /* near-black, slightly warm */
@@ -129,7 +111,7 @@ header h1 { margin:0 0 8px; font-size:30px; font-weight:600; letter-spacing:-.01
 header .sub { color:var(--muted); font-family:var(--mono); font-size:12px;
               word-break:break-all; letter-spacing:.01em; }
 
-/* sections: numbered, ruled, flat ---------------------------------------- */
+/* sections ---------------------------------------------------------------- */
 section { border:0; background:none; padding:0; margin:44px 0 0;
           counter-increment:sec; }
 section h2 { margin:0 0 4px; font-size:19px; font-weight:600; letter-spacing:-.005em;
@@ -142,7 +124,7 @@ p.blurb { color:var(--ink-2); font-size:15px; margin:12px 0 22px; max-width:68ch
 p.empty { color:var(--muted); font-size:14.5px; font-style:italic;
           margin:0; padding:14px 0 0; border-top:1px dotted var(--rule-2); }
 
-/* headline figures: a ruled row, not tiles -------------------------------- */
+/* headline figures -------------------------------------------------------- */
 .cards { display:flex; flex-wrap:wrap; gap:0; margin:26px 0 4px;
          border-top:1px solid var(--rule-2); border-bottom:1px solid var(--rule-2); }
 .card { background:none; border:0; border-right:1px solid var(--rule);
@@ -156,7 +138,7 @@ p.empty { color:var(--muted); font-size:14.5px; font-style:italic;
                letter-spacing:-.02em; }
 .card.good .value { color:var(--good); } .card.warn .value { color:var(--warn); }
 
-/* tables: ruled data, no zebra, tabular figures --------------------------- */
+/* tables ------------------------------------------------------------------ */
 table { border-collapse:collapse; width:100%; font-size:13px;
         font-family:var(--mono); }
 table.meta td { padding:6px 10px 6px 0; vertical-align:top;
@@ -173,7 +155,7 @@ table.metrics thead th { border-bottom:1px solid var(--ink); color:var(--muted);
         font-weight:400; font-size:10.5px; text-transform:uppercase;
         letter-spacing:.09em; }
 
-/* figures: plate numbering, generous margins ------------------------------ */
+/* figures ----------------------------------------------------------------- */
 .wrap { counter-reset:sec fig; }
 figure { margin:30px 0 0; counter-increment:fig; }
 figure img { width:100%; height:auto; border:1px solid var(--rule);
@@ -195,9 +177,7 @@ footer { color:var(--muted); font-size:11.5px; margin-top:56px; padding-top:14px
          border-top:1px solid var(--rule-2); text-align:left;
          font-family:var(--mono); letter-spacing:.02em; }
 
-/* Print / "Save as PDF": the browser dialog is the most reliable way to get a
-   PDF from a self-contained page. The screen design is already flat and
-   paper-like, so printing mostly means fixing page breaks. */
+/* print / save as PDF: mostly page-break fixes */
 @media print {
   @page { margin:18mm 16mm; }
   body { background:#fff; font-size:10.5pt; }
@@ -258,10 +238,7 @@ def _provenance_html(prov):
     return f'<section><h2>Provenance</h2><dl class="prov">{items}</dl></section>'
 
 
-# Which analysis each figure belongs to. Requested in review: the report should
-# separate "how good is the surrogate" from "what does it tell us", because a
-# reader judges those two things differently - the first is a quality gate, the
-# second is the actual result.
+# Report sections: validation (how good the surrogate is) and UQ (the results)
 _SECTIONS = [
     ("validation", "Surrogate validation",
      "How closely the surrogate reproduces the OGS model. These need a "
@@ -276,12 +253,12 @@ _SECTIONS = [
 
 
 def _section_of(name: str) -> str:
-    """Which report section a figure belongs to, from its filename prefix."""
+    """Report section of a figure, from its filename prefix."""
     stem = Path(name).stem
     for key, _title, _blurb, prefixes in _SECTIONS:
         if any(stem.startswith(p) for p in prefixes):
             return key
-    return "uq"          # unknown plots land with the results, not the checks
+    return "uq"          # unknown plots go to the UQ section
 
 
 def _figures_html(images):
@@ -299,8 +276,7 @@ def _figures_html(images):
         html += f'<section><h2>{escape(title)}</h2>'
         html += f'<p class="blurb">{escape(blurb)}</p>'
         if entries:
-            # .figs carries the figure counter, so plates are numbered
-            # continuously (Fig. 1, Fig. 2, ...) across the whole report.
+            # Figures are numbered across the whole report
             html += '<div class="figs">'
             for caption, path in entries:
                 html += (f'<figure><img alt="{escape(caption)}" '
@@ -308,8 +284,7 @@ def _figures_html(images):
                          f'<figcaption>{escape(caption)}</figcaption></figure>')
             html += '</div>'
         else:
-            # Say why a section is empty. Silence reads as "nothing to report",
-            # which is misleading when the real reason is missing input data.
+            # Say why the section is empty
             reason = ("No validation figures: this experiment has no validation "
                       "set, so the surrogate has not been checked against OGS."
                       if key == "validation" else
@@ -320,7 +295,7 @@ def _figures_html(images):
 
 
 def build_html(context, images, out_path) -> Path:
-    """Render the report and write it to out_path (single self-contained file)."""
+    """Write the report to out_path."""
     out_path = Path(out_path)
     generated = datetime.now().strftime("%Y-%m-%d %H:%M")
     html = f"""<!DOCTYPE html>

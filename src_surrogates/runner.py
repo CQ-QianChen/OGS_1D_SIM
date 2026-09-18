@@ -1,5 +1,5 @@
 """
-runner.py - High-level execution API for training OGS-BVR surrogates.
+runner.py - Train a BayesValidRox surrogate on OGS results.
 """
 import joblib
 import yaml
@@ -7,42 +7,23 @@ import sys
 from pathlib import Path
 import warnings
 import numpy as np
-import time  # ADDED: measure wall-clock training duration
+import time
 
 from . import prepare_data
 from .scaling import fit_scaling, scale_data, descale_data, descale_std
 from .validation import validation_error
 
-# Data layer: reads the model box's HDF5 output (replaces the old NPZ adapter).
 from .data_io import load_and_extract_data
 
 from .bayesvalidrox import (PyLinkForwardModel, ExpDesigns, Engine)
 
 
-# ---------------------------------------------------------------------------
-# Sequential / active-learning design is DISABLED in this workflow:
-#   * running OGS is the model box's job. Calling it from inside the surrogate
-#     box would mean importing the model package here, which breaks the
-#     isolation the box architecture depends on (and the two boxes pin
-#     conflicting versions of ogs/ogstools, so they cannot share one
-#     environment anyway).
-#   * the loop also raises questions nobody has settled yet - whether new
-#     points extend the existing dataset or write a copy, and how that is
-#     versioned.
-# To re-enable it later, the intended route is UM-Bridge: the model box runs
-# as a server, and the surrogate box queries it as a client. Both keep their
-# own environments. Until then, provide pre-computed training data from the
-# model box.
-# ---------------------------------------------------------------------------
+# Sequential design is off. It would need to run OGS from here, and the model
+# box has its own environment (different ogs/ogstools versions). If we want it
+# back, the plan is UM-Bridge with the model box as a server.
 
 def warn_if_sequential_requested(n_init_samples, n_max_samples):
-    """Warn (don't crash) when a config asks for more points than it provides.
-
-    A user who sets n_max_samples > n_init_samples is asking for sequential
-    design. Rather than silently training on fewer points than requested - which
-    looks like it worked - say plainly that the extra points will not be
-    generated, and return the number actually used.
-    """
+    """Warn if n_max > n_init (sequential design) and return n_init."""
     if n_max_samples is None or n_init_samples is None:
         return n_init_samples
 
@@ -63,13 +44,7 @@ def warn_if_sequential_requested(n_init_samples, n_max_samples):
 
 
 def ogs_forward_model(xx, **kwargs):
-    """Forward-model hook BayesValidRox would call during sequential design.
-
-    Never invoked while sequential design is disabled; defined because BVR's
-    PyLinkForwardModel expects a target. Raises loudly rather than returning
-    nonsense, so a future config that switches sequential design on fails fast
-    instead of training on empty results.
-    """
+    """Placeholder model for PyLinkForwardModel. Never called; raises if it is."""
     raise NotImplementedError(
         "Sequential design is disabled: the surrogate box does not run OGS. "
         "Provide pre-computed training data from the model box, or re-enable "
@@ -78,8 +53,8 @@ def ogs_forward_model(xx, **kwargs):
     )
 
 
-# ADDED: returns base_path if it does not exist, else appends _v2, _v3, ... to avoid overwriting
 def _get_unique_path(base_path):
+    """base_path, or base_path with _v2, _v3, ... if it already exists."""
     base_path = Path(base_path)
     if not base_path.exists():
         return base_path
@@ -94,8 +69,8 @@ def _get_unique_path(base_path):
         counter += 1
 
 
-# ADDED: builds a list of formatted summary strings from training metadata and optional validation metrics
 def _build_summary_lines(method, n_tp, t_elapsed, val_metrics, output_names):
+    """Lines for training_summary.txt."""
     lines = [
         f"Method          : {method}",
         f"Training points : {n_tp}",
@@ -116,8 +91,9 @@ def _build_summary_lines(method, n_tp, t_elapsed, val_metrics, output_names):
         rmse      = np.nanmean(val_metrics['rmse'][out])
         pearson_r = np.nanmean(val_metrics['pearson_r'][out])
         nse       = np.nanmean(val_metrics['nse'][out])
-        mean_err  = np.nanmean(val_metrics['mean_error'][out])  # ADDED: nanmean instead of mean — mean_error divides by mean(true) per time step, which is 0 at early steps where concentration hasn't arrived yet, producing nan; nanmean skips those and averages only meaningful time steps
-        std_err   = np.nanmean(val_metrics['std_error'][out])   # ADDED: same reason — std_error divides by std(true) per time step, also 0 at early zero-concentration steps
+        # nanmean: early time steps have zero concentration, so these are nan there
+        mean_err  = np.nanmean(val_metrics['mean_error'][out])
+        std_err   = np.nanmean(val_metrics['std_error'][out])
         lines.append(
             f"{out:<20} {r2:>8.4f} {rmse:>12.4e} {pearson_r:>12.4f} {nse:>8.4f} {mean_err:>12.4e} {std_err:>10.4e}"
         )
@@ -126,15 +102,9 @@ def _build_summary_lines(method, n_tp, t_elapsed, val_metrics, output_names):
 
 
 def _check_outputs_vary(outputs, min_varying_fraction=0.05):
-    """Raise if a requested output is (near-)constant across the samples.
+    """Raise if an output varies in too few time steps to be fitted.
 
-    Args:
-        outputs: {label: array(n_samples, n_timesteps)}.
-        min_varying_fraction: an output must vary in at least this fraction of
-            its time steps to be trainable.
-
-    Raises:
-        ValueError naming the offending outputs, with the likely cause.
+    outputs: {label: array(n_samples, n_timesteps)}
     """
     dead = []
     for label, arr in outputs.items():
@@ -168,8 +138,8 @@ def train_surrogate(
     meta_model_opts,
     exp_design_opts=None,
     parameters_path="sampling/input/sampling_config.yaml",
-    case_dir=None,          # output/{Case}/ - holds rock_data/, geometry/, ...
-    config_path=None,       # optional model config; kept for provenance only
+    case_dir=None,          # output/{Case}/
+    config_path=None,       # model config, only kept for the record
     results_folder="output",
     training_path=None,
     validation_path=None,
@@ -177,24 +147,19 @@ def train_surrogate(
     z_interest=None,
     t_interest=None,
     n_init=500,
-    sampling_method=None,  # e.g., 'user' or 'sobol' (defaults to 'user' if training_path exists)
+    sampling_method=None,  # 'user' or 'sobol'; None -> 'user' when there is training data
     parallel=False,
     cleanup=True,
     verbose=True,
     transform=None,
-    qoi_floor=1e-12,   # values below this are zeroed at load time (flux excepted)
-    z_range=None,        # (top, bottom) window when z_interest is a range
+    qoi_floor=1e-12,     # values below this are set to 0 (not for flux)
+    z_range=None,        # (top, bottom) depth window
     z_min_variance=None, # drop depths that do not vary across samples
-    engine_path=None,  # ADDED: exact save path chosen by the caller (Experiment.engine_path).
-                       # When given, the runner saves the engine here instead of building its
-                       # own descriptive folder/file name — one source of truth for naming.
+    engine_path=None,    # where to save engine.pkl (Experiment.engine_path)
 ):
-    """
-    High-level API to load data, configure parameter spaces, 
-    link the OGS forward model, and train a BayesValidRox surrogate.
-    
-    Returns:
-        Engine: The trained BayesValidRox Engine object.
+    """Load the data, set up the input space and train the surrogate.
+
+    Returns the trained BayesValidRox Engine.
     """
     parameters_path = Path(parameters_path)
     results_folder = Path(results_folder)
@@ -213,12 +178,10 @@ def train_surrogate(
         with open(config_path, "r") as f:
             base_config = yaml.safe_load(f)
 
-    # The config defines the canonical parameter order. Everything downstream -
-    # the columns of X and the marginals of the input space - follows it, so the
-    # two can never pair a column with the wrong distribution.
+    # Parameter order from the config; X columns and marginals both follow it
     param_names = prepare_data.get_param_names_from_config(uncertain_parameters)
 
-    # 2. Load training and validation datasets: path must exist
+    # 2. Load training and validation data
     if training_path is None or not Path(training_path).exists():
         raise FileNotFoundError(
             f"Training data path is required and must exist. Received: {training_path}"
@@ -230,17 +193,11 @@ def train_surrogate(
         z_range=z_range, z_min_variance=z_min_variance
     )
 
-    # Refuse to train on an output that does not vary across the samples.
-    # PCE cannot fit a constant: its leave-one-out error is inf, and BVR then
-    # averages those infinities and dies with an opaque
-    # "ZeroDivisionError: Weights sum to zero" from inside numpy. The usual cause
-    # is a depth pinned by a boundary condition - e.g. the source location, where
-    # concentration is fixed no matter what the parameters do - so say that
-    # plainly instead.
+   
     if train_output_at_x is not None:
         _check_outputs_vary(train_output_at_x)
 
-    # Fit target scaling/transformation if scaling is requested
+    # Output scaling, if a transform is set
     scaling_config = None
     if transform is not None and transform != 'none':
         scaling_config = fit_scaling(train_output_at_x, scale_type=transform)
@@ -250,8 +207,7 @@ def train_surrogate(
     X_val, valid_y = None, None
     if validation_path is not None:
         if Path(validation_path).exists():
-            # Pin validation to the depths training kept, so both have the
-            # same output groups even though their variances differ.
+            # Keep the same depths as training
             X_val, valid_y, _, _ = load_and_extract_data(
                 validation_path, output_qoi, z_interest, t_interest,
                 param_names=param_names, qoi_floor=qoi_floor,
@@ -266,18 +222,13 @@ def train_surrogate(
                 UserWarning
             )
 
-    # 3. Setup the Forward Model Link.
-    # Sequential design is disabled in this workflow, so the model is never
-    # actually called - running OGS belongs to the model box, and importing it
-    # here would break box isolation. The link is still declared because BVR's
-    # Engine expects one. See ogs_forward_model() / warn_if_sequential_requested()
-    # above.
+    # 3. Forward model. Never called, but BVR's Engine needs one.
     model = PyLinkForwardModel()
     model.link_type = "Function"
     model.py_file = "runner"
     model.name = "OGSModel"
 
-    # Identify output names dynamically
+    # Output names
     if X_train is not None:
         output_names = list(train_output_at_x.keys())
     else:
@@ -292,17 +243,16 @@ def train_surrogate(
         "default_qoi": output_qoi,
     }
 
-    # 4. Create the Input parameter space (marginal distributions), read straight
-    # from the case's data folders - no hard-coded layer names.
+    # 4. Input space (marginals), from the case's data folders
     inputs = prepare_data.create_input_space(uncertain_parameters, case_dir)
 
-    # Add inputs to the meta_model_opts
+    # Give the inputs to the metamodel
     if callable(meta_model_opts):
         meta_model_opts = meta_model_opts(inputs)
     else:
         meta_model_opts.input_obj = inputs
 
-    # 5. Create / Resolve Experimental Design
+    # 5. Experimental design
     if callable(exp_design_opts):
         exp_design = exp_design_opts(inputs)
     elif exp_design_opts is not None:
@@ -318,7 +268,7 @@ def train_surrogate(
             n_init_samples=n_init
         )
         
-    # Provide existing training and validation data to exp_design object
+    # Put the training and validation data into exp_design
     if X_train is not None:
         if hasattr(exp_design, 'n_init_samples') and exp_design.n_init_samples is not None:
             n_init = exp_design.n_init_samples
@@ -342,14 +292,14 @@ def train_surrogate(
 
     print(f'Training surrogate with {exp_design.x.shape[0]} points.')
 
-    # 6. Train the Metamodel
+    # 6. Train
     engine = Engine(meta_model_opts, model, exp_design)
     engine.scaling_config = scaling_config
-    t_start = time.time()  # ADDED: start training timer
+    t_start = time.time()
     engine.train_normal(parallel=parallel, verbose=verbose)
-    t_elapsed = time.time() - t_start  # ADDED: compute elapsed training time
+    t_elapsed = time.time() - t_start
 
-    # 7. Save the trained engine
+    # 7. Save
     if engine_path is None:
         raise ValueError("engine_path is required: provide the destination path for engine.pkl.")
     engine_file = Path(engine_path)
@@ -357,11 +307,11 @@ def train_surrogate(
     output_path.mkdir(parents=True, exist_ok=True)
     joblib.dump(engine, engine_file)
 
-    # ADDED: evaluate surrogate on validation data and compute metrics (only when validation_path was given)
+    # 8. Validation metrics
     val_metrics = None
     if X_val is not None:
         y_pred, y_std = engine.eval_metamodel(X_val)
-        # De-scale data if scaling is active
+        # Back to physical units
         if scaling_config is not None:
             y_pred_phys = descale_data(y_pred, scaling_config)
             y_std_phys = descale_std(y_std, scaling_config)
@@ -370,11 +320,9 @@ def train_surrogate(
             y_pred_phys = y_pred
             y_std_phys = y_std
             valid_y_phys = valid_y
-        # Compute metrics
         val_metrics = validation_error(true_y=valid_y_phys, sim_y=y_pred_phys, sim_std=y_std_phys, std_metrics=True)
 
-    # ADDED: build, print, and save structured training summary; _get_unique_path prevents overwriting
-    # GP-SPECIFIC fallback: GP metamodels have no `pce_reg_method`; show the kernel.
+    # 9. training_summary.txt (GPs have no pce_reg_method, so show the kernel)
     _reg_str     = (getattr(engine.meta_model, 'pce_reg_method', '')
                     or str(getattr(engine.meta_model, '_kernel_type', '') or ''))
     method_str   = f"{getattr(engine.meta_model, 'meta_model_type', 'PCE')} / {_reg_str}"

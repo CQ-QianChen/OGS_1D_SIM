@@ -1,11 +1,5 @@
 """
-geometry.py - Read the stratigraphy for a case from its geometry folder.
-
-Plots used to carry a hard-coded list of layer names, depths and colours. That
-worked while there was one setup; it breaks now that every case has its own rock
-vocabulary (Case1 has Aptian/Valanginian_Wealden, Case3_Crystalline has
-Zechstein/basement, ...). Nothing here is hard-coded: the layers, their depths
-and their order all come from the case's own geometry/rock_interface.yaml.
+geometry.py - Read a case's layers from geometry/rock_interface.yaml.
 
 The file lists interfaces, not layers:
 
@@ -14,12 +8,8 @@ The file lists interfaces, not layers:
     Albian_bottom:     value: -100.0
     ...
 
-so a layer runs from its own *_top (or the previous layer's *_bottom) down to
-its *_bottom. read_layers() turns that into ordered (name, top, bottom) tuples.
-
-When the geometry itself is uncertain (Case2 samples the interfaces), the
-nominal `value` is used for drawing; pass the sampled depths in explicitly if a
-plot needs to show the spread.
+A layer goes from its own *_top (or the previous *_bottom) down to its
+*_bottom. For Case2 (sampled geometry) the nominal `value` is used.
 """
 
 from pathlib import Path
@@ -28,9 +18,7 @@ import yaml
 
 INTERFACE_FILE = "rock_interface.yaml"
 
-# A qualitative sequence for stratigraphic columns: earthy at the top grading to
-# cool at depth, so a column reads naturally regardless of the rock names. Colours
-# are assigned BY ORDER, never by name, which is what makes this case-agnostic.
+# Layer colours, light at the top to dark at depth. Given by order, not name.
 LAYER_PALETTE = (
     "#C9B896",  # sand
     "#B8A882",  # tan
@@ -46,8 +34,7 @@ LAYER_PALETTE = (
     "#38434E",  # near-black
 )
 
-# The layer that carries the repository. Stable across every case, unlike the
-# geological names around it, so plots can highlight it without hard-coding.
+# The repository layer has this name in every case
 HOST_ROCK = "Host_rock"
 
 
@@ -61,7 +48,7 @@ def _entry_value(entry):
 
 
 def read_interfaces(case_dir):
-    """Return {interface_name: depth} from the case's rock_interface.yaml."""
+    """{interface_name: depth} from rock_interface.yaml."""
     path = Path(case_dir) / "geometry" / INTERFACE_FILE
     if not path.exists():
         raise FileNotFoundError(
@@ -74,22 +61,16 @@ def read_interfaces(case_dir):
 
 
 def read_layers(case_dir, interfaces=None):
-    """Ordered layers for a case, shallowest first.
-
-    Returns:
-        list[dict]: {name, top, bottom, color}, ordered from the surface down.
-    """
+    """Layers as [{name, top, bottom, color}], from the surface down."""
     interfaces = interfaces or read_interfaces(case_dir)
 
-    # Collect every layer that has a _bottom; its top is the previous bottom
-    # (or its own _top when one is given, as for the surface layer).
+    # every *_bottom is a layer; its top is the bottom above (or its own *_top)
     bottoms = {n[: -len("_bottom")]: z
                for n, z in interfaces.items() if n.endswith("_bottom")}
     tops = {n[: -len("_top")]: z
             for n, z in interfaces.items() if n.endswith("_top")}
 
-    # Depth increases downward as z becomes more negative, so sorting by
-    # descending z gives surface-to-deep order without assuming any naming scheme.
+    # z is negative downward, so descending z = surface to deep
     ordered = sorted(bottoms.items(), key=lambda kv: kv[1], reverse=True)
 
     layers = []
@@ -110,21 +91,15 @@ def read_layers(case_dir, interfaces=None):
 
 
 def layer_colors(case_dir, layers=None):
-    """{layer_name: colour} for this case - the replacement for LAYERS_COLORS."""
+    """{layer_name: colour} for this case."""
     layers = layers or read_layers(case_dir)
     return {layer["name"]: layer["color"] for layer in layers}
 
 
 def resolve_depth(name, case_dir=None, interfaces=None, layers=None):
-    """Resolve an interface name such as 'Host_rock_bottom' to a depth.
-
-    Accepts a number (returned unchanged) or an interface name, so plot options
-    can be written either way.
-
-    A layer's *_top is usually not stored - the file mostly lists *_bottom
-    interfaces, and a layer starts where the one above it ends. So 'Host_rock_top'
-    is resolved from the layer table rather than rejected, because asking for the
-    top of a layer is the natural way to name its upper boundary.
+    """Depth of an interface name like 'Host_rock_bottom'. Numbers are
+    returned as they are. '<Layer>_top' is taken from the layer table when
+    the file does not list it.
     """
     try:
         return float(name)
@@ -159,7 +134,7 @@ def host_rock_layer(case_dir, layers=None):
 
 
 def describe(case_dir):
-    """Print the stratigraphy - useful when checking a new case."""
+    """Print the layers of a case."""
     layers = read_layers(case_dir)
     print(f"Stratigraphy for {case_dir}  ({len(layers)} layers)")
     for layer in layers:

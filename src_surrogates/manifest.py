@@ -1,29 +1,26 @@
 """
-manifest.py - The JSON "receipt" written next to every output file, and the
-filenames of the engine registry.
+manifest.py - The JSON manifest written next to output files, and the engine
+registry filenames.
 
-The manifest is how the boxes talk to each other: the surrogate box writes one
-beside engine.pkl (see experiment.py::write_manifest), and the decision-support
-box reads it back to learn the QoI, case and depths an engine was trained on
-without opening a surrogate config. Both sides import the format from here, so
-there is one definition of it.
+The surrogate box writes one next to engine.pkl; the decision-support box reads
+it to get the QoI, case and depths of an engine.
 """
 import json
 from pathlib import Path
 
 _MANIFEST_SUFFIX = ".manifest.json"
 ENGINE_FILENAME = "engine.pkl"
-REGISTRY_FILENAME = "engines.json"  # Registry mapping config fingerprints to engine_v{N} directories
-INDEX_FILENAME = "engines.txt"      # Human-readable summary table rendered from engines.json
+REGISTRY_FILENAME = "engines.json"  # fingerprint -> engine_v{N}
+INDEX_FILENAME = "engines.txt"      # readable table made from engines.json
 
 
 def manifest_path_for(target_file):
-    """Path of the receipt that sits next to an output file."""
+    """Path of the manifest next to an output file."""
     return Path(str(target_file) + _MANIFEST_SUFFIX)
 
 
 def read_manifest(target_file):
-    """Return the receipt dict for an output file, or None if there is none."""
+    """Manifest of an output file as a dict, or None."""
     man = manifest_path_for(target_file)
     if man.exists():
         try:
