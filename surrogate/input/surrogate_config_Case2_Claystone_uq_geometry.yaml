@@ -23,10 +23,8 @@ validation_data: ensemble_results_with_sample_random_size20_seed21.h5   # null s
 surrogate:
   # ---- 1. Family selection & Shared Settings -------------------------------
   type: pce                          # pce | gpe | gpe_torch | pce_gpe
-  output_qoi: I-129                  # which QoI to build the surrogate for
-  qoi_floor: 1.0e-12                 # QoI values below this are numerical noise -> set to 0
-                                     # (null -> no floor; always SKIPPED when output_qoi is a flux,
-                                     #  since fluxes may legitimately be tiny or negative)
+  output_qoi: I-129Flux              # which QoI to build the surrogate for
+  qoi_floor: 1.0e-20                 # noise floor threshold (values with magnitude below are zeroed)
   n_init: 100                        # cap on training points used (null -> use ALL points in training_data)
   parallel: true                     # parallelise across output nodes (depths x time steps)
   t_interest: null                   # null -> all time steps
@@ -42,8 +40,8 @@ surrogate:
   pce_opts:
     type: aPCE                       # aPCE (arbitrary polynomial chaos) | PCE (classical) [default: aPCE]
     reg_method: FastARDExtended      # Regression solver: FastARDExtended | FastARD | OLS | BRR | ARD | LARS | BCS | VBL | EBL [default: OLS]
-    q_norm: 0.5                      # Hyperbolic truncation norm [default: 1.0]
-    degree: [2]                      # Polynomial degree(s) to search [default: [1]]
+    q_norm: 1.0                      # Hyperbolic truncation norm [default: 1.0]
+    degree: [3,5,6]                  # Polynomial degree(s) to search [default: [1]]
     dim_red_method: no               # Output dimensionality reduction: no | pca [default: no]
     bootstrap_method: fast           # fast | normal [default: fast]
     n_bootstrap_itrs: 1              # Number of bootstrap iterations [default: 1]

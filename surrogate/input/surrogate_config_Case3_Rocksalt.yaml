@@ -11,11 +11,12 @@ validation_data: null                # null skips validation entirely
 
 surrogate:
   type: pce                          # pce | gpe | gpe_torch | pce_gpe
-  output_qoi: I-129                  # which QoI to build the surrogate for
+  output_qoi: I-129Flux                  # which QoI to build the surrogate for
   n_init: null                       # cap on training points; null -> use ALL
   parallel: true                     # parallelise across output nodes
   t_interest: null                   # null -> all time steps
   transform: null                    # null | div_by_max | standardize | minmax
+  qoi_floor: 1.0e-20                 # noise floor threshold (values with magnitude below are zeroed)
 
   # depths to train on: numeric z values or rock layer boundaries
   z_interest:

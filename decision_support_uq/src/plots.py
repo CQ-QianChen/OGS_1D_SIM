@@ -124,7 +124,7 @@ _BOUNDARY_ALIASES = {
 }
 
 
-def _resolve_sampled_key(z_key, sampled_units):
+def _resolve_sampled_key(z_key, sampled_units, base_config=None):
     """Return the key in sampled_units that corresponds to z_key, or None."""
     if sampled_units is None:
         return None
@@ -133,6 +133,21 @@ def _resolve_sampled_key(z_key, sampled_units):
     alias = _BOUNDARY_ALIASES.get(z_key)
     if alias and alias in sampled_units:
         return alias
+    # If z_key is e.g. "Host_rock_top", find the layer boundary above it
+    if base_config and "units" in base_config:
+        z_str = str(z_key)
+        if z_str.endswith('_top'):
+            units = _units_of(base_config)
+            bot_name = z_str[:-4] + "_bottom"
+            if bot_name in units:
+                bot_val = float(units[bot_name])
+                depth_vals = sorted([float(v) for v in units.values()], reverse=True)
+                larger_vals = [v for v in depth_vals if v > bot_val]
+                if larger_vals:
+                    target_val = min(larger_vals)
+                    for uname, uval in units.items():
+                        if float(uval) == target_val and uname in sampled_units:
+                            return uname
     return None
 
 
@@ -148,7 +163,7 @@ def _draw_boundary_marker(ax, z, base_config, sampled_units=None):
 
     ax.axhline(z_nom, color='black', linestyle='--', linewidth=1.2, alpha=0.6)
 
-    sampled_key = _resolve_sampled_key(str(z), sampled_units)
+    sampled_key = _resolve_sampled_key(str(z), sampled_units, base_config)
     if sampled_key is not None:
         z_vals = np.asarray(sampled_units[sampled_key], dtype=float)
         z_lo, z_hi = float(z_vals.min()), float(z_vals.max())
@@ -244,6 +259,8 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
     Returns the saved file paths.
     """
     _reset_rcparams()
+    if qoi_unit is None or (qoi_unit == "mol/L" and "flux" in output_qoi.lower()):
+        qoi_unit = "mol/(m²·year)" if "flux" in output_qoi.lower() else "mol/L"
     if layers_colors is None:
         layers_colors = _colors_for(base_config)
     source = _source_of(base_config)
@@ -332,10 +349,10 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
                          color='lightgreen', alpha=0.5, label='Surrogate [5%–95%]')
         ax2.set_xlabel("Time [years]")
 
-        if output_qoi == "I-129":
-            ax2.set_ylabel(f"Concentration ({qoi_unit})")
-        else:
+        if "flux" in output_qoi.lower():
             ax2.set_ylabel(f"Flux ({qoi_unit})")
+        else:
+            ax2.set_ylabel(f"Concentration ({qoi_unit})")
 
         ax2.set_title(f"location: {_display_name(z)}", fontsize=13)
         ax2.legend(loc='upper left', fontsize=11)
@@ -373,6 +390,8 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
     one panel per depth on the right. Returns [path].
     """
     _reset_rcparams()
+    if qoi_unit is None or (qoi_unit == "mol/L" and "flux" in output_qoi.lower()):
+        qoi_unit = "mol/(m²·year)" if "flux" in output_qoi.lower() else "mol/L"
     if layers_colors is None:
         layers_colors = _colors_for(base_config)
 
@@ -427,6 +446,9 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
 
     ax_strat.set_xlim(-1.5, 1.5)   # before _draw_boundary_marker
     ax_strat.set_xticks([])
+    if sampled_units:
+        for su_key in sampled_units:
+            _draw_boundary_marker(ax_strat, su_key, base_config, sampled_units)
     for z in z_available:
         _draw_boundary_marker(ax_strat, z, base_config, sampled_units)
     ax_strat.set_ylabel("Depth [m]")
@@ -466,10 +488,10 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
         ax_ts.fill_between(t_arr, p05_surr, p95_surr,
                            color='lightgreen', alpha=0.5, label='Surrogate [5%–95%]')
 
-        if output_qoi == "I-129":
-            ax_ts.set_ylabel(f"Concentration ({qoi_unit})")
-        else:
+        if "flux" in output_qoi.lower():
             ax_ts.set_ylabel(f"Flux ({qoi_unit})")
+        else:
+            ax_ts.set_ylabel(f"Concentration ({qoi_unit})")
 
         ax_ts.set_title(f"location: {_display_name(z)}")
         ax_ts.legend(loc='upper left', fontsize=9)
@@ -587,6 +609,8 @@ def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init,
     Returns the saved path, or None if no panel could be drawn.
     """
     _reset_rcparams()
+    if qoi_unit is None or (qoi_unit == "mol/L" and "flux" in output_qoi.lower()):
+        qoi_unit = "mol/(m²·year)" if "flux" in output_qoi.lower() else "mol/L"
 
     z_list = [z] if not isinstance(z, (list, tuple, np.ndarray)) else list(z)
     t_list = [t] if not isinstance(t, (list, tuple, np.ndarray)) else list(t)
@@ -617,8 +641,8 @@ def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init,
                     label='Surrogate prediction', density=True)
             ax.set_xlim(left=0)
             ax.xaxis.set_major_locator(plt.MaxNLocator(6))
-            ax.ticklabel_format(axis='x', style='sci', scilimits=(0, 0))
-            ax.set_xlabel(f"Concentration ({qoi_unit})")
+            qoi_type = "Flux" if "flux" in output_qoi.lower() else "Concentration"
+            ax.set_xlabel(f"{qoi_type} ({qoi_unit})")
             ax.set_ylabel("Density")
             try:
                 z_label = f"z = {float(z_val):.1f} m"
@@ -654,6 +678,8 @@ def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
     Returns the saved file paths.
     """
     _reset_rcparams()
+    if qoi_unit is None or (qoi_unit == "mol/L" and "flux" in output_qoi.lower()):
+        qoi_unit = "mol/(m²·year)" if "flux" in output_qoi.lower() else "mol/L"
     if layers_colors is None:
         layers_colors = _colors_for(base_config)
 
@@ -786,8 +812,8 @@ def _draw_depth_profile_frame(ax, stats, base_config, z_available,
             's--', color='purple', lw=2, alpha=0.9,
             label='Surrogate median [5%–95%]', zorder=5)
 
-    ax.set_xlim(x_lim)
-    ax.set_xlabel(f"{output_qoi} Concentration ({qoi_unit})")
+    qoi_type = "Flux" if "flux" in output_qoi.lower() else "Concentration"
+    ax.set_xlabel(f"{output_qoi} {qoi_type} ({qoi_unit})")
     ax.set_ylabel("Depth [m]")
     ax.set_title(f"Depth profile at t = {t_actual:.3g} yr  ({output_qoi})")
     ax.legend(loc='lower right', fontsize=10)
@@ -806,6 +832,8 @@ def plot_depth_profile_gif(valid_y, y_pred, t_values_array, base_config, z_inter
     Returns [gif_path], or [] if there is nothing to animate.
     """
     _reset_rcparams()
+    if qoi_unit is None or (qoi_unit == "mol/L" and "flux" in output_qoi.lower()):
+        qoi_unit = "mol/(m²·year)" if "flux" in output_qoi.lower() else "mol/L"
     from matplotlib.animation import FuncAnimation, PillowWriter
 
     if layers_colors is None:
@@ -897,6 +925,8 @@ def plot_surrogate_uncertainty(y_mean, y_std, t_values_array, z_interest,
     """Surrogate mean ± std over time for one input sample, per depth.
     Returns the saved file paths.
     """
+    if qoi_unit is None or (qoi_unit == "mol/L" and "flux" in output_qoi.lower()):
+        qoi_unit = "mol/(m²·year)" if "flux" in output_qoi.lower() else "mol/L"
     saved = []
     for z in z_interest:
         # key is a float string or a boundary name
@@ -920,7 +950,8 @@ def plot_surrogate_uncertainty(y_mean, y_std, t_values_array, z_interest,
         ax.fill_between(t_yrs, mean - 2*std, mean + 2*std,
                         color='black', alpha=0.07, label='Surrogate ±2σ')
         ax.set_xlabel("Time [years]")
-        ax.set_ylabel(f"Concentration ({qoi_unit})")
+        qoi_type = "Flux" if "flux" in output_qoi.lower() else "Concentration"
+        ax.set_ylabel(f"{qoi_type} ({qoi_unit})")
         try:
             z_label = f"z={float(z):.1f} m"
         except ValueError:

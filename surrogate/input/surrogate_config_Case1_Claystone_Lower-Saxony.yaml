@@ -24,9 +24,7 @@ surrogate:
   # ---- 1. Family selection & Shared Settings -------------------------------
   type: pce                          # pce | gpe | gpe_torch | pce_gpe
   output_qoi: I-129                  # which QoI to build the surrogate for
-  qoi_floor: 1.0e-12                 # QoI values below this are numerical noise -> set to 0
-                                     # (null -> no floor; always SKIPPED when output_qoi is a flux,
-                                     #  since fluxes may legitimately be tiny or negative)
+  qoi_floor: 1.0e-12                 # noise floor threshold (values below are zeroed)
   n_init: 500                        # cap on training points used (null -> use ALL points in training_data)
   parallel: true                     # parallelise across output nodes (depths x time steps)
   t_interest: 1000000                # null -> all time steps

@@ -378,7 +378,7 @@ class Experiment:
         for k, v in given.items():
             if k == "type":
                 node["type"] = v
-            elif k in ("n_init", "parallel", "t_interest", "z_interest", "transform", "output_qoi"):
+            elif k in ("n_init", "parallel", "t_interest", "z_interest", "transform", "output_qoi", "qoi_floor"):
                 node[k] = v
             elif k in pce_keys:
                 pce_node = node.setdefault(pce_key, {})
@@ -522,11 +522,19 @@ class Experiment:
 
     @property
     def qoi_floor(self):
-        """QoI values below this are set to 0 when loading. null = off. Not
-        used for flux.
+        """Numerical noise floor threshold. Can be a float or dict mapping QoI -> float.
+        If omitted from config, defaults to 1e-20 for flux QoIs, and 1e-12 for concentration QoIs.
         """
-        f = self.surrogate.get("qoi_floor", 1e-12)
-        return None if f is None else float(f)
+        val = self.surrogate.get("qoi_floor")
+        is_flux = "flux" in self.output_qoi.lower()
+        default_val = 1e-20 if is_flux else 1e-12
+
+        if val is None:
+            return default_val
+        if isinstance(val, dict):
+            qoi_val = val.get(self.output_qoi)
+            return float(qoi_val) if qoi_val is not None else default_val
+        return float(val)
 
     @property
     def transform(self):
@@ -1004,6 +1012,7 @@ class Experiment:
         lines += [
             f"Surrogate  : {self.run_name}",
             f"Type       : {self.surrogate_type}",
+            f"QoI        : {self.output_qoi} (qoi_floor={self.qoi_floor:g})",
             f"Engine     -> {engine_rel}  ({status})",
             (f"Depths     : {self.z_interest}" if self.z_interest is not None
              else f"Depths     : range {list(self.z_range)}, "

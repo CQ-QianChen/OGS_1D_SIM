@@ -24,6 +24,9 @@ import numpy as np
 
 # OGS time is in seconds; the surrogate box uses years (365.25 days)
 SECONDS_PER_YEAR = 31_557_600.0
+# 1 m³ = 1000 L: converts (mol/L)*(m/s) -> mol/(m²*year) when multiplied with SECONDS_PER_YEAR
+LITERS_PER_M3 = 1000.0
+FLUX_TO_ANNUAL_M2 = LITERS_PER_M3 * SECONDS_PER_YEAR
 
 # Group order; fixes the column order of X
 GROUP_ORDER = (
@@ -325,20 +328,26 @@ def _filter_depths(y, z_range, z_min_variance, path):
 
 def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=None,
                           transform_config=None, flux_component=2,
-                          param_names=None, qoi_floor=1e-12,
+                          param_names=None, qoi_floor=None,
                           z_range=None, z_min_variance=None, keep_keys=None):
-    """Load a model-box HDF5 file for BayesValidRox.
+    """Load an HDF5 file from the model box, formatted for BayesValidRox.
+    Args:
+        param_names: column order for X, from prepare_data.get_param_names_from_config().
+        qoi_floor: numerical noise floor threshold. Values below this threshold
+            are set to 0.0 on raw OGS units. For flux, the threshold
+            applies to absolute values |y| < qoi_floor to preserve negative fluxes.
+            If None, defaults to 1e-20 for flux QoIs and 1e-12 for concentration QoIs.
+            Non-zero flux outputs are converted to mol/(m²·year).
+        z_range: (top, bottom) depth window when z_interest is None; None = no limit.
+        z_min_variance: drop depths that vary less than this.
+        keep_keys: exact depths to keep for validation.
 
-    param_names: column order for X (see read_design). Always pass it for training.
-    qoi_floor: values below this are set to 0; None turns it off. Not used for flux.
-    z_range: (top, bottom) depth window when z_interest is None; None = no limit.
-    z_min_variance: drop depths that vary less than this (a constant output
-        cannot be fitted).
-    keep_keys: exact depths to keep; used for validation so it gets the same
-        depths as training.
-
-    Returns X, y ({depth: (n_samples, n_timesteps)} or None), param_names,
-    t_values.
+    Returns:
+        X           : np.ndarray (n_samples, n_params)
+        y           : dict {depth_label: (n_samples, n_timesteps)}, or None when
+                      the file has no model results (sample-only file)
+        param_names : list[str], aligned with the columns of X
+        t_values    : np.ndarray of the time steps kept, or None
     """
     path = Path(file_path)
     if not path.exists():
@@ -364,10 +373,27 @@ def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=Non
             )
 
     if y is not None:
-        # values below the floor are noise; skip fluxes (can be tiny or negative)
-        if qoi_floor is not None and "flux" not in output_qoi.lower():
+        is_flux = "flux" in output_qoi.lower()
+        if qoi_floor is not None:
+            threshold = float(qoi_floor)
+        elif is_flux:
+            threshold = 1e-20  # (mol/L)/(m/s)
+        else:
+            threshold = 1e-12
+
+        if threshold is not None and threshold > 0:
             for key in y:
-                y[key][y[key] < qoi_floor] = 0.0
+                if is_flux:
+                    # For flux, threshold using absolute magnitude so negative values are preserved
+                    y[key][np.abs(y[key]) < threshold] = 0.0
+                else:
+                    # For concentration (non-negative), values below threshold are numerical noise
+                    y[key][y[key] < threshold] = 0.0
+
+        # Convert flux from (mol/L)*(m/s) to mol/(m²*year) (LITERS_PER_M3 * SECONDS_PER_YEAR)
+        if is_flux:
+            for key in y:
+                y[key] = y[key] * FLUX_TO_ANNUAL_M2
 
         # depth window + drop flat depths; after the floor, so it sees the floored values
         if keep_keys is not None:

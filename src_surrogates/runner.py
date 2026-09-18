@@ -152,7 +152,7 @@ def train_surrogate(
     cleanup=True,
     verbose=True,
     transform=None,
-    qoi_floor=1e-12,     # values below this are set to 0 (not for flux)
+    qoi_floor=None,      # numerical noise floor threshold
     z_range=None,        # (top, bottom) depth window
     z_min_variance=None, # drop depths that do not vary across samples
     engine_path=None,    # where to save engine.pkl (Experiment.engine_path)

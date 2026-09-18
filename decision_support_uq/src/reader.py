@@ -144,10 +144,11 @@ class SurrogateReader:
                 f"depth close to one of the above."
             )
 
-    def __init__(self, engine_path, config_path=None, qoi_unit="mol/L"):
+    def __init__(self, engine_path, config_path=None, qoi_unit=None):
         """Load the engine and read its metadata.
 
         config_path is only needed for the stratigraphy plots.
+        qoi_unit: None -> auto-detect (mol/(m²·year) for flux, mol/L for concentration).
         """
         self.engine_path = Path(engine_path)
         if not self.engine_path.exists():
@@ -198,7 +199,12 @@ class SurrogateReader:
             with open(config_path) as f:
                 self.base_config = yaml.safe_load(f)
 
-        self.qoi_unit = qoi_unit
+        if qoi_unit is not None:
+            self.qoi_unit = qoi_unit
+        elif "flux" in self.output_qoi.lower():
+            self.qoi_unit = "mol/(m²·year)"
+        else:
+            self.qoi_unit = "mol/L"
 
         # plot options, set by plot_surrogate.py; empty = defaults
         self.plots = {}
@@ -403,7 +409,10 @@ class SurrogateReader:
             # column order must match the engine's input space
             param_names = [m.name for m in self.engine.exp_design.input_object.marginals]
             # same qoi_floor as in training
-            qoi_floor = (self.manifest.get("specs") or {}).get("qoi_floor", 1e-12)
+            specs = self.manifest.get("specs") or {}
+            qoi_floor = self.manifest.get("qoi_floor")
+            if qoi_floor is None:
+                qoi_floor = specs.get("qoi_floor")
             # use the engine's time steps, so the shapes match
             t_interest = (list(self.t_values) if self.t_values is not None
                           else None)
