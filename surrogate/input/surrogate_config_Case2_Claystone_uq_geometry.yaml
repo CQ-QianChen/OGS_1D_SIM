@@ -16,8 +16,8 @@ case: Case2_Claystone_uq_geometry    # -> output/Case2_Claystone_uq_geometry/
 node_tag: null                       # optional suffix on the surrogate output dir
 
 # ---- data files to train and validate on (inside output/{case}/model_results/)
-training_data: ensemble_results_with_sample_sobol_size100_seed21.h5
-validation_data: ensemble_results_with_sample_random_size20_seed21.h5   # null skips validation entirely
+training_data: ensemble_results_with_sample_sobol_size1000_seed21.h5
+validation_data: ensemble_results_with_sample_random_size500_seed21.h5   # null skips validation entirely
 
 # ---- surrogate training ----------------------------------------------------
 surrogate:
@@ -25,7 +25,7 @@ surrogate:
   type: pce                          # pce | gpe | gpe_torch | pce_gpe
   output_qoi: I-129Flux              # which QoI to build the surrogate for
   qoi_floor: 1.0e-20                 # noise floor threshold (values with magnitude below are zeroed)
-  n_init: 100                        # cap on training points used (null -> use ALL points in training_data)
+  n_init: 50                        # cap on training points used (null -> use ALL points in training_data)
   parallel: true                     # parallelise across output nodes (depths x time steps)
   t_interest: null                   # null -> all time steps
   transform: null                    # output transform: null | div_by_max | standardize | minmax
@@ -34,7 +34,6 @@ surrogate:
   z_interest:
     - Host_rock_top                  # upper boundary of the host rock (moving)
     - Host_rock_bottom               # lower boundary of the host rock (moving)
-    # - -460.0                       # specific fixed depth in moving mesh
 
   # ---- 2. Polynomial Chaos Expansion (PCE) Options -------------------------
   # Used when type: pce (and for the PCE component of type: pce_gpe)
@@ -43,10 +42,10 @@ surrogate:
     reg_method: FastARDExtended      # Regression solver: FastARDExtended | FastARD | OLS | BRR | ARD | LARS | BCS | VBL | EBL [default: OLS]
     q_norm: 1.0                      # Hyperbolic truncation norm [default: 1.0]
     degree: [3,5,6]                  # Polynomial degree(s) to search [default: [1]]
-    dim_red_method: no               # Output dimensionality reduction: no | pca [default: no]
-    bootstrap_method: fast           # fast | normal [default: fast]
-    n_bootstrap_itrs: 1              # Number of bootstrap iterations [default: 1]
-    input_transform: user            # Input space transformation [default: user]
+    # dim_red_method: no               # Output dimensionality reduction: no | pca [default: no]
+    # bootstrap_method: fast           # fast | normal [default: fast]
+    # n_bootstrap_itrs: 1              # Number of bootstrap iterations [default: 1]
+    # input_transform: user            # Input space transformation [default: user]
 
   # ---- 3. Gaussian Process Emulator (GP / GPE) Options ---------------------
   # Used when type: gpe or gpe_torch (and for the GP residual component of type: pce_gpe)
