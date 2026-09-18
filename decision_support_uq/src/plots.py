@@ -13,6 +13,7 @@ import numpy as np
 import matplotlib
 import matplotlib.pyplot as plt
 from matplotlib.patches import ConnectionPatch
+from matplotlib.legend_handler import HandlerTuple
 import seaborn as sns
 import pandas as pd
 
@@ -338,15 +339,23 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
 
         # Right: time series
         t_yrs = t_arr
+        handles = []
+        labels = []
         if has_reference:
-            ax2.plot(t_yrs, median_ogs, color='blue', lw=2, linestyle='--', label='OGS median')
-            ax2.fill_between(t_yrs, p05_ogs, p95_ogs,
-                             color='lightblue', alpha=0.5, label='OGS [5%–95%]')
+            line_ogs, = ax2.plot(t_yrs, median_ogs, color='blue', lw=2, linestyle='--')
+            band_ogs   = ax2.fill_between(t_yrs, p05_ogs, p95_ogs,
+                                          color='lightblue', alpha=0.5)
             ax2.plot(t_yrs, p05_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
             ax2.plot(t_yrs, p95_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
-        ax2.plot(t_yrs, median_surr, color='green', lw=2, linestyle='-', label='Surrogate median')
-        ax2.fill_between(t_yrs, p05_surr, p95_surr,
-                         color='lightgreen', alpha=0.5, label='Surrogate [5%–95%]')
+            handles.append((band_ogs, line_ogs))
+            labels.append('OGS Reference (5%–95%)')
+
+        line_surr, = ax2.plot(t_yrs, median_surr, color='green', lw=2, linestyle='-')
+        band_surr  = ax2.fill_between(t_yrs, p05_surr, p95_surr,
+                                      color='lightgreen', alpha=0.5)
+        handles.append((band_surr, line_surr))
+        labels.append('Surrogate Model (5%–95%)')
+
         ax2.set_xlabel("Time [years]")
 
         if "flux" in output_qoi.lower():
@@ -355,7 +364,14 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
             ax2.set_ylabel(f"Concentration ({qoi_unit})")
 
         ax2.set_title(f"location: {_display_name(z)}", fontsize=13)
-        ax2.legend(loc='upper left', fontsize=11)
+        ax2.legend(
+            handles=handles,
+            labels=labels,
+            handler_map={tuple: HandlerTuple(ndivide=1)},
+            loc='best',
+            fontsize=11,
+            framealpha=0.85
+        )
         ax2.set_xticks(np.arange(0, t_yrs.max() + 1e5, 1e5))
         ax2.grid(True, alpha=0.3)
 
@@ -474,19 +490,25 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
         p95_surr    = np.percentile(y_pred[key][:, t_mask], 95, axis=0)
 
         has_reference = valid_y is not None and key in valid_y
+        handles = []
+        labels = []
         if has_reference:
             median_ogs = np.median(valid_y[key][:, t_mask], axis=0)
             p05_ogs    = np.percentile(valid_y[key][:, t_mask], 5,  axis=0)
             p95_ogs    = np.percentile(valid_y[key][:, t_mask], 95, axis=0)
-            ax_ts.plot(t_arr, median_ogs, color='blue', lw=2, linestyle='--', label='OGS median')
-            ax_ts.fill_between(t_arr, p05_ogs, p95_ogs,
-                               color='lightblue', alpha=0.5, label='OGS [5%–95%]')
+            line_ogs, = ax_ts.plot(t_arr, median_ogs, color='blue', lw=2, linestyle='--')
+            band_ogs   = ax_ts.fill_between(t_arr, p05_ogs, p95_ogs,
+                                            color='lightblue', alpha=0.5)
             ax_ts.plot(t_arr, p05_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
             ax_ts.plot(t_arr, p95_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
+            handles.append((band_ogs, line_ogs))
+            labels.append('OGS Reference (5%–95%)')
 
-        ax_ts.plot(t_arr, median_surr, color='green', lw=2, linestyle='-', label='Surrogate median')
-        ax_ts.fill_between(t_arr, p05_surr, p95_surr,
-                           color='lightgreen', alpha=0.5, label='Surrogate [5%–95%]')
+        line_surr, = ax_ts.plot(t_arr, median_surr, color='green', lw=2, linestyle='-')
+        band_surr  = ax_ts.fill_between(t_arr, p05_surr, p95_surr,
+                                        color='lightgreen', alpha=0.5)
+        handles.append((band_surr, line_surr))
+        labels.append('Surrogate Model (5%–95%)')
 
         if "flux" in output_qoi.lower():
             ax_ts.set_ylabel(f"Flux ({qoi_unit})")
@@ -494,7 +516,14 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
             ax_ts.set_ylabel(f"Concentration ({qoi_unit})")
 
         ax_ts.set_title(f"location: {_display_name(z)}")
-        ax_ts.legend(loc='upper left', fontsize=9)
+        ax_ts.legend(
+            handles=handles,
+            labels=labels,
+            handler_map={tuple: HandlerTuple(ndivide=1)},
+            loc='best',
+            fontsize=9,
+            framealpha=0.85
+        )
         ax_ts.set_xticks(np.arange(0, t_arr.max() + 1e5, 1e5))
         ax_ts.grid(True, alpha=0.3)
 
@@ -565,6 +594,10 @@ def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
                         df_filt = df_filt.loc[:, keep_cols]
                 except Exception:
                     pass  # labels are not numbers, keep all
+
+            if df_filt.empty:
+                print(f"  plot_sobol_heatmap: skipping z={z} [{idx_type}] — no sensitivity above {min_sensitivity}.")
+                continue
 
             fig, ax = plt.subplots(figsize=(14, max(6, len(df_filt) * 0.5 + 2)))
             sns.heatmap(df_filt, cmap='magma', ax=ax,
