@@ -2,22 +2,8 @@
 plot_surrogate.py - CLI entry point for the decision_support_uq box.
 
 Loads an already-trained surrogate (produced separately by the surrogate
-box's train_surrogate.py) and produces every diagnostic plot plus an HTML
-report. Never imports the surrogate box - everything it needs to know about
-how the engine was trained (case, qoi, z_interest, training size) is read
-back from the engine's own engine.pkl.manifest.json.
-
-Usage (from inside decision_support_uq/, same convention as the sampling
-and model boxes' .sh scripts):
-
-    python plot_surrogate.py --config ./input/uq_config_case1_....yaml \
-        --what_to_plot scatter sobol --scatter_t 100000
-
---config is the only required flag. Same rule as the other boxes: the YAML
-says what the study is (which engine, which validation file), the FLAGS say
-what this run does (which plots, at which times). Any flag left out falls
-back to the yaml, and flags never write to the yaml - they are merged onto an
-in-memory copy of it.
+box's train_surrogate.py) and produces diagnostic plots and HTML reports
+for both Forward UQ (predictive uncertainty) and Validation (against OGS).
 """
 import argparse
 import sys
@@ -63,47 +49,76 @@ def parse_args():
         "--what_to_plot",
         nargs="+",
         default=None,
-        help="Which plots to generate, e.g. --what_to_plot scatter sobol, or "
-             "--what_to_plot all for every plot. Overrides uq.what_to_plot.",
+        help="Which plots to generate, e.g. --what_to_plot timeseries sobol, or "
+             "--what_to_plot all for every plot.",
     )
     parser.add_argument(
         "--n_samples",
         type=int,
         default=None,
-        help="Forward-UQ prior sample count. Overrides uq.n_samples in the yaml.",
+        help="Forward-UQ prior sample count. Overrides forward_uq.n_samples in the yaml.",
     )
     parser.add_argument(
         "--scatter_t",
         type=float,
         nargs="+",
         default=None,
-        help="Time(s) in years to draw the scatter plot at, e.g. --scatter_t 50000 "
-             "or --scatter_t 50000 100000 1000000 for one PNG per time. "
-             "Overrides validation.scatter_t.",
+        help="Time(s) in years to draw the scatter plot at.",
     )
     parser.add_argument(
         "--t_start",
         type=float,
         default=None,
-        help="Skip time steps before this in metrics. Overrides validation.t_start.",
+        help="Skip time steps before this in metrics.",
+    )
+    parser.add_argument(
+        "--z_interest",
+        nargs="+",
+        default=None,
+        help="Depths or boundaries to plot (overrides general.z_interest).",
+    )
+    parser.add_argument(
+        "--t_interest",
+        type=float,
+        nargs="+",
+        default=None,
+        help="Time snapshots in years to plot (overrides general.t_interest).",
+    )
+    parser.add_argument(
+        "--threshold",
+        type=float,
+        default=None,
+        help="Regulatory threshold value for breakthrough plots (overrides general.threshold).",
+    )
+    parser.add_argument(
+        "--no_validation",
+        action="store_true",
+        default=False,
+        help="Disable validation mode even if configured in yaml.",
+    )
+    parser.add_argument(
+        "--forward_uq_only",
+        action="store_true",
+        default=False,
+        help="Run only forward UQ (predictive uncertainty).",
+    )
+    parser.add_argument(
+        "--validation_only",
+        action="store_true",
+        default=False,
+        help="Run only validation against reference OGS data.",
     )
     return parser.parse_args()
 
 
 def build_reader(cfg: UQConfig) -> SurrogateReader:
-    """Load the engine and wire up everything from_experiment() used to do,
-    reading only from the engine's own manifest plus this box's uq_config -
-    never from a surrogate_config yaml."""
+    """Load the engine and wire up metadata from the engine's manifest and uq_config."""
     reader = SurrogateReader(cfg.surrogate_file)
 
-    # qoi_unit is only known once output_qoi is resolved from the manifest,
-    # which __init__ already did - fix it up now rather than guess up front.
-    reader.qoi_unit = ("mol/(m²·year)" if "flux" in reader.output_qoi.lower()
-                        else "mol/L")
+    reader.qoi_unit = cfg.qoi_unit or (
+        "mol/(m²·year)" if "flux" in reader.output_qoi.lower() else "mol/L"
+    )
 
-    # The stratigraphy for plot_timeseries comes from the case's own
-    # geometry/rock_interface.yaml, resolved from the case name the engine's
-    # manifest recorded at training time.
     case = reader.manifest.get("case")
     if case is None:
         raise ValueError(
@@ -113,36 +128,28 @@ def build_reader(cfg: UQConfig) -> SurrogateReader:
     reader.case_dir = WORKFLOW_DIR / "output" / case
     reader.base_config = {"units": units_from_geometry(reader.case_dir)}
 
-    # This box's plot options - reader.plots is what plot_scatter/plot_timeseries/
-    # etc. fall back to when called with no explicit args (see run_all()).
     reader.plots = {
-        "z_interest": None,   # None -> all trained depths
-        "scatter_t": cfg.scatter_t,
-        "dist_z": cfg.dist_z,
-        "dist_t": cfg.dist_t,
+        "z_interest": cfg.z_interest,
+        "t_interest": cfg.t_interest,
+        "threshold": cfg.threshold,
         "t_start": cfg.t_start,
-        "profile_t": cfg.profile_t,
         "gif": cfg.gif,
+        "sobol": cfg.sobol_opts,
     }
 
-    # Which model run to validate against is a property of the ENGINE, not of this
-    # box: the surrogate box already chose it via --val_*, and records it in the
-    # manifest. Prefer that, so an engine is always scored against the same data it
-    # was trained to be checked on. The yaml still wins if it names a file, but a
-    # disagreement is worth saying out loud - naming a different file here is how an
-    # engine ends up scored on points it was trained on (a Sobol validation set is a
-    # SUBSET of a larger Sobol training set with the same seed, which scores a
-    # perfect R^2 that means nothing).
-    # cfg.validation_file is a read-only property, so resolve into a local.
+    return reader
+
+
+def resolve_validation_file(cfg: UQConfig, reader: SurrogateReader) -> Path | None:
+    """Find the validation dataset to use (config file, or engine manifest)."""
     validation_file = cfg.validation_file
     validated_on = reader.manifest.get("validated_on")
+
     if validated_on is None and validation_file is None:
-        # Engine trained before the manifest recorded its validation run. Nothing
-        # to fall back to, so say why rather than silently doing forward UQ.
-        print("  note: this engine's manifest does not record a validation run "
-              "(trained before that was added).\n"
-              "        Set validation.validation_file in the uq config to score it, "
-              "or retrain to have it recorded automatically.")
+        print("  note: this engine's manifest does not record a validation run.\n"
+              "        Set validation.validation_file in the uq config to score it.")
+        return None
+
     if validated_on is not None:
         manifest_val = Path(validated_on)
         if validation_file is None:
@@ -150,82 +157,189 @@ def build_reader(cfg: UQConfig) -> SurrogateReader:
                 validation_file = manifest_val
                 print(f"  validation set (from the engine's manifest): {manifest_val.name}")
             else:
-                print(f"  note: the engine was validated on {manifest_val.name}, "
-                      f"which is missing - falling back to forward UQ.")
+                print(f"  note: the engine was validated on {manifest_val.name}, which is missing.")
+                return None
         elif validation_file.resolve() != manifest_val.resolve():
             print(f"  WARNING: this engine was validated on {manifest_val.name}, but "
                   f"the uq config names {validation_file.name}.\n"
-                  f"           Using the config's file. If it overlaps the training "
-                  f"design the metrics will be optimistic.")
+                  f"           Using the config's file.")
 
     if validation_file is not None and validation_file.exists():
-        reader.load_validation(str(validation_file), t_start=cfg.t_start)
-    elif cfg.sample_path is not None and cfg.sample_path.exists():
-        import numpy as np
-        X_sample = np.load(cfg.sample_path)
-        reader.y_pred, reader.y_std = reader.evaluate(X_sample)
-        reader.X_val, reader.valid_y = X_sample, None
-        reader.metrics = None
-    else:
-        reader.forward_uq(n=cfg.n_samples)
+        return validation_file
+    return None
 
-    return reader
+
+def run_forward_uq_plots(reader: SurrogateReader, cfg: UQConfig, plots_to_run, out_dir: Path):
+    """Generate predictive forward UQ plots."""
+    if plots_to_run == "all" or plots_to_run == ["all"]:
+        plots_to_run = [
+            "timeseries",
+            "timeseries_grid",
+            "profile",
+            "sobol_ranking",
+            "sobol",
+            "distribution",
+            "surrogate_uncertainty",
+        ]
+
+    for p in plots_to_run:
+        p_name = p.lower()
+        if p_name in ("timeseries",):
+            print(f"\nGenerating forwardUQ_{p_name}...")
+            reader.plot_timeseries(output_dir=out_dir, mode="forwardUQ", threshold=cfg.threshold)
+        elif p_name in ("timeseries_grid",):
+            print(f"\nGenerating forwardUQ_{p_name}...")
+            reader.plot_timeseries_grid(output_dir=out_dir, mode="forwardUQ", threshold=cfg.threshold)
+        elif p_name in ("profile", "depth_profile"):
+            print(f"\nGenerating forwardUQ_profile...")
+            reader.plot_depth_profile(output_dir=out_dir, mode="forwardUQ")
+        elif p_name in ("sobol_ranking",):
+            print(f"\nGenerating sensitivity_sobol_ranking...")
+            reader.plot_sobol_ranking(
+                output_dir=out_dir,
+                mode="sensitivity",
+                min_sensitivity=cfg.sobol_opts.get("min_sensitivity", 0.01)
+            )
+        elif p_name in ("sobol", "sobol_timeseries", "sobol_heatmap"):
+            print(f"\nGenerating sensitivity_sobol...")
+            reader.plot_sobol(
+                output_dir=out_dir,
+                mode="sensitivity",
+                min_sensitivity=cfg.sobol_opts.get("min_sensitivity", 0.01)
+            )
+        elif p_name in ("distribution",):
+            print(f"\nGenerating forwardUQ_distribution...")
+            reader.plot_distribution(output_dir=out_dir, mode="forwardUQ")
+        elif p_name in ("surrogate_uncertainty",):
+            print(f"\nGenerating surrogate_uncertainty...")
+            reader.plot_surrogate_uncertainty(output_dir=out_dir)
+        elif p_name in ("depth_profile_gif", "gif"):
+            print(f"\nGenerating depth_profile_gif...")
+            reader.plot_depth_profile_gif(output_dir=out_dir)
+        elif p_name in ("scatter",):
+            print(f"  Note: scatter plot requires validation data — skipped in forward UQ.")
+        else:
+            print(f"  Unknown plot name in forward_uq: '{p}' — skipping.")
+
+
+def run_validation_plots(reader: SurrogateReader, cfg: UQConfig, plots_to_run, out_dir: Path):
+    """Generate validation plots with OGS reference overlay."""
+    if plots_to_run == "all" or plots_to_run == ["all"]:
+        plots_to_run = [
+            "scatter",
+            "timeseries",
+            "timeseries_grid",
+            "profile",
+            "distribution",
+        ]
+
+    for p in plots_to_run:
+        p_name = p.lower()
+        if p_name in ("scatter",):
+            print(f"\nGenerating validation_scatter...")
+            reader.plot_scatter(output_dir=out_dir, mode="validation")
+        elif p_name in ("timeseries",):
+            print(f"\nGenerating validation_{p_name}...")
+            reader.plot_timeseries(output_dir=out_dir, mode="validation", threshold=cfg.threshold)
+        elif p_name in ("timeseries_grid",):
+            print(f"\nGenerating validation_{p_name}...")
+            reader.plot_timeseries_grid(output_dir=out_dir, mode="validation", threshold=cfg.threshold)
+        elif p_name in ("profile", "depth_profile"):
+            print(f"\nGenerating validation_profile...")
+            reader.plot_depth_profile(output_dir=out_dir, mode="validation")
+        elif p_name in ("distribution",):
+            print(f"\nGenerating validation_distribution...")
+            reader.plot_distribution(output_dir=out_dir, mode="validation")
+        elif p_name in ("sobol", "sobol_ranking", "sobol_timeseries", "surrogate_uncertainty"):
+            print(f"  Note: '{p}' is a forward UQ / sensitivity plot — run under forward_uq.")
+        else:
+            print(f"  Unknown plot name in validation: '{p}' — skipping.")
 
 
 def main():
     args = parse_args()
 
     cfg = UQConfig.load(args.config)
-    # Resolve --case/--engine to a path BEFORE anything reads surrogate_file.
-    # These are user-input errors with actionable messages, so report them
-    # plainly rather than dumping a traceback.
     try:
         cfg.select_engine(args.case, args.engine)
     except (ValueError, FileNotFoundError) as exc:
         sys.exit(f"error: {exc}")
-    # "all" is a valid what_to_plot, but nargs="+" always hands us a list -
-    # unwrap the single-element ["all"] so cfg.what_to_plot keeps its contract.
+
     what_to_plot = args.what_to_plot
     if what_to_plot == ["all"]:
         what_to_plot = "all"
-    # nargs="+" always yields a list; unwrap a single value so scatter_t keeps
-    # the same scalar shape the yaml uses when only one time is asked for.
+
     scatter_t = args.scatter_t
     if isinstance(scatter_t, list) and len(scatter_t) == 1:
         scatter_t = scatter_t[0]
+
     cfg.apply_overrides(
-        uq={"what_to_plot": what_to_plot, "n_samples": args.n_samples},
-        validation={"scatter_t": scatter_t, "t_start": args.t_start},
+        general={
+            "z_interest": args.z_interest,
+            "t_interest": args.t_interest,
+            "threshold": args.threshold,
+            "t_start": args.t_start,
+        },
+        forward_uq={
+            "what_to_plot": what_to_plot if args.forward_uq_only else None,
+            "n_samples": args.n_samples,
+        },
+        validation={
+            "what_to_plot": what_to_plot if args.validation_only else None,
+            "scatter_t": scatter_t,
+            "t_start": args.t_start,
+        },
     )
     print(cfg.describe())
 
     reader = build_reader(cfg)
-    out_dir = cfg.surrogate_file.parent   # same engine_v{N}/ dir - plots live next to the engine
+    out_dir = cfg.surrogate_file.parent
 
-    if cfg.what_to_plot == "all":
-        report_path = reader.run_all(output_dir=out_dir)
-    else:
-        plot_methods = {
-            "scatter": reader.plot_scatter,
-            "timeseries": reader.plot_timeseries,
-            "timeseries_grid": reader.plot_timeseries_grid,
-            "sobol": reader.plot_sobol,
-            "distribution": reader.plot_distribution,
-            "depth_profile": reader.plot_depth_profile,
-            "depth_profile_gif": reader.plot_depth_profile_gif,
-            "surrogate_uncertainty": reader.plot_surrogate_uncertainty,
-        }
-        if reader.valid_y is not None:
-            reader.save_metrics(output_dir=out_dir)
-        for name in cfg.what_to_plot:
-            method = plot_methods.get(name)
-            if method is None:
-                print(f"  Unknown plot name in what_to_plot: '{name}' — skipping.")
-                continue
-            print(f"\nGenerating: {name}...")
-            method(output_dir=out_dir)
-        report_path = reader.build_report(output_dir=out_dir)
+    run_forward = cfg.forward_uq_enabled and not args.validation_only
+    run_val = cfg.validation_enabled and not (args.no_validation or args.forward_uq_only)
 
+    if not run_forward and not run_val:
+        print("\nBoth forward UQ and validation are disabled. Nothing to plot.")
+        return
+
+    # 1. Forward UQ (predictive uncertainty)
+    if run_forward:
+        print("\n" + "=" * 60)
+        print(f"  Executing Forward UQ ({cfg.n_samples} prior samples)")
+        print("=" * 60)
+        if cfg.sample_path is not None and cfg.sample_path.exists():
+            import numpy as np
+            print(f"Loading pre-drawn samples from: {cfg.sample_path}")
+            X_sample = np.load(cfg.sample_path)
+            reader.y_pred, reader.y_std = reader.evaluate(X_sample)
+            reader.X_val = X_sample
+            reader.valid_y = None
+            reader.metrics = None
+        else:
+            reader.forward_uq(n=cfg.n_samples)
+
+        fwd_plots = what_to_plot or cfg.forward_uq_what_to_plot
+        run_forward_uq_plots(reader, cfg, fwd_plots, out_dir)
+
+    # 2. Validation (against reference OGS dataset)
+    if run_val:
+        val_file = resolve_validation_file(cfg, reader)
+        if val_file is None:
+            print("\nValidation is enabled, but no valid validation file could be found — skipping validation.")
+        else:
+            print("\n" + "=" * 60)
+            print(f"  Executing Validation against: {val_file.name}")
+            print("=" * 60)
+            reader.load_validation(str(val_file), t_start=cfg.t_start)
+            if cfg.save_metrics:
+                reader.save_metrics(output_dir=out_dir)
+
+            val_plots = what_to_plot or cfg.validation_what_to_plot
+            run_validation_plots(reader, cfg, val_plots, out_dir)
+
+    # 3. HTML Report
+    print("\nBuilding HTML report...")
+    report_path = reader.build_report(output_dir=out_dir)
     print(f"\nReport: {report_path}")
 
 

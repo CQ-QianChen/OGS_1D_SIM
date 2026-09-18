@@ -1,17 +1,39 @@
+# ==============================================================================
+# Decision Support UQ & Validation Configuration: Case 1 Claystone Lower Saxony
+# ==============================================================================
 
-surrogate_file: ../output/Case1_Claystone_Lower-Saxony/surrogate_results/engine_v4/engine.pkl
+# ---- 1. Surrogate Engine ----------------------------------------------------
+surrogate_file: ../output/Case1_Claystone_Lower-Saxony/surrogate_results/engine_v1/engine.pkl
 
-uq:
-  n_samples: 10000        # prior sample count, used only if sample_path is empty
-  sample_path: null       # pre-drawn sample file instead of generating one
-  what_to_plot: [scatter, timeseries, timeseries_grid, sobol, distribution,
-                 depth_profile, surrogate_uncertainty]
+# ---- 2. Spatial, Temporal & Benchmark Scope (Single Point of Truth) ---------
+general:
+  z_interest: [-500.0, -600.0]                   # depths to evaluate (for scatter, distributions, breakthrough)
+  t_interest: [1.0e+06]                          # snapshot at 1 million years
+  t_start: null                                  # skip time steps before this in metrics
+  qoi_unit: null                                 # null -> auto-detect (mol/L)
+  threshold: null                                # optional threshold line (null -> do not plot)
 
+# ---- 3. Forward UQ (Predictive Uncertainty Analysis) ------------------------
+forward_uq:
+  enabled: true
+  n_samples: 10000
+  sample_path: null
+
+  what_to_plot:
+    - profile
+    - sobol_ranking
+    - distribution
+
+  sobol:
+    min_sensitivity: 0.01
+
+# ---- 4. Validation (Surrogate vs. OGS Ground Truth) -------------------------
 validation:
-  validation_file: null        # null -> the run the engine was validated against
-  t_start: null                # skip time steps before this in metrics; null -> all
-  scatter_t: 100000            # time for the scatter plot; null -> last time step
-  dist_z: null                 # depths for the distribution plot; null -> all trained depths
-  dist_t: null                 # times for the distribution plot; null -> profile_t, then 4 spread out
-  profile_t: null              # time for the depth-profile plot; null -> last time step
-  gif: {n_interp: 10, fps: 8}  # depth-profile animation: frames blended per step, playback speed
+  enabled: true
+  validation_file: null                          # auto-detect from engine manifest
+  save_metrics: true
+
+  what_to_plot:
+    - profile
+    - scatter
+    - distribution

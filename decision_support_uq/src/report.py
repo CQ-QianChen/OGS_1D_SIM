@@ -26,16 +26,38 @@ from pathlib import Path
 
 # Filename prefix -> caption, in display order
 _PLOT_TITLES = [
-    ("scatter",                "Surrogate vs OGS — scatter"),
-    ("timeseries_grid",        "Concentration time series — all depths"),
-    ("timeseries",             "Stratigraphy + concentration time series"),
-    ("sobol_ST",               "Sobol total-order indices (Sₜ)"),
-    ("sobol_S1",               "Sobol first-order indices (S₁)"),
-    ("sobol",                  "Sobol sensitivity indices"),
-    ("distribution",           "Concentration distributions"),
-    ("depth_profile_anim",     "Plume evolution (animated)"),
-    ("depth_profile",          "Depth profile"),
-    ("surrogate_uncertainty",  "Single-sample surrogate uncertainty"),
+    ("validation_scatter",            "Validation — Surrogate vs OGS scatter"),
+    ("scatter",                       "Surrogate vs OGS — scatter"),
+    ("validation_timeseries_grid",    "Validation — Breakthrough grid with OGS reference"),
+    ("forwardUQ_timeseries_grid",     "Forward UQ — Breakthrough grid"),
+    ("timeseries_grid",               "Concentration time series — all depths"),
+    ("validation_timeseries",         "Validation — Breakthrough curve with OGS reference"),
+    ("forwardUQ_timeseries",          "Forward UQ — Breakthrough curve"),
+    ("timeseries",                    "Stratigraphy + concentration time series"),
+    ("validation_profile",            "Validation — Depth profile with OGS reference"),
+    ("forwardUQ_profile",             "Forward UQ — Depth profile"),
+    ("depth_profile",                 "Depth profile"),
+    ("depth_profile_anim",            "Plume evolution (animated)"),
+    ("validation_distribution",       "Validation — Distributions with OGS reference"),
+    ("forwardUQ_distribution",        "Forward UQ — Predictive distributions"),
+    ("distribution",                  "Concentration distributions"),
+    ("sensitivity_sobol_ranking",     "Sensitivity — Global parameter ranking"),
+    ("forwardUQ_sobol_ranking",       "Sensitivity — Global parameter ranking"),
+    ("sobol_ranking",                 "Sensitivity — Global parameter ranking"),
+    ("sensitivity_sobol_profile",     "Sensitivity — Spatial profile"),
+    ("forwardUQ_sobol_profile",       "Sensitivity — Spatial profile"),
+    ("sobol_profile",                 "Sensitivity — Spatial profile"),
+    ("sensitivity_sobol_ST",          "Sobol total-order indices (Sₜ)"),
+    ("forwardUQ_sobol_ST",            "Sobol total-order indices (Sₜ)"),
+    ("sobol_ST",                      "Sobol total-order indices (Sₜ)"),
+    ("sensitivity_sobol_S1",          "Sobol first-order indices (S₁)"),
+    ("forwardUQ_sobol_S1",            "Sobol first-order indices (S₁)"),
+    ("sobol_S1",                      "Sobol first-order indices (S₁)"),
+    ("sensitivity_sobol",             "Sobol sensitivity indices"),
+    ("forwardUQ_sobol",               "Sobol sensitivity indices"),
+    ("sobol",                         "Sobol sensitivity indices"),
+    ("forwardUQ_surrogate_uncertainty", "Single-sample surrogate uncertainty"),
+    ("surrogate_uncertainty",         "Single-sample surrogate uncertainty"),
 ]
 
 
@@ -51,9 +73,10 @@ def _caption(name: str) -> str:
     core = re.sub(r"_q[\d]+d[\d-]+$", "", stem)
     core = re.sub(r"_\d+TP$", "", core)
     detail = []
-    mz = re.search(r"z(-?\d+(?:\.\d+)?)", core)
+    mz = re.search(r"z([A-Za-z0-9_.-]+?)(?:_t\d|$)", core)
     if mz:
-        detail.append(f"z = {mz.group(1)} m")
+        z_str = mz.group(1).replace('_', ' ')
+        detail.append(f"location: {z_str}")
     mt = re.search(r"_t(\d+(?:_\d+)*)", core)
     if mt:
         detail.append(f"t = {mt.group(1).replace('_', ', ')} yr")

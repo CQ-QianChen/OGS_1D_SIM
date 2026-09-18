@@ -1,22 +1,46 @@
-# Plotting / validation / UQ settings for the decision_support_uq box.
-# Everything about how the engine was trained (case, qoi, z_interest, training
-# size) is read from its engine.pkl.manifest.json, not from here.
-# Paths are relative to decision_support_uq/.
+# ==============================================================================
+# Decision Support UQ & Validation Configuration: Case 3 Rocksalt
+# ==============================================================================
 
-# Fallback only; --case/--engine override it. `python list_engines.py` lists them.
+# ---- 1. Surrogate Engine ----------------------------------------------------
 surrogate_file: ../output/Case3_Rocksalt/surrogate_results/engine_v1/engine.pkl
 
-uq:
-  n_samples: 10000        # prior sample count, used only if sample_path is empty
-  sample_path: null       # pre-drawn sample file instead of generating one
-  what_to_plot: [scatter, timeseries, timeseries_grid, sobol, distribution,
-                 depth_profile, surrogate_uncertainty]
+# ---- 2. Spatial, Temporal & Benchmark Scope (Single Point of Truth) ---------
+# Unified inputs across all enabled plots.
+general:
+  z_interest: [Host_rock_top, Host_rock_bottom]  # depths/boundaries to evaluate
+  t_interest: [1.0e+06]                          # time snapshots in years
+  t_start: null                                  # years; skip time steps before this in breakthrough plots
+  qoi_unit: null                                 # null -> auto-detect (mol/(m²·year) for flux)
+  threshold: 5.0e-05                             # corresponds to 1e-9 mol/year (with Area = 1.0e+06 m² and Initial Inventory = 5.0e+10 mol)
 
+# ---- 3. Forward UQ (Predictive Uncertainty Analysis) ------------------------
+# Generates plots named: forwardUQ_{plot_type}_{qoi}_{detail}.png
+forward_uq:
+  enabled: true
+  n_samples: 10000
+  sample_path: null
+
+  what_to_plot:
+    - timeseries
+    - timeseries_grid
+    - sobol_ranking
+    - sobol
+    - distribution
+    - surrogate_uncertainty
+
+  sobol:
+    min_sensitivity: 0.01
+
+# ---- 4. Validation (Surrogate vs. OGS Ground Truth) -------------------------
+# Generates plots named: validation_{plot_type}_{qoi}_{detail}.png
 validation:
-  validation_file: null        # null -> the run the engine was validated against
-  t_start: null                # skip time steps before this in metrics; null -> all
-  scatter_t: 100000            # time for the scatter plot; null -> last time step
-  dist_z: null                 # depths for the distribution plot; null -> all trained depths
-  dist_t: null                 # times for the distribution plot; null -> profile_t, then 4 spread out
-  profile_t: null              # time for the depth-profile plot; null -> last time step
-  gif: {n_interp: 10, fps: 8}  # depth-profile animation: frames blended per step, playback speed
+  enabled: true
+  validation_file: null       # null -> auto-detect from engine manifest receipt
+  save_metrics: true
+
+  what_to_plot:
+    - scatter
+    - timeseries
+    - timeseries_grid
+    - distribution

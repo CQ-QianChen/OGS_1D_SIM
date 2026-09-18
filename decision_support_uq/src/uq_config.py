@@ -43,11 +43,19 @@ class UQConfig:
             raw = yaml.safe_load(f) or {}
         return cls(name=p.stem, path=p, raw=raw)
 
-    def apply_overrides(self, uq=None, validation=None):
-        """Override uq:/validation: keys with CLI values. None values are
-        skipped. Only changes the config in memory, not the yaml file."""
-        for key, overrides in (("uq", uq), ("validation", validation)):
-            given = {k: v for k, v in (overrides or {}).items() if v is not None}
+    def apply_overrides(self, uq=None, validation=None, forward_uq=None, general=None):
+        """Override uq:/validation:/forward_uq:/general: keys with CLI values.
+        None values are skipped. Only changes the config in memory, not the yaml file."""
+        mapping = {
+            "general": general,
+            "forward_uq": forward_uq or uq,
+            "uq": uq or forward_uq,
+            "validation": validation,
+        }
+        for key, overrides in mapping.items():
+            if overrides is None:
+                continue
+            given = {k: v for k, v in overrides.items() if v is not None}
             if not given:
                 continue
             node = self.raw.get(key) or {}
@@ -65,7 +73,10 @@ class UQConfig:
                 "--case and --engine must be given together. "
                 "Run `python list_engines.py` to see the available pairs."
             )
-        from list_engines import resolve
+        try:
+            from list_engines import resolve
+        except ImportError:
+            from decision_support_uq.list_engines import resolve
         path, case_name = resolve(case_no, engine_no)
         self.raw["surrogate_file"] = str(path)
         self._selected_by_number = f"case {case_no} ({case_name}) engine v{engine_no}"
@@ -88,23 +99,83 @@ class UQConfig:
         p = Path(value)
         return p if p.is_absolute() else (BOX_DIR / p).resolve()
 
-    # ---- uq: block ---------------------------------------------------------- #
+    # ---- general: block (single point of truth) ----------------------------- #
     @property
-    def uq(self):
-        return self.raw.get("uq") or {}
+    def general(self):
+        return self.raw.get("general") or {}
+
+    @property
+    def z_interest(self):
+        return self.general.get("z_interest")
+
+    @property
+    def t_interest(self):
+        return self.general.get("t_interest")
+
+    @property
+    def threshold(self):
+        val = self.general.get("threshold")
+        return float(val) if val is not None else None
+
+    @property
+    def t_start(self):
+        if "t_start" in self.general:
+            return self.general.get("t_start")
+        return self.validation.get("t_start")
+
+    @property
+    def qoi_unit(self):
+        return self.general.get("qoi_unit")
+
+    # ---- forward_uq: block (predictive UQ) ---------------------------------- #
+    @property
+    def is_legacy(self):
+        return "forward_uq" not in self.raw and "general" not in self.raw
+
+    @property
+    def forward_uq(self):
+        return self.raw.get("forward_uq") or self.raw.get("uq") or {}
+
+    @property
+    def forward_uq_enabled(self):
+        if not self.is_legacy:
+            return bool(self.forward_uq.get("enabled", True))
+        # Legacy: forward UQ only if no validation file is given
+        return self.validation_file is None
+
+    @property
+    def forward_uq_what_to_plot(self):
+        if not self.is_legacy:
+            return self.forward_uq.get("what_to_plot", [])
+        if self.forward_uq_enabled:
+            return self.raw.get("uq", {}).get("what_to_plot", [])
+        return []
 
     @property
     def n_samples(self):
-        return int(self.uq.get("n_samples", 10000))
+        return int(self.forward_uq.get("n_samples", 10000))
 
     @property
     def sample_path(self):
-        return self._resolved_or_none(self.uq.get("sample_path"))
+        return self._resolved_or_none(self.forward_uq.get("sample_path"))
+
+    @property
+    def sobol_opts(self):
+        return self.forward_uq.get("sobol") or {}
+
+    @property
+    def gif(self):
+        return self.forward_uq.get("gif") or self.validation.get("gif") or {"enabled": False, "n_interp": 10, "fps": 8}
+
+    # Backward compatibility for legacy uq: block
+    @property
+    def uq(self):
+        return self.forward_uq
 
     @property
     def what_to_plot(self):
-        """List of plot names, or 'all'."""
-        return self.uq.get("what_to_plot", "all")
+        """Legacy access to what_to_plot."""
+        return self.forward_uq.get("what_to_plot", "all")
 
     # ---- validation: block --------------------------------------------------- #
     @property
@@ -112,32 +183,44 @@ class UQConfig:
         return self.raw.get("validation") or {}
 
     @property
+    def validation_enabled(self):
+        if not self.is_legacy:
+            return bool(self.validation.get("enabled", True))
+        # Legacy: validation enabled if validation_file is provided
+        return self.validation_file is not None
+
+    @property
     def validation_file(self):
         return self._resolved_or_none(self.validation.get("validation_file"))
 
     @property
-    def t_start(self):
-        return self.validation.get("t_start")
+    def save_metrics(self):
+        return bool(self.validation.get("save_metrics", True))
 
     @property
+    def validation_what_to_plot(self):
+        if not self.is_legacy:
+            return self.validation.get("what_to_plot", [])
+        if self.validation_enabled:
+            return self.raw.get("uq", {}).get("what_to_plot", [])
+        return []
+
+    # Legacy per-plot properties (fallback to general z_interest / t_interest)
+    @property
     def scatter_t(self):
-        return self.validation.get("scatter_t")
+        return self.validation.get("scatter_t", self.t_interest)
 
     @property
     def dist_z(self):
-        return self.validation.get("dist_z")
+        return self.validation.get("dist_z", self.z_interest)
 
     @property
     def dist_t(self):
-        return self.validation.get("dist_t")
+        return self.validation.get("dist_t", self.t_interest)
 
     @property
     def profile_t(self):
-        return self.validation.get("profile_t")
-
-    @property
-    def gif(self):
-        return self.validation.get("gif") or {"n_interp": 10, "fps": 8}
+        return self.validation.get("profile_t", self.t_interest)
 
     # ---- summary ------------------------------------------------------------- #
     def describe(self):
@@ -146,8 +229,22 @@ class UQConfig:
             f"Surrogate  : {self.surrogate_file}"
             + (f"   <- {self._selected_by_number}"
                if self._selected_by_number else ""),
-            f"Validation : {self.validation_file or '(none - forward_uq will be used)'}",
-            f"UQ samples : {self.n_samples}  (sample_path={self.sample_path or 'generate'})",
-            f"Plotting   : {self.what_to_plot}",
         ]
+        if self.z_interest is not None:
+            lines.append(f"Depth scope: {self.z_interest}")
+        if self.t_interest is not None:
+            lines.append(f"Time scope : {self.t_interest}")
+        if self.threshold is not None:
+            lines.append(f"Threshold  : {self.threshold}")
+        if self.forward_uq_enabled:
+            plots_fwd = self.forward_uq_what_to_plot
+            lines.append(f"Forward UQ : enabled ({self.n_samples} samples) -> plots: {plots_fwd}")
+        else:
+            lines.append("Forward UQ : disabled")
+        if self.validation_enabled:
+            plots_val = self.validation_what_to_plot
+            val_file = self.validation_file.name if self.validation_file else "(auto-manifest)"
+            lines.append(f"Validation : enabled ({val_file}) -> plots: {plots_val}")
+        else:
+            lines.append("Validation : disabled")
         return "\n".join(lines)
