@@ -438,87 +438,158 @@ class Experiment:
     def output_qoi(self):
         return self.surrogate.get("output_qoi", "I-129")
 
-    @property
-    def z_interest(self):
-        """Depths to train at: numbers (-522.51) or boundary names
-        ('Host_rock_bottom'). Names are converted to depths, except for sampled
-        geometry, where data_io resolves them per sample.
+    def _normalize_interval(self, val1, val2):
+        """Normalize an interval [val1, val2] to (top, bottom) with top >= bottom."""
+        if val1 is None and val2 is None:
+            return (None, None)
 
-        Don't use the source depth: it is fixed and cannot be fitted.
-        """
+        if val1 is not None and not self.has_sampled_geometry:
+            from .geometry import resolve_depth
+            try:
+                val1 = float(resolve_depth(val1, self.case_dir))
+            except Exception:
+                try:
+                    val1 = float(val1)
+                except (ValueError, TypeError):
+                    pass
+        elif val1 is not None:
+            try:
+                val1 = float(val1)
+            except (ValueError, TypeError):
+                pass
+
+        if val2 is not None and not self.has_sampled_geometry:
+            from .geometry import resolve_depth
+            try:
+                val2 = float(resolve_depth(val2, self.case_dir))
+            except Exception:
+                try:
+                    val2 = float(val2)
+                except (ValueError, TypeError):
+                    pass
+        elif val2 is not None:
+            try:
+                val2 = float(val2)
+            except (ValueError, TypeError):
+                pass
+
+        if val1 is not None and val2 is not None:
+            try:
+                f1, f2 = float(val1), float(val2)
+                return (max(f1, f2), min(f1, f2))
+            except (ValueError, TypeError):
+                return (val1, val2)
+
+        return (val1, val2)
+
+    def _parse_z_config(self):
+        """Parse surrogate.z_interest into (discrete_depths_or_names, list_of_ranges)."""
         z = self.surrogate.get("z_interest")
         if z is None:
             raise KeyError(f"Experiment '{self.name}' requires surrogate.z_interest")
 
-        # single value -> list (a string would otherwise be split into letters)
-        if isinstance(z, (int, float, str)):
+        if isinstance(z, str) and z.strip().lower() in ("all", "whole_column"):
+            return [], [(None, None)]
+
+        if isinstance(z, (int, float)):
+            return [float(z)], []
+
+        if isinstance(z, dict):
+            r = z.get("range")
+            if r is None:
+                raise KeyError(
+                    f"Experiment '{self.name}': mapping z_interest requires 'range: [top, bottom]'"
+                )
+            top, bottom = (list(r) + [None, None])[:2]
+            return [], [self._normalize_interval(top, bottom)]
+
+        if isinstance(z, str):
             z = [z]
 
-        # range form {range: [top, bottom], min_variance: x}: data_io picks the nodes
-        if isinstance(z, dict):
-            return None
-
-        if self.has_sampled_geometry:
-            out = []
-            for v in z:
-                try:
-                    float(v)
-                except (ValueError, TypeError):
-                    out.append(v)
-                    continue
-                raise ValueError(
-                    f"z_interest '{v}' is a plain depth, but case '{self.case}' "
-                    f"samples its own geometry (has_sampled_geometry=True) - a "
-                    f"fixed depth is not one physical location across samples "
-                    f"here. Use boundary NAMES (e.g. 'Host_rock_top') instead."
-                )
-            return out
-
+        discrete = []
+        ranges = []
         interfaces = None
-        out = []
-        for v in z:
+
+        for item in z:
+            if item is None:
+                continue
+
+            if isinstance(item, dict):
+                r = item.get("range") or item.get("interval")
+                if r is not None:
+                    top, bottom = (list(r) + [None, None])[:2]
+                    ranges.append(self._normalize_interval(top, bottom))
+                continue
+
+            if isinstance(item, (list, tuple)):
+                top, bottom = (list(item) + [None, None])[:2]
+                ranges.append(self._normalize_interval(top, bottom))
+                continue
+
+            if isinstance(item, str) and item.strip().lower() in ("all", "whole_column"):
+                ranges.append((None, None))
+                continue
+
             try:
-                out.append(float(v))
+                discrete.append(float(item))
                 continue
             except (ValueError, TypeError):
                 pass
-            # a name: look it up in the case geometry (also handles '<Layer>_top')
+
+            if self.has_sampled_geometry:
+                discrete.append(str(item))
+                continue
+
             if interfaces is None:
                 from .geometry import read_interfaces
                 interfaces = read_interfaces(self.case_dir)
             from .geometry import resolve_depth
             try:
-                out.append(float(resolve_depth(v, self.case_dir, interfaces)))
+                discrete.append(float(resolve_depth(item, self.case_dir, interfaces)))
             except KeyError as exc:
                 raise KeyError(
-                    f"z_interest '{v}' is not a boundary of case '{self.case}'. {exc}"
+                    f"z_interest '{item}' is not a boundary of case '{self.case}'. {exc}"
                 ) from None
-        return out
+
+        return discrete, ranges
+
+    @property
+    def z_discrete(self):
+        """List of discrete depths or boundary names requested."""
+        discrete, _ = self._parse_z_config()
+        return discrete
 
     @property
     def z_range(self):
-        """(top, bottom) when z_interest is a range, else None. null = no limit."""
-        z = self.surrogate.get("z_interest")
-        if not isinstance(z, dict):
-            return None
-        r = z.get("range")
-        if r is None:
-            raise KeyError(
-                f"Experiment '{self.name}': z_interest given as a mapping must "
-                f"contain 'range: [top, bottom]'."
-            )
-        top, bottom = (list(r) + [None, None])[:2]
-        return (None if top is None else float(top),
-                None if bottom is None else float(bottom))
+        """Depth interval(s) to train on: list of (top, bottom) tuples, or None."""
+        _, ranges = self._parse_z_config()
+        return ranges if ranges else None
+
+    @property
+    def z_ranges(self):
+        """List of (top, bottom) depth intervals requested."""
+        _, ranges = self._parse_z_config()
+        return ranges
+
+    @property
+    def z_interest(self):
+        """Depths to train at: numbers or boundary names.
+        Returns list of discrete depths/names, or None if only range(s) were specified.
+        """
+        discrete, ranges = self._parse_z_config()
+        return discrete if discrete else None
 
     @property
     def z_min_variance(self):
-        """Range mode: drop depths that vary less than this (they cannot be fitted)."""
-        z = self.surrogate.get("z_interest")
-        if not isinstance(z, dict):
-            return None
-        v = z.get("min_variance", 1e-30)
-        return None if v is None else float(v)
+        """Drop depths that vary less than this across samples. Default: 1e-30."""
+        v = self.surrogate.get("z_min_variance")
+        if v is None:
+            v = self.surrogate.get("min_variance")
+        if v is None and isinstance(self.surrogate.get("z_interest"), dict):
+            v = self.surrogate["z_interest"].get("min_variance")
+        if v is None:
+            v = 1e-30
+        return float(v)
 
     @property
     def qoi_floor(self):
@@ -1009,13 +1080,19 @@ class Experiment:
         except Exception:
             engine_rel = self.engine_path
         status = "exists" if self.engine_path.exists() else "not trained yet"
+        if self.z_discrete and self.z_range:
+            depth_desc = f"discrete {self.z_discrete}, range {self.z_range} (min_var {self.z_min_variance:g})"
+        elif self.z_range:
+            depth_desc = f"range {self.z_range} (min_var {self.z_min_variance:g})"
+        elif self.z_discrete:
+            depth_desc = f"{self.z_discrete}"
+        else:
+            depth_desc = "(none)"
         lines += [
             f"Surrogate  : {self.run_name}",
             f"Type       : {self.surrogate_type}",
             f"QoI        : {self.output_qoi} (qoi_floor={self.qoi_floor:g})",
             f"Engine     -> {engine_rel}  ({status})",
-            (f"Depths     : {self.z_interest}" if self.z_interest is not None
-             else f"Depths     : range {list(self.z_range)}, "
-                  f"min_variance {self.z_min_variance:g}"),
+            f"Depths     : {depth_desc}",
         ]
         return "\n".join(lines)

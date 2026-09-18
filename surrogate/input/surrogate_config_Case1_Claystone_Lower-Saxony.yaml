@@ -30,14 +30,12 @@ surrogate:
   t_interest: 1000000                # null -> all time steps
   transform: null                    # output transform: null | div_by_max | standardize | minmax
 
-  # Depths to train on: an explicit list of numeric z values / boundary names,
-  # or a range, which trains on EVERY mesh node inside the window.
+  # Depths to train on:
+  # - Intervals: [top, bottom] or [boundary_top, boundary_bottom] (trains on all mesh nodes in window)
+  # - Discrete points: numeric depths (e.g. -150.0) or boundary names (e.g. Host_rock_top)
+  # - Whole column: "all" or [null, null]
   z_interest:
-    range: [null, null]              # whole column ([-420, -522] = host rock only)
-    min_variance: 1.0e-30            # skip nodes that do not vary (cannot be fitted)
-
-    #- Host_rock_top                 # upper boundary of the host rock
-    #- Host_rock_bottom              # lower boundary of the host rock
+    - [null, null]                   # whole column (or e.g. [Host_rock_top, Host_rock_bottom])
 
   # ---- 2. Polynomial Chaos Expansion (PCE) Options -------------------------
   # Used when type: pce (and for the PCE component of type: pce_gpe)

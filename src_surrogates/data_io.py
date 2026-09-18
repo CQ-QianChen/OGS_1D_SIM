@@ -169,13 +169,18 @@ def resolve_boundary_z(z_name, sample_geometry):
 
     sample_geometry: {interface_name: depth} of this sample, from its
     geometry_rock_interface_* columns. '<Layer>_top' falls back to the next
-    interface above.
+    interface above. If z_name is numeric, it is returned directly as float.
     """
+    try:
+        return float(z_name)
+    except (ValueError, TypeError):
+        pass
+
     if z_name in sample_geometry:
         return float(sample_geometry[z_name])
 
-    if z_name.endswith("_top"):
-        layer_name = z_name[: -len("_top")]
+    if str(z_name).endswith("_top"):
+        layer_name = str(z_name)[: -len("_top")]
         # top of a layer = next interface above its bottom
         bottom_name = f"{layer_name}_bottom"
         if bottom_name in sample_geometry:
@@ -197,21 +202,14 @@ def read_response_moving_boundary(h5file, output_qoi, z_interest, param_names, X
 
     Every sample has its own mesh, so one fixed depth is in different layers
     for different samples. For each sample, interpolate its z -> value curve
-    at each time step and read it at that sample's own boundary depth.
+    at each time step and read it at that sample's own boundary depth, or at
+    a fixed numeric depth (e.g. -150.0).
 
-    z_interest: boundary names only (e.g. 'Host_rock_top').
+    z_interest: boundary names (e.g. 'Host_rock_top') or numeric depths (e.g. -150.0).
     param_names, X: from read_design(), used to get each sample's geometry.
-    Returns (y, t_values) like read_response(), keyed by boundary name.
+    Returns (y, t_values) like read_response(), keyed by boundary name or depth string.
     """
     from scipy.interpolate import interp1d
-
-    for z in z_interest:
-        if not isinstance(z, str):
-            raise ValueError(
-                f"read_response_moving_boundary requires boundary NAMES, "
-                f"not numeric depths (geometry is sampled - a fixed depth "
-                f"is not one physical location across samples). Got: {z!r}"
-            )
 
     results = h5file[RESPONSE_KEY]
     if output_qoi not in results:
@@ -283,47 +281,83 @@ def read_response_moving_boundary(h5file, output_qoi, z_interest, param_names, X
 # load_and_extract_data
 # --------------------------------------------------------------------------- #
 
-def _filter_depths(y, z_range, z_min_variance, path):
-    """Keep depths inside z_range that vary more than z_min_variance."""
+def _filter_depths(y, z_range, z_min_variance, path, discrete_depths=None):
+    """Keep depths inside any interval in z_range, plus any discrete_depths, that vary more than z_min_variance."""
     keys = list(y)
-    if z_range is not None:
-        top, bottom = z_range
-        kept = []
-        for k in keys:
-            try:
-                z = float(k)
-            except (TypeError, ValueError):
-                kept.append(k)      # a name, no range check
-                continue
-            if top is not None and z > top:
-                continue
-            if bottom is not None and z < bottom:
-                continue
-            kept.append(k)
-        keys = kept
-        if not keys:
-            raise ValueError(
-                f"No depth nodes fall inside z_interest.range {list(z_range)} "
-                f"in {path.name}. Check the bounds - they are negative depths, "
-                f"top first (e.g. [-400.01, -522.51])."
-            )
+    ranges = []
+    if z_range:
+        if isinstance(z_range, (list, tuple)) and len(z_range) > 0 and isinstance(z_range[0], (list, tuple)):
+            ranges = list(z_range)
+        else:
+            ranges = [z_range]
 
+    if not ranges and not discrete_depths:
+        return y
+
+    kept = set()
+    numeric_keys = []
+    numeric_depths = []
+    for k in keys:
+        try:
+            val = float(k)
+            numeric_keys.append(k)
+            numeric_depths.append(val)
+        except (TypeError, ValueError):
+            kept.add(k)
+
+    # 1. Check intervals
+    if ranges:
+        for r in ranges:
+            if r is None:
+                continue
+            top, bottom = r
+            for k, z in zip(numeric_keys, numeric_depths):
+                if (top is None or z <= top) and (bottom is None or z >= bottom):
+                    kept.add(k)
+
+    # 2. Check discrete depths
+    if discrete_depths and numeric_depths:
+        depths_arr = np.array(numeric_depths)
+        for zv in discrete_depths:
+            try:
+                target = float(zv)
+                idx = int(np.argmin(np.abs(depths_arr - target)))
+                kept.add(numeric_keys[idx])
+            except (TypeError, ValueError):
+                if str(zv) in y:
+                    kept.add(str(zv))
+
+    if not kept:
+        raise ValueError(
+            f"No depth nodes fall inside requested ranges {ranges} or discrete depths {discrete_depths} "
+            f"in {path.name}."
+        )
+
+    # 3. Variance check
     if z_min_variance is not None:
-        varying = [k for k in keys if np.asarray(y[k]).var(axis=0).max() > z_min_variance]
-        dropped = len(keys) - len(varying)
+        varying = [k for k in kept if np.asarray(y[k]).var(axis=0).max() > z_min_variance]
+        dropped = len(kept) - len(varying)
         if not varying:
             raise ValueError(
-                f"Every depth in z_interest.range varies less than "
+                f"Every depth selected in {path.name} varies less than "
                 f"min_variance={z_min_variance:g}, so none can be fitted. "
                 f"Lower min_variance, widen the range, or pick a later "
-                f"t_interest - the plume may not have arrived yet."
+                f"t_interest."
             )
         if dropped:
-            print(f"  z_interest range: kept {len(varying)} depths, "
+            print(f"  z_interest: kept {len(varying)} depths, "
                   f"dropped {dropped} with variance <= {z_min_variance:g}")
-        keys = varying
+        kept = varying
 
-    return {k: y[k] for k in keys}
+    # Sort descending (surface to deep)
+    def _sort_k(k):
+        try:
+            return (0, -float(k))
+        except (TypeError, ValueError):
+            return (1, str(k))
+
+    sorted_keys = sorted(kept, key=_sort_k)
+    return {k: y[k] for k in sorted_keys}
 
 
 def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=None,
@@ -338,7 +372,7 @@ def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=Non
             applies to absolute values |y| < qoi_floor to preserve negative fluxes.
             If None, defaults to 1e-20 for flux QoIs and 1e-12 for concentration QoIs.
             Non-zero flux outputs are converted to mol/(m²·year).
-        z_range: (top, bottom) depth window when z_interest is None; None = no limit.
+        z_range: (top, bottom) depth window, or list of intervals [(top, bottom), ...]; None = no limit.
         z_min_variance: drop depths that vary less than this.
         keep_keys: exact depths to keep for validation.
 
@@ -353,9 +387,26 @@ def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=Non
     if not path.exists():
         raise FileNotFoundError(f"Data file not found: {path}")
 
-    # names instead of numbers means sampled geometry: resolve per sample
+    # Normalize z_range: can be a single (top, bottom) or a list of intervals [(top, bottom), ...]
+    norm_ranges = []
+    if z_range is not None:
+        if isinstance(z_range, (list, tuple)) and len(z_range) > 0 and isinstance(z_range[0], (list, tuple)):
+            norm_ranges = list(z_range)
+        else:
+            norm_ranges = [z_range]
+
     z_list = list(np.atleast_1d(z_interest)) if z_interest is not None else []
-    is_moving_boundary = bool(z_list) and all(isinstance(v, str) for v in z_list)
+
+    def _is_numeric(val):
+        try:
+            float(val)
+            return True
+        except (ValueError, TypeError):
+            return False
+
+    has_geom_params = any(str(p).startswith("geometry_rock_interface_") for p in (param_names or []))
+    has_boundary_names = any(isinstance(v, str) and not _is_numeric(v) for v in z_list)
+    is_moving_boundary = has_geom_params or has_boundary_names
 
     print(f"Loading samples from: {path}")
     with h5py.File(path, "r") as f:
@@ -364,12 +415,15 @@ def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=Non
             y, t_values = None, None
         elif is_moving_boundary:
             y, t_values = read_response_moving_boundary(
-                f, output_qoi, z_interest, param_names, X,
+                f, output_qoi, z_list, param_names, X,
                 t_interest=t_interest, flux_component=flux_component
             )
         else:
+            # If ranges are requested, read all nodes so _filter_depths can slice them.
+            # If discrete only, read nearest nodes directly.
+            target_z = None if norm_ranges else z_interest
             y, t_values = read_response(
-                f, output_qoi, z_interest, t_interest, flux_component=flux_component
+                f, output_qoi, target_z, t_interest, flux_component=flux_component
             )
 
     if y is not None:
@@ -404,8 +458,9 @@ def load_and_extract_data(file_path, output_qoi, z_interest=None, t_interest=Non
                     f"{missing[:5]}{'...' if len(missing) > 5 else ''}"
                 )
             y = {k: y[k] for k in keep_keys}
-        elif z_range is not None or z_min_variance is not None:
-            y = _filter_depths(y, z_range, z_min_variance, path)
+        elif not is_moving_boundary and (norm_ranges or (z_min_variance is not None and target_z is None)):
+            discrete = z_list if norm_ranges else None
+            y = _filter_depths(y, norm_ranges, z_min_variance, path, discrete_depths=discrete)
 
         if transform_config is not None:
             from .scaling import scale_data

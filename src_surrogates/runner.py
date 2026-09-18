@@ -153,7 +153,7 @@ def train_surrogate(
     verbose=True,
     transform=None,
     qoi_floor=None,      # numerical noise floor threshold
-    z_range=None,        # (top, bottom) depth window
+    z_range=None,        # (top, bottom) depth window or list of intervals
     z_min_variance=None, # drop depths that do not vary across samples
     engine_path=None,    # where to save engine.pkl (Experiment.engine_path)
 ):
@@ -190,7 +190,7 @@ def train_surrogate(
     X_train, train_output_at_x, _, t_values_array = load_and_extract_data(
         training_path, output_qoi, z_interest, t_interest,
         param_names=param_names, qoi_floor=qoi_floor,
-        z_range=z_range, z_min_variance=z_min_variance
+        z_range=z_range, z_min_variance=z_min_variance,
     )
 
    
@@ -212,7 +212,8 @@ def train_surrogate(
                 validation_path, output_qoi, z_interest, t_interest,
                 param_names=param_names, qoi_floor=qoi_floor,
                 keep_keys=(list(train_output_at_x)
-                           if train_output_at_x is not None else None)
+                           if train_output_at_x is not None else None),
+                z_range=z_range, z_min_variance=z_min_variance,
             )
             if valid_y is not None and scaling_config is not None:
                 valid_y = scale_data(valid_y, scaling_config)

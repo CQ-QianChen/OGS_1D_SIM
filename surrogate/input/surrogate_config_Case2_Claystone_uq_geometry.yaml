@@ -30,10 +30,11 @@ surrogate:
   t_interest: null                   # null -> all time steps
   transform: null                    # output transform: null | div_by_max | standardize | minmax
 
-  # Depths to train on: specific numeric z values (e.g. -400.0) or rock layer boundaries
+  # Depths to train on: rock layer boundaries (moving per sample) and/or fixed numeric depths (e.g. -460.0)
   z_interest:
-    - Host_rock_top                  # the upper boundary of the host rock
-    - Host_rock_bottom               # the lower boundary of the host rock
+    - Host_rock_top                  # upper boundary of the host rock (moving)
+    - Host_rock_bottom               # lower boundary of the host rock (moving)
+    # - -460.0                       # specific fixed depth in moving mesh
 
   # ---- 2. Polynomial Chaos Expansion (PCE) Options -------------------------
   # Used when type: pce (and for the PCE component of type: pce_gpe)
