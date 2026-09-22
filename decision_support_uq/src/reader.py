@@ -518,19 +518,21 @@ class SurrogateReader:
     #  Forward UQ (no validation data needed)                             #
     # ------------------------------------------------------------------ #
 
-    def forward_uq(self, n=10000):
+    def forward_uq(self, n=10000, preserve_validation=False):
         """Draw n samples from the prior and evaluate the surrogate on them.
 
         For when there is no validation set. Scatter and distribution plots need
         OGS data, so they are skipped afterwards.
         """
-        print("No validation data provided — scatter and distribution plots will be skipped.")
+        if not preserve_validation or self.valid_y is None:
+            print("No validation data provided — scatter and distribution plots will be skipped.")
         print(f"Running forward UQ: generating {n} prior samples from the prior and evaluating the surrogate...")
         X_sample = self.engine.exp_design.generate_samples(n_samples=n)
         self.y_pred, self.y_std = self.evaluate(X_sample)
         self.X_val   = X_sample
-        self.valid_y = None
-        self.metrics = None
+        if not preserve_validation:
+            self.valid_y = None
+            self.metrics = None
         print("Forward UQ complete. Available plots: timeseries, Sobol heatmap, surrogate uncertainty.")
 
     # ------------------------------------------------------------------ #
@@ -649,7 +651,7 @@ class SurrogateReader:
         d = self._resolve_output_dir(output_dir)
 
         # one PNG per time
-        times = t if isinstance(t, (list, tuple)) else [t]
+        times = [float(x) for x in t] if isinstance(t, (list, tuple)) else ([float(t)] if t is not None else [None])
         z_len = len(z) if isinstance(z, (list, tuple)) else 1
         self._check_plot_volume("scatter", len(times) * z_len)
         saved = []
@@ -718,18 +720,19 @@ class SurrogateReader:
                                       base_config=self.base_config),
             show=show)
 
-    def plot_sobol_ranking(self, output_dir=None, mode="sensitivity", min_sensitivity=0.01, show=None):
+    def plot_sobol_ranking(self, output_dir=None, mode="sensitivity", min_sensitivity=0.01, show=None, ax=None):
         """Global parameter sensitivity ranking horizontal bar chart."""
         self._check_plots_available()
         from src_surrogates.bayesvalidrox import Sobol
         print("Computing Sobol ranking indices...")
         sobol   = Sobol(self.engine)
         indices = sobol.calc_indices(plot_type='line', save=False, plot=False)
-        d = self._resolve_output_dir(output_dir)
-        return self._emit(
-            _plots.plot_sobol_ranking(indices, self.output_qoi, self.n_train, d,
-                                      mode=mode, min_sensitivity=min_sensitivity),
-            show=show)
+        d = self._resolve_output_dir(output_dir) if ax is None else None
+        res = _plots.plot_sobol_ranking(indices, self.output_qoi, self.n_train, d,
+                                        mode=mode, min_sensitivity=min_sensitivity, ax=ax)
+        if ax is not None:
+            return res
+        return self._emit(res, show=show)
 
     def plot_distribution(self, z=None, t=None, output_dir=None, mode=None, show=None):
         """Histograms of OGS vs surrogate (rows = depths, columns = times).
@@ -761,7 +764,7 @@ class SurrogateReader:
             qoi_unit=self.qoi_unit, mode=mode, base_config=self.base_config
         )], show=show)
 
-    def plot_depth_profile(self, t=None, z_interest=None, output_dir=None, mode=None, show=None):
+    def plot_depth_profile(self, t=None, z_interest=None, output_dir=None, mode=None, show=None, ax=None):
         """Concentration vs depth at fixed times, with OGS bands if available.
 
         t: None = plots.t_interest / plots.profile_t, else the last time step.
@@ -771,21 +774,25 @@ class SurrogateReader:
         self._require_base_config()
         t = t if t is not None else (self.plots.get("t_interest") or self.plots.get("profile_t"))
         z = z_interest if z_interest is not None else self.z_interest
-        d = self._resolve_output_dir(output_dir)
-        t_len = len(t) if isinstance(t, (list, tuple)) else 1
-        self._check_plot_volume("depth_profile", t_len)
-        return self._emit(_plots.plot_depth_profile(
+        d = self._resolve_output_dir(output_dir) if ax is None else None
+        if ax is None:
+            t_len = len(t) if isinstance(t, (list, tuple)) else 1
+            self._check_plot_volume("depth_profile", t_len)
+        res = _plots.plot_depth_profile(
             self.valid_y, self.y_pred, self.t_values,
             self.base_config, z, self.output_qoi, self.n_train, d,
-            t=t, t_start=self.t_start, qoi_unit=self.qoi_unit, mode=mode
-        ), show=show)
+            t=t, t_start=self.t_start, qoi_unit=self.qoi_unit, mode=mode, ax=ax
+        )
+        if ax is not None:
+            return res
+        return self._emit(res, show=show)
 
     def plot_profile(self, *args, **kwargs):
         """Alias for plot_depth_profile."""
         return self.plot_depth_profile(*args, **kwargs)
 
     def plot_depth_profile_gif(self, t=None, z_interest=None, output_dir=None,
-                               n_interp=None, fps=None, show=None):
+                               n_interp=None, fps=None, mode=None, show=None):
         """Animated depth profile (GIF).
 
         t: times to animate, increasing; None = plots.gif.t, else plots.t_interest,
@@ -807,7 +814,7 @@ class SurrogateReader:
             self.valid_y, self.y_pred, self.t_values,
             self.base_config, z, self.output_qoi, self.n_train, d,
             t=t, t_start=self.t_start, qoi_unit=self.qoi_unit,
-            n_interp=n_interp, fps=fps
+            n_interp=n_interp, fps=fps, mode=mode
         ), show=show)
 
     def plot_surrogate_uncertainty(self, x_sample=None, z_interest=None,

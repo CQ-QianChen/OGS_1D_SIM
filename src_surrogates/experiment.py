@@ -621,7 +621,7 @@ class Experiment:
         t = self.surrogate.get("t_interest")
         if t is None:
             return None
-        if isinstance(t, (int, float)):
+        if isinstance(t, (int, float, str)):
             t = [t]
         return [float(v) for v in t]
 

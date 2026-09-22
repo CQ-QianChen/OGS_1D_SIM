@@ -110,7 +110,12 @@ class UQConfig:
 
     @property
     def t_interest(self):
-        return self.general.get("t_interest")
+        val = self.general.get("t_interest")
+        if val is None:
+            return None
+        if isinstance(val, (list, tuple)):
+            return [float(x) for x in val]
+        return float(val)
 
     @property
     def threshold(self):
@@ -208,7 +213,12 @@ class UQConfig:
     # Legacy per-plot properties (fallback to general z_interest / t_interest)
     @property
     def scatter_t(self):
-        return self.validation.get("scatter_t", self.t_interest)
+        val = self.validation.get("scatter_t", self.t_interest)
+        if val is None:
+            return None
+        if isinstance(val, (list, tuple)):
+            return [float(x) for x in val]
+        return float(val)
 
     @property
     def dist_z(self):
@@ -216,11 +226,21 @@ class UQConfig:
 
     @property
     def dist_t(self):
-        return self.validation.get("dist_t", self.t_interest)
+        val = self.validation.get("dist_t", self.t_interest)
+        if val is None:
+            return None
+        if isinstance(val, (list, tuple)):
+            return [float(x) for x in val]
+        return float(val)
 
     @property
     def profile_t(self):
-        return self.validation.get("profile_t", self.t_interest)
+        val = self.validation.get("profile_t", self.t_interest)
+        if val is None:
+            return None
+        if isinstance(val, (list, tuple)):
+            return [float(x) for x in val]
+        return float(val)
 
     # ---- summary ------------------------------------------------------------- #
     def describe(self):

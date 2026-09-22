@@ -139,7 +139,7 @@ def _get_key(z, available_keys=None, base_config=None):
 
 
 def _get_tag(z):
-    """Short string for filenames."""
+    """Get a short clean string for filenames."""
     try:
         return f"{float(z):.1f}"
     except (ValueError, TypeError):
@@ -264,6 +264,7 @@ def plot_scatter(valid_y, y_pred, val_metrics, output_qoi, n_init, output_dir,
     import numpy as _np
 
     if scatter_t is not None and t_values_array is not None:
+        scatter_t = float(scatter_t)
         time_idx = int(_np.argmin(_np.abs(t_values_array - scatter_t)))
         t_actual = t_values_array[time_idx]
         t_label  = f"{t_actual:.6g}"
@@ -343,7 +344,8 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
         p95_surr    = np.percentile(y_pred[key][:, t_mask], 95, axis=0)
 
         # no OGS lines in forward UQ
-        has_reference = valid_y is not None and key in valid_y
+        is_forward = (mode is not None and str(mode).lower() in ("forwarduq", "forward_uq", "predictive"))
+        has_reference = (not is_forward) and (valid_y is not None) and (key in valid_y)
         if has_reference:
             median_ogs = np.median(valid_y[key][:, t_mask], axis=0)
             p05_ogs    = np.percentile(valid_y[key][:, t_mask], 5,  axis=0)
@@ -556,7 +558,8 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
         p05_surr    = np.percentile(y_pred[key][:, t_mask], 5,  axis=0)
         p95_surr    = np.percentile(y_pred[key][:, t_mask], 95, axis=0)
 
-        has_reference = valid_y is not None and key in valid_y
+        is_forward = (mode is not None and str(mode).lower() in ("forwarduq", "forward_uq", "predictive"))
+        has_reference = (not is_forward) and (valid_y is not None) and (key in valid_y)
         handles = []
         labels = []
         if has_reference:
@@ -648,16 +651,15 @@ def _clean_param_name(param: str) -> str:
     return s.replace('_', ' ')
 
 
-def plot_sobol_ranking(indices, output_qoi, n_init, output_dir, mode="forwardUQ", min_sensitivity=0.01):
-    """Single horizontal bar chart ranking parameters by overall Sobol sensitivity."""
-    _reset_rcparams()
+def _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=0.01):
+    """Render Sobol sensitivity ranking bar chart onto the provided ax."""
     params = set()
     for k in indices:
         if isinstance(indices[k], dict) and 'ST' in indices[k]:
             params.update(indices[k]['ST'].keys())
     if not params:
-        print("  plot_sobol_ranking: no Sobol parameters found.")
-        return []
+        ax.text(0.5, 0.5, "No Sobol parameters found", ha="center", va="center")
+        return False
 
     stats = []
     for p in params:
@@ -682,8 +684,8 @@ def plot_sobol_ranking(indices, output_qoi, n_init, output_dir, mode="forwardUQ"
             })
 
     if not stats:
-        print(f"  plot_sobol_ranking: no parameters with sensitivity >= {min_sensitivity}.")
-        return []
+        ax.text(0.5, 0.5, f"No parameters >= {min_sensitivity}", ha="center", va="center")
+        return False
 
     stats.sort(key=lambda d: d['st_mean'])  # ascending for horizontal bar chart
     names = [_clean_param_name(d['param']) for d in stats]
@@ -693,7 +695,6 @@ def plot_sobol_ranking(indices, output_qoi, n_init, output_dir, mode="forwardUQ"
     y_pos = np.arange(len(names))
     height = 0.35
 
-    fig, ax = plt.subplots(figsize=(10, max(5, len(names) * 0.4 + 2)))
     ax.barh(y_pos + height/2, st, height, label='Total effect (ST)', color='#1f77b4', alpha=0.85)
     ax.barh(y_pos - height/2, s1, height, label='First-order (S1)', color='#2ca02c', alpha=0.85)
 
@@ -703,6 +704,29 @@ def plot_sobol_ranking(indices, output_qoi, n_init, output_dir, mode="forwardUQ"
     ax.set_title(f"Global Parameter Sensitivity Ranking — {output_qoi}", fontsize=13)
     ax.legend(loc='lower right', fontsize=10)
     ax.grid(True, alpha=0.3, axis='x')
+    return True
+
+
+def plot_sobol_ranking(indices, output_qoi, n_init, output_dir=None, mode="forwardUQ", min_sensitivity=0.01, ax=None):
+    """Single horizontal bar chart ranking parameters by overall Sobol sensitivity."""
+    _reset_rcparams()
+    if ax is not None:
+        _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=min_sensitivity)
+        return [ax]
+
+    params = set()
+    for k in indices:
+        if isinstance(indices[k], dict) and 'ST' in indices[k]:
+            params.update(indices[k]['ST'].keys())
+    if not params:
+        print("  plot_sobol_ranking: no Sobol parameters found.")
+        return []
+
+    fig, ax = plt.subplots(figsize=(10, max(5, len(params) * 0.4 + 2)))
+    ok = _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=min_sensitivity)
+    if not ok:
+        plt.close(fig)
+        return []
     plt.tight_layout()
 
     prefix_mode = "sensitivity" if mode in ("forwardUQ", "sensitivity", None) else mode
@@ -807,7 +831,8 @@ def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init,
         qoi_unit = "mol/(m²·year)" if "flux" in output_qoi.lower() else "mol/L"
 
     z_list = [z] if not isinstance(z, (list, tuple, np.ndarray)) else list(z)
-    t_list = [t] if not isinstance(t, (list, tuple, np.ndarray)) else list(t)
+    t_raw = t if isinstance(t, (list, tuple, np.ndarray)) else [t]
+    t_list = [float(tv) for tv in t_raw]
 
     n_rows = len(z_list)
     n_cols = len(t_list)
@@ -828,7 +853,8 @@ def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init,
             t_idx    = int(np.argmin(np.abs(t_values_array - t_val)))
             t_actual = t_values_array[t_idx]
             ax = axes[ri][ci]
-            if valid_y is not None and key in valid_y:
+            is_forward = (mode is not None and str(mode).lower() in ("forwarduq", "forward_uq", "predictive"))
+            if not is_forward and valid_y is not None and key in valid_y:
                 ax.hist(valid_y[key][:, t_idx], bins=30, alpha=0.6, color='blue',
                         label='OGS Reference', density=True)
             ax.hist(y_pred[key][:, t_idx], bins=30, alpha=0.6, color='steelblue',
@@ -865,13 +891,14 @@ def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init,
 
 
 def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
-                       output_qoi, n_init, output_dir, t=None,
-                       layers_colors=None, t_start=None, qoi_unit="mol/L", mode=None):
+                       output_qoi, n_init, output_dir=None, t=None,
+                       layers_colors=None, t_start=None, qoi_unit="mol/L", mode=None, ax=None):
     """Concentration vs depth at fixed times, with the layers in the background.
 
     t: time or list of times (one file each); None = last time step.
     t_start is accepted but not used here.
-    Returns the saved file paths.
+    If ax is provided, renders the depth profile at the specified time directly on ax and returns [ax].
+    Returns the saved file paths or [ax].
     """
     _reset_rcparams()
     if qoi_unit is None or (qoi_unit == "mol/L" and "flux" in output_qoi.lower()):
@@ -900,12 +927,26 @@ def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
         print("  plot_depth_profile: none of z_interest found in y_pred — skipping.")
         return []
 
+    if ax is not None:
+        t_val = t_list[0]
+        t_idx = int(np.argmin(np.abs(t_arr - t_val)))
+        t_actual = t_arr[t_idx]
+        stats = _depth_profile_stats(valid_y, y_pred, z_available, t_idx, base_config, mode=mode)
+        x_max = max(stats['p95_surr'].max(),
+                    stats['p95_ogs'].max() if stats['has_reference'] else 0)
+        x_hi = x_max * 1.5 if x_max > 0 else 1.0
+        _draw_depth_profile_frame(
+            ax, stats, base_config, z_available, output_qoi, qoi_unit,
+            t_actual, x_lim=(0, x_hi), layers_colors=layers_colors,
+        )
+        return [ax]
+
     saved = []
     for t_val in t_list:
         t_idx    = int(np.argmin(np.abs(t_arr - t_val)))
         t_actual = t_arr[t_idx]
 
-        stats = _depth_profile_stats(valid_y, y_pred, z_available, t_idx, base_config)
+        stats = _depth_profile_stats(valid_y, y_pred, z_available, t_idx, base_config, mode=mode)
 
         # x-axis 50% past the max
         x_max = max(stats['p95_surr'].max(),
@@ -929,7 +970,7 @@ def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
     return saved
 
 
-def _depth_profile_stats(valid_y, y_pred, z_available, t_idx, base_config):
+def _depth_profile_stats(valid_y, y_pred, z_available, t_idx, base_config, mode=None):
     """Median, 5% and 95% over samples at every depth, for one time index.
     Used by the static plot and the GIF.
     """
@@ -938,15 +979,29 @@ def _depth_profile_stats(valid_y, y_pred, z_available, t_idx, base_config):
     p05_surr    = np.array([np.percentile(y_pred[_get_key(z, y_pred, base_config)][:, t_idx], 5)  for z in z_available])
     p95_surr    = np.array([np.percentile(y_pred[_get_key(z, y_pred, base_config)][:, t_idx], 95) for z in z_available])
 
-    has_reference = valid_y is not None and all(_get_key(z, valid_y, base_config) in valid_y for z in z_available)
-    median_ogs = p05_ogs = p95_ogs = None
+    is_forward = (mode is not None and str(mode).lower() in ("forwarduq", "forward_uq", "predictive"))
+    valid_keys = set(valid_y.keys()) if (valid_y is not None and not is_forward) else set()
+    ref_keys = [_get_key(z, valid_keys, base_config) for z in z_available] if valid_keys else []
+    valid_indices = [i for i, k in enumerate(ref_keys) if k in valid_keys]
+    has_reference = len(valid_indices) > 0
+
+    median_ogs = p05_ogs = p95_ogs = depths_ogs = None
     if has_reference:
-        median_ogs = np.array([np.median(valid_y[_get_key(z, valid_y, base_config)][:, t_idx]) for z in z_available])
-        p05_ogs    = np.array([np.percentile(valid_y[_get_key(z, valid_y, base_config)][:, t_idx], 5)  for z in z_available])
-        p95_ogs    = np.array([np.percentile(valid_y[_get_key(z, valid_y, base_config)][:, t_idx], 95) for z in z_available])
+        depths_ogs = depths[valid_indices]
+        matched_keys = [ref_keys[i] for i in valid_indices]
+
+        # Bound t_idx to the number of time steps in valid_y
+        first_key = matched_keys[0]
+        n_t_val = valid_y[first_key].shape[1] if valid_y[first_key].ndim > 1 else 1
+        t_idx_val = min(t_idx, n_t_val - 1)
+
+        median_ogs = np.array([np.median(valid_y[k][:, t_idx_val]) for k in matched_keys])
+        p05_ogs    = np.array([np.percentile(valid_y[k][:, t_idx_val], 5)  for k in matched_keys])
+        p95_ogs    = np.array([np.percentile(valid_y[k][:, t_idx_val], 95) for k in matched_keys])
 
     return {
         'depths': depths,
+        'depths_ogs': depths_ogs,
         'median_surr': median_surr, 'p05_surr': p05_surr, 'p95_surr': p95_surr,
         'has_reference': has_reference,
         'median_ogs': median_ogs, 'p05_ogs': p05_ogs, 'p95_ogs': p95_ogs,
@@ -989,25 +1044,24 @@ def _draw_depth_profile_frame(ax, stats, base_config, z_available,
                     xycoords=('axes fraction', 'data'),
                     fontsize=8, color='red', va='center', fontstyle='italic')
 
-    # depth marker lines for sampled depths
-    for z in z_available:
-            z_num = _get_numeric_depth(z, base_config)
-            if z_num is not None:
-                ax.axhline(z_num, color='grey', linewidth=0.4, linestyle=':', alpha=0.5)
-
-    # OGS: filled band + median
+    # OGS reference: filled band + median line + confidence bounds (no markers)
     if stats['has_reference']:
-        ax.fill_betweenx(depths, stats['p05_ogs'], stats['p95_ogs'],
-                         color='darkorange', alpha=0.35, zorder=2)
-        ax.plot(stats['median_ogs'], depths,
-                'o-', color='darkorange', lw=2, alpha=0.9,
+        depths_ref = stats.get('depths_ogs')
+        if depths_ref is None:
+            depths_ref = depths
+        ax.fill_betweenx(depths_ref, stats['p05_ogs'], stats['p95_ogs'],
+                         color='darkorange', alpha=0.30, zorder=2)
+        ax.plot(stats['p05_ogs'], depths_ref, color='darkorange', lw=1.0, linestyle=':', alpha=0.7, zorder=3)
+        ax.plot(stats['p95_ogs'], depths_ref, color='darkorange', lw=1.0, linestyle=':', alpha=0.7, zorder=3)
+        ax.plot(stats['median_ogs'], depths_ref,
+                '-', color='darkorange', lw=2.5, alpha=0.9,
                 label='OGS Reference (5%–95%)', zorder=4)
 
-    # surrogate band — purple solid fill + median line
+    # surrogate band — purple solid fill + median dashed line (no markers)
     ax.fill_betweenx(depths, stats['p05_surr'], stats['p95_surr'],
-                     color='purple', alpha=0.30, zorder=2)
+                     color='purple', alpha=0.25, zorder=2)
     ax.plot(stats['median_surr'], depths,
-            's--', color='purple', lw=2, alpha=0.9,
+            '--', dashes=(6, 3), color='purple', lw=2.0, alpha=0.95,
             label='Surrogate Model (5%–95%)', zorder=5)
 
     qoi_type = "Flux" if "flux" in output_qoi.lower() else "Concentration"
@@ -1021,7 +1075,7 @@ def _draw_depth_profile_frame(ax, stats, base_config, z_available,
 def plot_depth_profile_gif(valid_y, y_pred, t_values_array, base_config, z_interest,
                            output_qoi, n_init, output_dir, t=None,
                            layers_colors=None, qoi_unit="mol/L",
-                           n_interp=8, fps=15, t_start=None):
+                           n_interp=8, fps=15, t_start=None, mode=None):
     """Animated depth profile over time (GIF), same style as plot_depth_profile.
 
     t: times to animate, in order; None = all (after t_start).
@@ -1065,7 +1119,7 @@ def plot_depth_profile_gif(valid_y, y_pred, t_values_array, base_config, z_inter
 
     # nearest available time step, then stats
     key_idx   = [int(np.argmin(np.abs(t_arr - tv))) for tv in key_times]
-    key_stats = [_depth_profile_stats(valid_y, y_pred, z_available, ti, base_config) for ti in key_idx]
+    key_stats = [_depth_profile_stats(valid_y, y_pred, z_available, ti, base_config, mode=mode) for ti in key_idx]
     key_tact  = [float(t_arr[ti]) for ti in key_idx]
 
     # one x limit for all frames
@@ -1079,6 +1133,8 @@ def plot_depth_profile_gif(valid_y, y_pred, t_values_array, base_config, z_inter
     # blend each pair of key frames with f in [0, 1)
     def _blend(a, b, f):
         out = {'depths': a['depths'], 'has_reference': a['has_reference'] and b['has_reference']}
+        if 'depths_ogs' in a:
+            out['depths_ogs'] = a['depths_ogs']
         for k in ('median_surr', 'p05_surr', 'p95_surr'):
             out[k] = (1 - f) * a[k] + f * b[k]
         if out['has_reference']:

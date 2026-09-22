@@ -266,11 +266,11 @@ _SECTIONS = [
     ("validation", "Surrogate validation",
      "How closely the surrogate reproduces the OGS model. These need a "
      "validation set: a second model run the surrogate never trained on.",
-     ("scatter", "distribution")),
+     ("validation", "scatter", "distribution")),
     ("uq", "Forward uncertainty quantification",
      "What the surrogate predicts once its inputs are sampled - the spread of "
      "outcomes and which parameters drive them.",
-     ("timeseries_grid", "timeseries", "sobol_ST", "sobol_S1", "sobol",
+     ("forwardUQ", "sensitivity", "timeseries_grid", "timeseries", "sobol_ST", "sobol_S1", "sobol",
       "depth_profile_anim", "depth_profile", "surrogate_uncertainty")),
 ]
 

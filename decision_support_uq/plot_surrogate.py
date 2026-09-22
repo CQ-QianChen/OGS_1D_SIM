@@ -302,28 +302,34 @@ def main():
         print("\nBoth forward UQ and validation are disabled. Nothing to plot.")
         return
 
+    val_file = resolve_validation_file(cfg, reader) if run_val else None
+
     # 1. Forward UQ (predictive uncertainty)
     if run_forward:
         print("\n" + "=" * 60)
         print(f"  Executing Forward UQ ({cfg.n_samples} prior samples)")
         print("=" * 60)
+        if val_file is not None:
+            # Pre-load validation reference so forward UQ profile can display OGS reference
+            reader.load_validation(str(val_file), t_start=cfg.t_start)
+
         if cfg.sample_path is not None and cfg.sample_path.exists():
             import numpy as np
             print(f"Loading pre-drawn samples from: {cfg.sample_path}")
             X_sample = np.load(cfg.sample_path)
             reader.y_pred, reader.y_std = reader.evaluate(X_sample)
             reader.X_val = X_sample
-            reader.valid_y = None
+            if val_file is None:
+                reader.valid_y = None
             reader.metrics = None
         else:
-            reader.forward_uq(n=cfg.n_samples)
+            reader.forward_uq(n=cfg.n_samples, preserve_validation=(val_file is not None))
 
         fwd_plots = what_to_plot or cfg.forward_uq_what_to_plot
         run_forward_uq_plots(reader, cfg, fwd_plots, out_dir)
 
     # 2. Validation (against reference OGS dataset)
     if run_val:
-        val_file = resolve_validation_file(cfg, reader)
         if val_file is None:
             print("\nValidation is enabled, but no valid validation file could be found — skipping validation.")
         else:

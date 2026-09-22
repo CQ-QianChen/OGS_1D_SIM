@@ -193,8 +193,20 @@ def train_surrogate(
         z_range=z_range, z_min_variance=z_min_variance,
     )
 
-   
     if train_output_at_x is not None:
+        # If n_init caps the training samples, check variance on the actual training slice
+        var_thresh = z_min_variance if z_min_variance is not None else 1e-30
+        if n_init is not None and X_train is not None and n_init < X_train.shape[0]:
+            flat_keys = [
+                k for k, v in train_output_at_x.items()
+                if np.asarray(v[:n_init]).var(axis=0).max() <= var_thresh
+            ]
+            if flat_keys:
+                print(f"  z_interest: dropped {len(flat_keys)} depths with variance <= {var_thresh:g} "
+                      f"in the first {n_init} training samples.")
+                for k in flat_keys:
+                    del train_output_at_x[k]
+
         _check_outputs_vary(train_output_at_x)
 
     # Output scaling, if a transform is set
