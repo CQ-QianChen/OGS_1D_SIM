@@ -26,8 +26,8 @@ forward_uq:
     - timeseries_grid
     - sobol_ranking
     - sobol
-    - distribution
-    - surrogate_uncertainty
+    # - distribution
+    # - surrogate_uncertainty
 
   sobol:
     min_sensitivity: 0.01
@@ -43,4 +43,4 @@ validation:
     - scatter
     - timeseries
     - timeseries_grid
-    - distribution
+    # - distribution

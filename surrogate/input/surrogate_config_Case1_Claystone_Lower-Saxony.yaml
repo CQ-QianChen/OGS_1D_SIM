@@ -1,10 +1,9 @@
 # ============================================================================
-# Config for the SURROGATE box - Case 1.
+# Config for the SURROGATE - Case 1.
 #
 # Supported surrogate types:
 #   - pce       : Polynomial Chaos Expansion (aPCE / PCE)
 #   - gpe       : Gaussian Process Regression (Scikit-Learn backend)
-#   - gpe_torch : Gaussian Process Regression (PyTorch backend, falls back to gpe if unavailable)
 #   - pce_gpe   : Hybrid (PCE de-trend + GP residual)
 #
 # Hyperparameters for each family are configured in their respective
@@ -27,7 +26,7 @@ surrogate:
   qoi_floor: 1.0e-12                 # noise floor threshold (values below are zeroed)
   n_init: 500                        # cap on training points used (null -> use ALL points in training_data)
   parallel: true                     # parallelise across output nodes (depths x time steps)
-  t_interest: 1000000                # null -> all time steps
+  t_interest: [1.0e+05, 5.0e+05, 1.0e+06] # null -> all time steps
   transform: null                    # output transform: null | div_by_max | standardize | minmax
 
   # Depths to train on:
@@ -43,7 +42,7 @@ surrogate:
     type: aPCE                       # aPCE (arbitrary polynomial chaos) | PCE (classical) [default: aPCE]
     reg_method: FastARDExtended      # Regression solver: FastARDExtended | FastARD | OLS | BRR | ARD | LARS | BCS | VBL | EBL [default: OLS]
     q_norm: 0.5                      # Hyperbolic truncation norm [default: 1.0]
-    degree: [2, 3, 4]                # Polynomial degree(s) to search [default: [1]]
+    degree: [3, 4, 5]                # Polynomial degree(s) to search [default: [1]]
     dim_red_method: no               # Output dimensionality reduction: no | pca [default: no]
     bootstrap_method: fast           # fast | normal [default: fast]
     n_bootstrap_itrs: 1              # Number of bootstrap iterations [default: 1]
