@@ -791,6 +791,35 @@ class SurrogateReader:
         """Alias for plot_depth_profile."""
         return self.plot_depth_profile(*args, **kwargs)
 
+    def plot_profile_evolution(self, t=None, z_interest=None, output_dir=None,
+                               mode=None, scale="linear", sharex=True, show=None):
+        """Multi-timestep depth profiles in a single figure:
+        Stratigraphy column on the left (Panel 1), and clean depth profiles (no background
+        shading) across timesteps on the right.
+
+        t: None = plots.t_interest / plots.profile_t, else all/representative timesteps.
+        scale: 'linear' (default) or 'log' (can be toggled in code).
+        """
+        self._check_plots_available()
+        self._require_prediction()
+        self._require_base_config()
+        t = t if t is not None else (self.plots.get("t_interest") or self.plots.get("profile_t"))
+        z = z_interest if z_interest is not None else self.z_interest
+        d = self._resolve_output_dir(output_dir)
+        return self._emit(_plots.plot_profile_evolution(
+            self.valid_y, self.y_pred, self.t_values,
+            self.base_config, z, self.output_qoi, self.n_train, d,
+            t=t, qoi_unit=self.qoi_unit, mode=mode, scale=scale, sharex=sharex
+        ), show=show)
+
+    def plot_depth_profile_grid(self, *args, **kwargs):
+        """Alias for plot_profile_evolution."""
+        return self.plot_profile_evolution(*args, **kwargs)
+
+    def plot_profile_grid(self, *args, **kwargs):
+        """Alias for plot_profile_evolution."""
+        return self.plot_profile_evolution(*args, **kwargs)
+
     def plot_depth_profile_gif(self, t=None, z_interest=None, output_dir=None,
                                n_interp=None, fps=None, mode=None, show=None):
         """Animated depth profile (GIF).

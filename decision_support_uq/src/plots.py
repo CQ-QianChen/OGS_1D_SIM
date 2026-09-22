@@ -8,6 +8,7 @@ plots.py - Plotting functions for the decision-support box.
     plot_surrogate_uncertainty – surrogate mean ± std for one sample
 """
 
+import re
 from pathlib import Path
 import numpy as np
 import matplotlib
@@ -637,18 +638,73 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
 
 
 def _clean_param_name(param: str) -> str:
-    """Clean parameter name for display by stripping technical prefixes and replacing underscores with spaces."""
+    """Clean parameter name for display.
+
+    For nuclide-related parameters (e.g. nuclide_water_diffusivity_data_Host_rock_I-129),
+    extracts the property type from the folder name (diffusivity, sorption, species, energy)
+    and formats nicely as '{layer} {property}'. Also handles geometry and rock_data prefixes.
+    """
     s = str(param)
+
+    # 1. Nuclide property folders where parameter type is in the folder prefix
+    if s.startswith("nuclide_"):
+        nuclide_prop_map = [
+            ("water_diffusivity", "diffusivity"),
+            ("diffusivity", "diffusivity"),
+            ("sorption", "sorption"),
+            ("species", "species"),
+            ("emitted_energy", "energy"),
+            ("energy", "energy"),
+        ]
+        matched_prop = None
+        remainder = None
+        for keyword, display_prop in nuclide_prop_map:
+            prefix_data = f"nuclide_{keyword}_data_"
+            prefix_nodata = f"nuclide_{keyword}_"
+            if s.startswith(prefix_data):
+                matched_prop = display_prop
+                remainder = s[len(prefix_data):]
+                break
+            elif s.startswith(prefix_nodata):
+                matched_prop = display_prop
+                remainder = s[len(prefix_nodata):]
+                break
+
+        if matched_prop and remainder:
+            parts = remainder.rsplit("_", 1)
+            # If the trailing part looks like a nuclide (e.g. 'I-129', has digits or hyphen)
+            if len(parts) == 2 and any(char.isdigit() for char in parts[1]):
+                layer_part = parts[0]
+            else:
+                layer_part = remainder
+
+            clean_layer = layer_part.replace("_", " ").strip()
+            if matched_prop in clean_layer.lower():
+                return clean_layer
+            else:
+                return f"{clean_layer} {matched_prop}"
+
+    # 2. Standard technical prefixes
     for prefix in [
-        'geometry_rock_interface_',
-        'geometry_',
-        'rock_data_',
-        'nuclide_water_diffusivity_data_',
+        "geometry_rock_interface_",
+        "geometry_units_",
+        "geometry_",
+        "rock_data_",
     ]:
         if s.startswith(prefix):
             s = s[len(prefix):]
             break
-    return s.replace('_', ' ')
+
+    # 3. Fallback backup for unprefixed nuclide strings like 'Host_rock_I-129'
+    if re.search(r"[A-Za-z]+-\d+", s) and not any(
+        kw in s.lower()
+        for kw in ["diffusiv", "porosity", "density", "sorption", "species", "energy"]
+    ):
+        s_clean = re.sub(r"_?[A-Za-z]+-\d+", "", s).replace("_", " ").strip()
+        if s_clean:
+            return f"{s_clean} diffusivity"
+
+    return s.replace("_", " ")
 
 
 def _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=0.01):
@@ -1171,7 +1227,237 @@ def plot_depth_profile_gif(valid_y, y_pred, t_values_array, base_config, z_inter
     plt.close(fig)
     print(f"  plot_depth_profile_gif: saved {path.name} "
           f"({len(frames)} frames @ {fps} fps)")
+
+def plot_profile_evolution(valid_y, y_pred, t_values_array, base_config, z_interest,
+                           output_qoi, n_init, output_dir, t=None, layers_colors=None,
+                           qoi_unit="mol/L", mode=None, scale="linear", sharex=True,
+                           z_min=None, z_max=None, dpi=150):
+    """Multi-timestep depth profiles in a single figure:
+    Stratigraphy column on the left (Panel 1), and clean depth profiles (no background
+    shading) across timesteps on the right.
+
+    scale: 'linear' (default) or 'log' (can be toggled in code).
+    Returns list of saved file paths [path].
+    """
+    _reset_rcparams()
+    if qoi_unit is None or (qoi_unit == "mol/L" and "flux" in output_qoi.lower()):
+        qoi_unit = "mol/(m²·year)" if "flux" in output_qoi.lower() else "mol/L"
+    if layers_colors is None:
+        layers_colors = _colors_for(base_config)
+
+    t_arr = np.asarray(t_values_array)
+    if t is None:
+        if len(t_arr) <= 4:
+            key_times = list(t_arr)
+        else:
+            indices = [0, len(t_arr) // 2, len(t_arr) - 1]
+            key_times = [float(t_arr[i]) for i in indices]
+    elif np.isscalar(t):
+        key_times = [float(t)]
+    else:
+        key_times = [float(v) for v in t]
+
+    if not key_times:
+        print("  plot_profile_evolution: no timesteps specified — skipping.")
+        return []
+
+    # Filter and sort depths
+    z_available = [z for z in z_interest if _get_key(z, y_pred, base_config) in y_pred]
+    z_available = sorted(
+        z_available,
+        key=lambda z: _get_numeric_depth(z, base_config) or 0.0,
+        reverse=True
+    )
+    if not z_available:
+        print("  plot_profile_evolution: none of z_interest found in y_pred — skipping.")
+        return []
+
+    depths_numeric = [_get_numeric_depth(z, base_config) for z in z_available]
+    depths_numeric = [d for d in depths_numeric if d is not None]
+    if depths_numeric:
+        pad = abs(max(depths_numeric) - min(depths_numeric)) * 0.05
+        if z_min is None:
+            z_min = min(depths_numeric) - pad
+        if z_max is None:
+            z_max = max(depths_numeric) + pad
+    else:
+        z_min = z_min if z_min is not None else -1800.0
+        z_max = z_max if z_max is not None else 0.0
+
+    # Nearest available timesteps and stats
+    key_idx = [int(np.argmin(np.abs(t_arr - tv))) for tv in key_times]
+    key_stats = [_depth_profile_stats(valid_y, y_pred, z_available, ti, base_config, mode=mode) for ti in key_idx]
+    key_tact = [float(t_arr[ti]) for ti in key_idx]
+
+    from matplotlib.gridspec import GridSpec
+    from matplotlib.ticker import MaxNLocator, FuncFormatter
+    n_cols = len(key_tact) + 1
+    fig_width = max(3.4 * n_cols + 1.0, 11.0)
+    fig = plt.figure(figsize=(fig_width, 8.5))
+
+    width_ratios = [0.75] + [1.2] * len(key_tact)
+    gs = GridSpec(1, n_cols, figure=fig, width_ratios=width_ratios, wspace=0.20)
+
+    # ── Panel 1: Stratigraphy Column ─────────────────────────────────────────
+    ax_strat = fig.add_subplot(gs[0, 0])
+    units_sorted = sorted(_units_of(base_config).items(), key=lambda x: x[1], reverse=True)
+    unit_names_list = [u[0].replace("_bottom", "").replace("_top", "") for u in units_sorted]
+    unit_z_list = [u[1] for u in units_sorted]
+    source = _source_of(base_config)
+
+    for i in range(len(unit_z_list) - 1):
+        name = unit_names_list[i + 1]
+        color = layers_colors.get(name, 'grey')
+        z_top, z_bot = unit_z_list[i], unit_z_list[i + 1]
+        ax_strat.axhspan(z_bot, z_top, xmin=0.08, xmax=0.92,
+                         color=color, alpha=0.65, edgecolor='black', lw=0.9, zorder=2)
+        if z_bot < z_max and z_top > z_min:
+            z_mid = (max(z_bot, z_min) + min(z_top, z_max)) / 2
+            display_name = name.replace("_", " ")
+            layer_thickness = abs(min(z_top, z_max) - max(z_bot, z_min))
+            font_size = 9 if layer_thickness > 40 else 7.5
+            ax_strat.text(0.5, z_mid, display_name,
+                          ha='center', va='center', fontsize=font_size, fontweight='bold',
+                          color='#111111', alpha=0.9, zorder=4)
+
+    if source and source.get("start_loc") is not None:
+        s_start = source["start_loc"]
+        s_end = source.get("end_loc", s_start)
+        if s_start != s_end:
+            ax_strat.axhspan(min(s_start, s_end), max(s_start, s_end), xmin=0.08, xmax=0.92,
+                             color='red', alpha=0.5, zorder=5, label='Source')
+        else:
+            ax_strat.axhline(s_start, color='red', linestyle='--', lw=2.0, zorder=5, label='Source')
+
+    ax_strat.set_xlim(0, 1)
+    ax_strat.set_xticks([])
+    ax_strat.set_ylabel("Depth [m]", fontsize=11.5, fontweight="bold")
+    ax_strat.set_title("Stratigraphy", fontsize=12.5, fontweight="bold", pad=10)
+    ax_strat.set_ylim(z_min, z_max)
+    ax_strat.tick_params(axis="y", labelsize=11)
+    ax_strat.grid(axis="y", linestyle=":", color="gray", alpha=0.5)
+    for spine in ax_strat.spines.values():
+        spine.set_linewidth(0.8)
+    ax_strat.spines["top"].set_visible(False)
+    ax_strat.spines["bottom"].set_visible(False)
+
+    # ── Panels 2..N: Clean Depth Profiles across Timesteps ───────────────────
+    qoi_type = "Flux" if "flux" in output_qoi.lower() else "Concentration"
+    all_p95 = []
+    prof_axes = []
+
+    for i, (stats, t_val) in enumerate(zip(key_stats, key_tact)):
+        ax = fig.add_subplot(
+            gs[0, i + 1],
+            sharey=ax_strat,
+            sharex=prof_axes[0] if (sharex and prof_axes) else None
+        )
+        prof_axes.append(ax)
+
+        depths = stats['depths']
+        p05 = stats['p05_surr']
+        p95 = stats['p95_surr']
+        median = stats['median_surr']
+        all_p95.append(float(np.nanmax(p95)))
+
+        # Formation boundary guide lines
+        for z_b in unit_z_list:
+            if z_min <= z_b <= z_max:
+                ax.axhline(z_b, color='gray', linestyle='--', linewidth=0.7, alpha=0.45, zorder=1)
+
+        # OGS reference (validation mode)
+        if stats['has_reference']:
+            depths_ref = stats.get('depths_ogs', depths)
+            p05_ref = stats['p05_ogs']
+            p95_ref = stats['p95_ogs']
+            med_ref = stats['median_ogs']
+            all_p95.append(float(np.nanmax(p95_ref)))
+
+            if scale == "log":
+                p05_ref = np.clip(p05_ref, 1e-8, None)
+                p95_ref = np.clip(p95_ref, 1e-8, None)
+                med_ref = np.clip(med_ref, 1e-8, None)
+
+            ax.fill_betweenx(depths_ref, p05_ref, p95_ref,
+                             color='darkorange', alpha=0.30, zorder=2, label='OGS 90% CI (5%–95%)')
+            ax.plot(stats['p05_ogs'], depths_ref, color='darkorange', lw=0.8, linestyle=':', alpha=0.7, zorder=3)
+            ax.plot(stats['p95_ogs'], depths_ref, color='darkorange', lw=0.8, linestyle=':', alpha=0.7, zorder=3)
+            ax.plot(med_ref, depths_ref, '-', color='darkorange', lw=2.2, alpha=0.9,
+                    label='OGS Reference', zorder=4)
+
+        # Surrogate band
+        if scale == "log":
+            floor_val = 1e-8
+            p05_plot = np.clip(p05, floor_val, None)
+            p95_plot = np.clip(p95, floor_val, None)
+            med_plot = np.clip(median, floor_val, None)
+            ax.set_xscale("log")
+        else:
+            p05_plot = p05
+            p95_plot = p95
+            med_plot = median
+
+        ax.fill_betweenx(depths, p05_plot, p95_plot,
+                         color='#8e44ad', alpha=0.25, zorder=2, label='Surrogate 90% CI (5%–95%)')
+        ax.plot(med_plot, depths, '--', dashes=(6, 3), color='#6c3483', lw=2.0, alpha=0.95,
+                label='Surrogate Median', zorder=5)
+
+        # Clean timestep title
+        if t_val >= 1e4:
+            t_str = f"t = {t_val:.1e} yr".replace("e+0", "e").replace("e+", "e").replace(".0e", "e")
+        else:
+            t_str = f"t = {t_val:g} yr"
+        ax.set_title(t_str, fontsize=12.5, fontweight="bold", pad=10)
+        ax.set_xlabel(f"{output_qoi} {qoi_type} ({qoi_unit})", fontsize=11.5, labelpad=8)
+        ax.grid(True, which="both" if scale == "log" else "major", linestyle=":", alpha=0.4, zorder=1)
+        ax.tick_params(labelleft=False)
+        ax.set_ylabel("")
+
+        # Clean x-tick styling and legible font sizes
+        if scale == "log":
+            ax.tick_params(axis='x', labelsize=11, pad=5)
+        else:
+            ax.xaxis.set_major_locator(MaxNLocator(nbins=3, prune=None))
+            def _clean_x_fmt(val, pos):
+                if abs(val) < 1e-12:
+                    return "0"
+                s = f"{val:g}"
+                return s.replace("e-0", "e-").replace("e+", "e")
+            ax.xaxis.set_major_formatter(FuncFormatter(_clean_x_fmt))
+            ax.tick_params(axis='x', labelsize=11.5, pad=5)
+
+        for spine in ax.spines.values():
+            spine.set_linewidth(0.8)
+
+    # Standardize x limits if sharex
+    if sharex and prof_axes:
+        if scale == "log":
+            x_min = 1e-7
+            x_max = max(all_p95) * 2.0 if (all_p95 and max(all_p95) > 0) else 1e-2
+            for ax in prof_axes:
+                ax.set_xlim(x_min, x_max)
+        else:
+            global_max = max(all_p95) if (all_p95 and max(all_p95) > 0) else 1.0
+            max_x = global_max * 1.15
+            for ax in prof_axes:
+                ax.set_xlim(0, max_x)
+
+    # Legend in the last panel
+    prof_axes[-1].legend(loc='lower right', fontsize=9.5, framealpha=0.9)
+
+    plt.tight_layout()
+
+    prefix = f"{mode}_profile_evolution" if mode else "profile_evolution"
+    path = output_dir / f"{prefix}_{output_qoi}.png"
+    plt.savefig(path, dpi=dpi, bbox_inches='tight')
+    plt.close(fig)
+    print(f"  plot_profile_evolution: saved {path.name}")
     return [path]
+
+
+# Aliases
+plot_depth_profile_grid = plot_profile_evolution
+plot_profile_grid = plot_profile_evolution
 
 
 def plot_surrogate_uncertainty(y_mean, y_std, t_values_array, z_interest,
