@@ -15,8 +15,7 @@ general:
   plot_format: ["svg"]
   units:
     target: "1/year"                             # fractional release rate (or mol/(mol·year))
-    area: 1.0e+07                                # 10 km² = 1.0e+07 m²
-    initial_inventory: 1.0e+08                   # 1.0e+08 mol
+    factor: 0.1                                  # conversion factor (Area 10 km² / Inventory 1e8 mol)
 
 # ---- 3. Forward UQ (Predictive Uncertainty Analysis) ------------------------
 # Generates plots named: forwardUQ_{plot_type}_{qoi}_{detail}.png
