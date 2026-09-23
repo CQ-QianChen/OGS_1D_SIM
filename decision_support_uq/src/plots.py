@@ -95,6 +95,22 @@ def _reset_rcparams():
     matplotlib.rcParams['text.usetex'] = False
 
 
+def _save_figure(fig, base_path: Path, formats=('png',), dpi=300) -> list[Path]:
+    """Save a figure in one or more formats (e.g. png, svg, pdf).
+    base_path can include an extension (which will be stripped) or not."""
+    if isinstance(formats, str):
+        formats = [formats]
+    formats = [str(f).lower().lstrip('.') for f in (formats or ['png'])]
+    saved = []
+    base = Path(base_path)
+    base_no_ext = base.parent / base.stem
+    for fmt in formats:
+        p = base_no_ext.with_suffix(f".{fmt}")
+        fig.savefig(p, dpi=dpi, bbox_inches='tight')
+        saved.append(p)
+    return saved
+
+
 def _get_key(z, available_keys=None, base_config=None):
     """Lookup key for z: str(float(z)) for numbers, else the name.
     If available_keys is provided and z is numeric or a boundary name,
@@ -255,7 +271,8 @@ def _get_numeric_depth(z, base_config):
 
 
 def plot_scatter(valid_y, y_pred, val_metrics, output_qoi, n_init, output_dir,
-                 t_values_array=None, scatter_t=None, z_interest=None, mode=None, base_config=None):
+                 t_values_array=None, scatter_t=None, z_interest=None, mode=None, base_config=None,
+                 formats=('png',), dpi=300):
     """Scatter of surrogate vs OGS at one time step.
 
     scatter_t: time to plot (years); None = last time step.
@@ -302,16 +319,17 @@ def plot_scatter(valid_y, y_pred, val_metrics, output_qoi, n_init, output_dir,
         ax.ticklabel_format(axis='both', style='sci', scilimits=(0, 0))
         plt.tight_layout()
         prefix = f"{mode}_scatter" if mode else "scatter"
-        path = output_dir / f"{prefix}_{output_qoi}_z{key}{fname_t}.png"
-        plt.savefig(path, dpi=150, bbox_inches='tight')
+        base_p = output_dir / f"{prefix}_{output_qoi}_z{key}{fname_t}"
+        saved_paths = _save_figure(fig, base_p, formats=formats, dpi=dpi)
         plt.close(fig)
-        saved.append(path)
+        saved.extend(saved_paths)
     return saved
 
 
 def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
                     output_qoi, n_init, output_dir, layers_colors=None, t_start=None,
-                    qoi_unit="mol/L", sampled_units=None, mode=None, threshold=None):
+                    qoi_unit="mol/L", sampled_units=None, mode=None, threshold=None,
+                    formats=('png',), dpi=300):
     """Stratigraphic column + time series with 5-95% bands, one figure per depth.
 
     valid_y=None (forward UQ) plots the surrogate only.
@@ -462,16 +480,17 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
         plt.subplots_adjust(wspace=0.35)
 
         prefix = f"{mode}_timeseries" if mode else "timeseries"
-        path = output_dir / f"{prefix}_{output_qoi}_z{key}.png"
-        plt.savefig(path, dpi=150, bbox_inches='tight')
+        base_p = output_dir / f"{prefix}_{output_qoi}_z{key}"
+        saved_paths = _save_figure(fig, base_p, formats=formats, dpi=dpi)
         plt.close(fig)
-        saved.append(path)
+        saved.extend(saved_paths)
     return saved
 
 
 def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interest,
                          output_qoi, n_init, output_dir, layers_colors=None, t_start=None,
-                         qoi_unit="mol/L", sampled_units=None, mode=None, threshold=None):
+                         qoi_unit="mol/L", sampled_units=None, mode=None, threshold=None,
+                         formats=('png',), dpi=300):
     """Like plot_timeseries, but one figure: a shared column on the left and
     one panel per depth on the right. Returns [path].
     """
@@ -631,10 +650,10 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
     plt.subplots_adjust(wspace=0.35, hspace=0.25)
 
     prefix = f"{mode}_timeseries_grid" if mode else "timeseries_grid"
-    path = output_dir / f"{prefix}_{output_qoi}_z{z_tag}.png"
-    plt.savefig(path, dpi=150, bbox_inches='tight')
+    base_p = output_dir / f"{prefix}_{output_qoi}_z{z_tag}"
+    saved_paths = _save_figure(fig, base_p, formats=formats, dpi=dpi)
     plt.close(fig)
-    return [path]
+    return saved_paths
 
 
 def _clean_param_name(param: str) -> str:
@@ -707,7 +726,8 @@ def _clean_param_name(param: str) -> str:
     return s.replace("_", " ")
 
 
-def _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=0.01):
+def _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=0.01,
+                              t_interest=None, t_values=None):
     """Render Sobol sensitivity ranking bar chart onto the provided ax."""
     params = set()
     for k in indices:
@@ -717,6 +737,22 @@ def _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=0.01):
         ax.text(0.5, 0.5, "No Sobol parameters found", ha="center", va="center")
         return False
 
+    # Determine time slice indices if t_interest and t_values are provided
+    t_idx_slice = None
+    time_label_str = None
+    if t_values is not None and t_interest is not None:
+        t_arr = np.asarray(t_values, dtype=float)
+        t_targets = [float(t) for t in (t_interest if isinstance(t_interest, (list, tuple)) else [t_interest])]
+        matched_indices = []
+        for target in t_targets:
+            idx = int(np.argmin(np.abs(t_arr - target)))
+            if idx not in matched_indices:
+                matched_indices.append(idx)
+        if matched_indices:
+            t_idx_slice = sorted(matched_indices)
+            formatted_times = [_format_time_tick(t_arr[i]) for i in t_idx_slice]
+            time_label_str = ", ".join(formatted_times) + " yr"
+
     stats = []
     for p in params:
         st_vals = []
@@ -725,9 +761,15 @@ def _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=0.01):
             if not isinstance(indices[k], dict):
                 continue
             if 'ST' in indices[k] and p in indices[k]['ST']:
-                st_vals.extend(np.asarray(indices[k]['ST'][p]).flatten())
+                arr = np.asarray(indices[k]['ST'][p])
+                if t_idx_slice is not None and arr.ndim > 0:
+                    arr = arr[:, t_idx_slice] if arr.ndim > 1 else arr[t_idx_slice]
+                st_vals.extend(arr.flatten())
             if 'S1' in indices[k] and p in indices[k]['S1']:
-                s1_vals.extend(np.asarray(indices[k]['S1'][p]).flatten())
+                arr = np.asarray(indices[k]['S1'][p])
+                if t_idx_slice is not None and arr.ndim > 0:
+                    arr = arr[:, t_idx_slice] if arr.ndim > 1 else arr[t_idx_slice]
+                s1_vals.extend(arr.flatten())
         st_mean = float(np.nanmean(st_vals)) if st_vals else 0.0
         st_max  = float(np.nanmax(st_vals)) if st_vals else 0.0
         s1_mean = float(np.nanmean(s1_vals)) if s1_vals else 0.0
@@ -755,19 +797,30 @@ def _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=0.01):
     ax.barh(y_pos - height/2, s1, height, label='First-order (S1)', color='#2ca02c', alpha=0.85)
 
     ax.set_yticks(y_pos)
-    ax.set_yticklabels(names, fontsize=10)
-    ax.set_xlabel("Time- & Domain-Averaged Sobol Index", fontsize=11)
-    ax.set_title(f"Global Parameter Sensitivity Ranking — {output_qoi}", fontsize=13)
-    ax.legend(loc='lower right', fontsize=10)
+    ax.set_yticklabels(names, fontsize=8.0)
+    ax.tick_params(axis='both', labelsize=8.0)
+    ax.set_ylabel("Input parameter", fontsize=11.5)
+    
+    if time_label_str:
+        ax.set_xlabel(f"Domain-Averaged Sobol Index [t = {time_label_str}]", fontsize=11.5)
+        ax.set_title(f"Global Parameter Sensitivity Ranking — {output_qoi}\n[t = {time_label_str}]", fontsize=11.5, fontweight="bold")
+    else:
+        ax.set_xlabel("Time- & Domain-Averaged Sobol Index", fontsize=11.5)
+        ax.set_title(f"Global Parameter Sensitivity Ranking — {output_qoi}", fontsize=11.5, fontweight="bold")
+
+    ax.legend(loc='lower right', fontsize=8.0)
     ax.grid(True, alpha=0.3, axis='x')
     return True
 
 
-def plot_sobol_ranking(indices, output_qoi, n_init, output_dir=None, mode="forwardUQ", min_sensitivity=0.01, ax=None):
+def plot_sobol_ranking(indices, output_qoi, n_init, output_dir=None, mode="forwardUQ",
+                       min_sensitivity=0.01, ax=None, t_interest=None, t_values=None,
+                       formats=('png',), dpi=300):
     """Single horizontal bar chart ranking parameters by overall Sobol sensitivity."""
     _reset_rcparams()
     if ax is not None:
-        _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=min_sensitivity)
+        _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=min_sensitivity,
+                                  t_interest=t_interest, t_values=t_values)
         return [ax]
 
     params = set()
@@ -778,8 +831,10 @@ def plot_sobol_ranking(indices, output_qoi, n_init, output_dir=None, mode="forwa
         print("  plot_sobol_ranking: no Sobol parameters found.")
         return []
 
-    fig, ax = plt.subplots(figsize=(10, max(5, len(params) * 0.4 + 2)))
-    ok = _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=min_sensitivity)
+    fig_h = max(3.2, min(5.0, len(params) * 0.35 + 1.3))
+    fig, ax = plt.subplots(figsize=(6.0, fig_h))
+    ok = _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=min_sensitivity,
+                                  t_interest=t_interest, t_values=t_values)
     if not ok:
         plt.close(fig)
         return []
@@ -787,23 +842,50 @@ def plot_sobol_ranking(indices, output_qoi, n_init, output_dir=None, mode="forwa
 
     prefix_mode = "sensitivity" if mode in ("forwardUQ", "sensitivity", None) else mode
     prefix = f"{prefix_mode}_sobol_ranking"
-    path = output_dir / f"{prefix}_{output_qoi}.png"
-    plt.savefig(path, dpi=150, bbox_inches='tight')
+    base_p = output_dir / f"{prefix}_{output_qoi}"
+    saved_paths = _save_figure(fig, base_p, formats=formats, dpi=dpi)
     plt.close(fig)
-    print(f"  plot_sobol_ranking: saved {path.name}")
-    return [path]
+    for p in saved_paths:
+        print(f"  plot_sobol_ranking: saved {p.name}")
+    return saved_paths
+
+
+def _format_time_tick(val):
+    """Format time values for plot tick labels (e.g. 1e5, 5e5, 1e6, or integer years)."""
+    try:
+        t = float(val)
+    except (ValueError, TypeError):
+        return str(val)
+    if t == 0:
+        return "0"
+    if abs(t) >= 1e4 or (0 < abs(t) < 0.1):
+        s = f"{t:.2e}".replace("+0", "").replace("+", "").replace("-0", "-")
+        parts = s.split("e")
+        base = parts[0].rstrip("0").rstrip(".")
+        return f"{base}e{parts[1]}"
+    elif t == int(t):
+        return str(int(t))
+    else:
+        return f"{t:.2g}"
 
 
 def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
-                       index_types=('ST', 'S1'), min_sensitivity=0, t_start=None, mode="sensitivity", base_config=None):
+                       index_types=('ST', 'S1'), min_sensitivity=0, t_start=None,
+                       mode="sensitivity", base_config=None, t_values=None, t_interest=None,
+                       formats=('png',), dpi=300):
     """Heatmap of Sobol indices over time, one per depth and index type.
 
     min_sensitivity: drop parameters whose max index is below this.
     t_start: drop the time steps before this.
+    t_values: array/list of actual time step values in years.
+    t_interest: filter columns to these time snapshot(s).
     Returns the saved file paths.
     """
     _reset_rcparams()
     saved = []
+
+    if t_values is None and hasattr(indices, 't_values'):
+        t_values = indices.t_values
 
     z_list = [z_interest] if isinstance(z_interest, (str, int, float, np.number)) else list(z_interest)
     for z in z_list:
@@ -821,6 +903,8 @@ def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
                 for param, values in indices[key][idx_type].items()
             }
             df      = pd.DataFrame(df_dict).T
+            if t_values is not None and len(t_values) == df.shape[1]:
+                df.columns = [float(t) for t in t_values]
             df_filt = df.dropna(how='all').fillna(0).clip(lower=0)
             df_filt = df_filt[df_filt.max(axis=1) > min_sensitivity]
 
@@ -834,36 +918,71 @@ def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
                 except Exception:
                     pass  # labels are not numbers, keep all
 
+            # filter columns by t_interest if provided
+            if t_interest is not None and len(df_filt.columns) > 0:
+                try:
+                    col_vals = pd.to_numeric(df_filt.columns, errors='coerce').values
+                    t_targets = [float(t) for t in (t_interest if isinstance(t_interest, (list, tuple)) else [t_interest])]
+                    keep_indices = []
+                    for target in t_targets:
+                        idx = int(np.argmin(np.abs(col_vals - target)))
+                        if idx not in keep_indices:
+                            keep_indices.append(idx)
+                    keep_cols = df_filt.columns[sorted(keep_indices)]
+                    df_filt = df_filt.loc[:, keep_cols]
+                except Exception:
+                    pass
+
             if df_filt.empty:
                 print(f"  plot_sobol_heatmap: skipping z={z} [{idx_type}] — no sensitivity above {min_sensitivity}.")
                 continue
 
-            fig, ax = plt.subplots(figsize=(14, max(6, len(df_filt) * 0.5 + 2)))
+            n_params = len(df_filt)
+            fig_h = max(3.0, min(5.0, n_params * 0.35 + 1.4))
+            fig, ax = plt.subplots(figsize=(6.0, fig_h))
+
+            cbar_kws = {'label': f'Sobol {idx_type} index', 'pad': 0.02, 'shrink': 0.9}
             sns.heatmap(df_filt, cmap='magma', ax=ax,
-                        cbar_kws={'label': f'Sobol {idx_type} index'},
+                        cbar_kws=cbar_kws,
                         linewidths=0.1, linecolor='grey')
+
+            # Format colorbar font size
+            if ax.collections and ax.collections[0].colorbar:
+                cbar = ax.collections[0].colorbar
+                cbar.ax.tick_params(labelsize=8.0)
+                cbar.set_label(f'Sobol {idx_type} index', fontsize=10.0)
+
             try:
                 z_label = f"z = {float(z):.1f} m"
             except ValueError:
                 z_label = f"location: {str(z).replace('_', ' ')}"
-            ax.set_title(f'Temporal evolution of {idx_type} Sobol indices  [{z_label}]', fontsize=14)
-            ax.set_xlabel('Time step')
-            ax.set_ylabel('Input parameter')
+            ax.set_title(f'{idx_type} Sobol indices\n[{z_label}]', fontsize=11.5, fontweight='bold')
+            if t_values is not None:
+                ax.set_xlabel('Time [years]', fontsize=11.5, labelpad=6)
+            else:
+                ax.set_xlabel('Time step', fontsize=11.5, labelpad=6)
+            ax.set_ylabel('Input parameter', fontsize=11.5, labelpad=6)
+            ax.tick_params(axis='both', labelsize=8.0)
+            plt.setp(ax.get_yticklabels(), fontsize=8.0)
 
             # only every Nth tick label
             n_cols = len(df_filt.columns)
             step = max(1, n_cols // 10)
             ax.set_xticks(np.arange(0, n_cols, step) + 0.5)
-            ax.set_xticklabels(df_filt.columns[::step], rotation=45, ha='right', fontsize=9)
+            tick_cols = df_filt.columns[::step]
+            formatted_labels = [_format_time_tick(c) for c in tick_cols]
+            rot = 0 if n_cols <= 5 else 40
+            ha = 'center' if n_cols <= 5 else 'right'
+            ax.set_xticklabels(formatted_labels, rotation=rot, ha=ha, fontsize=8.0)
 
             plt.tight_layout()
 
             prefix_mode = "sensitivity" if mode in ("forwardUQ", "sensitivity", None) else mode
             prefix = f"{prefix_mode}_sobol"
-            path = output_dir / f"{prefix}_{idx_type}_{output_qoi}_z{key}.png"
-            fig.savefig(path, dpi=150, bbox_inches='tight')
+            base_p = output_dir / f"{prefix}_{idx_type}_{output_qoi}_z{key}"
+            saved_paths = _save_figure(fig, base_p, formats=formats, dpi=dpi)
             plt.close(fig)
-            saved.append(path)
+            saved.extend(saved_paths)
 
             # print the top 5 parameters
             means = df_filt.mean(axis=1).sort_values(ascending=False)
@@ -876,7 +995,7 @@ def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
 
 
 def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init, output_dir,
-                      qoi_unit="mol/L", mode=None, base_config=None):
+                      qoi_unit="mol/L", mode=None, base_config=None, formats=('png',), dpi=300):
     """Histograms of OGS vs surrogate, one panel per (z, t).
 
     z and t can be single values or lists (rows = depths, columns = times).
@@ -940,15 +1059,16 @@ def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init,
     z_tag = "_".join(_get_tag(zv) for zv in z_list)
     t_tag = "_".join(str(int(tv)) for tv in t_list)
     prefix = f"{mode}_distribution" if mode else "distribution"
-    path = output_dir / f"{prefix}_{output_qoi}_z{z_tag}_t{t_tag}.png"
-    plt.savefig(path, dpi=150, bbox_inches='tight')
+    base_p = output_dir / f"{prefix}_{output_qoi}_z{z_tag}_t{t_tag}"
+    saved_paths = _save_figure(fig, base_p, formats=formats, dpi=dpi)
     plt.close(fig)
-    return path
+    return saved_paths
 
 
 def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
                        output_qoi, n_init, output_dir=None, t=None,
-                       layers_colors=None, t_start=None, qoi_unit="mol/L", mode=None, ax=None):
+                       layers_colors=None, t_start=None, qoi_unit="mol/L", mode=None, ax=None,
+                       formats=('png',), dpi=300):
     """Concentration vs depth at fixed times, with the layers in the background.
 
     t: time or list of times (one file each); None = last time step.
@@ -1017,11 +1137,12 @@ def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
         plt.tight_layout()
 
         prefix = f"{mode}_profile" if mode else "depth_profile"
-        path = output_dir / f"{prefix}_{output_qoi}_t{int(t_actual)}.png"
-        plt.savefig(path, dpi=150, bbox_inches='tight')
+        base_p = output_dir / f"{prefix}_{output_qoi}_t{int(t_actual)}"
+        saved_paths = _save_figure(fig, base_p, formats=formats, dpi=dpi)
         plt.close(fig)
-        saved.append(path)
-        print(f"  plot_depth_profile: saved {path.name}")
+        saved.extend(saved_paths)
+        for p in saved_paths:
+            print(f"  plot_depth_profile: saved {p.name}")
 
     return saved
 
@@ -1231,7 +1352,7 @@ def plot_depth_profile_gif(valid_y, y_pred, t_values_array, base_config, z_inter
 def plot_profile_evolution(valid_y, y_pred, t_values_array, base_config, z_interest,
                            output_qoi, n_init, output_dir, t=None, layers_colors=None,
                            qoi_unit="mol/L", mode=None, scale="linear", sharex=True,
-                           z_min=None, z_max=None, dpi=150):
+                           z_min=None, z_max=None, formats=('png',), dpi=300):
     """Multi-timestep depth profiles in a single figure:
     Stratigraphy column on the left (Panel 1), and clean depth profiles (no background
     shading) across timesteps on the right.
@@ -1334,7 +1455,7 @@ def plot_profile_evolution(valid_y, y_pred, t_values_array, base_config, z_inter
     ax_strat.set_ylabel("Depth [m]", fontsize=11.5, fontweight="bold")
     ax_strat.set_title("Stratigraphy", fontsize=12.5, fontweight="bold", pad=10)
     ax_strat.set_ylim(z_min, z_max)
-    ax_strat.tick_params(axis="y", labelsize=11)
+    ax_strat.tick_params(axis="y", labelsize=8.5)
     ax_strat.grid(axis="y", linestyle=":", color="gray", alpha=0.5)
     for spine in ax_strat.spines.values():
         spine.set_linewidth(0.8)
@@ -1415,7 +1536,7 @@ def plot_profile_evolution(valid_y, y_pred, t_values_array, base_config, z_inter
 
         # Clean x-tick styling and legible font sizes
         if scale == "log":
-            ax.tick_params(axis='x', labelsize=11, pad=5)
+            ax.tick_params(axis='x', labelsize=8.5, pad=5)
         else:
             ax.xaxis.set_major_locator(MaxNLocator(nbins=3, prune=None))
             def _clean_x_fmt(val, pos):
@@ -1424,7 +1545,7 @@ def plot_profile_evolution(valid_y, y_pred, t_values_array, base_config, z_inter
                 s = f"{val:g}"
                 return s.replace("e-0", "e-").replace("e+", "e")
             ax.xaxis.set_major_formatter(FuncFormatter(_clean_x_fmt))
-            ax.tick_params(axis='x', labelsize=11.5, pad=5)
+            ax.tick_params(axis='x', labelsize=8.5, pad=5)
 
         for spine in ax.spines.values():
             spine.set_linewidth(0.8)
@@ -1448,11 +1569,12 @@ def plot_profile_evolution(valid_y, y_pred, t_values_array, base_config, z_inter
     plt.tight_layout()
 
     prefix = f"{mode}_profile_evolution" if mode else "profile_evolution"
-    path = output_dir / f"{prefix}_{output_qoi}.png"
-    plt.savefig(path, dpi=dpi, bbox_inches='tight')
+    base_p = output_dir / f"{prefix}_{output_qoi}"
+    saved_paths = _save_figure(fig, base_p, formats=formats, dpi=dpi)
     plt.close(fig)
-    print(f"  plot_profile_evolution: saved {path.name}")
-    return [path]
+    for p in saved_paths:
+        print(f"  plot_profile_evolution: saved {p.name}")
+    return saved_paths
 
 
 # Aliases
@@ -1461,7 +1583,8 @@ plot_profile_grid = plot_profile_evolution
 
 
 def plot_surrogate_uncertainty(y_mean, y_std, t_values_array, z_interest,
-                               output_qoi, n_init, output_dir, qoi_unit="mol/L", base_config=None):
+                               output_qoi, n_init, output_dir, qoi_unit="mol/L", base_config=None,
+                               formats=('png',), dpi=300):
     """Surrogate mean ± std over time for one input sample, per depth.
     Returns the saved file paths.
     """
@@ -1498,8 +1621,8 @@ def plot_surrogate_uncertainty(y_mean, y_std, t_values_array, z_interest,
         ax.grid(True, alpha=0.3)
         plt.tight_layout()
 
-        path = output_dir / f"surrogate_uncertainty_{output_qoi}_z{key}.png"
-        plt.savefig(path, dpi=150, bbox_inches='tight')
+        base_p = output_dir / f"surrogate_uncertainty_{output_qoi}_z{key}"
+        saved_paths = _save_figure(fig, base_p, formats=formats, dpi=dpi)
         plt.close(fig)
-        saved.append(path)
+        saved.extend(saved_paths)
     return saved

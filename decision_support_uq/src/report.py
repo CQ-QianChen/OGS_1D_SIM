@@ -98,16 +98,30 @@ def _plot_order(name: str) -> int:
 
 
 def collect_images(folder) -> list[tuple[str, Path]]:
-    """Find every PNG/GIF in `folder`, ordered for display, with captions."""
+    """Find every PNG/GIF/SVG in `folder`, ordered for display, with captions.
+    If both SVG and PNG exist for the same plot, prefer SVG to avoid duplicates."""
     folder = Path(folder)
-    files = [p for p in folder.iterdir()
-             if p.suffix.lower() in (".png", ".gif") and p.name != "report.html"]
+    raw_files = [p for p in folder.iterdir()
+                 if p.suffix.lower() in (".png", ".gif", ".svg") and p.name != "report.html"]
+    by_stem: dict[str, Path] = {}
+    for p in raw_files:
+        stem = p.stem
+        # Prefer .svg over .png for crisp vector rendering in report
+        if stem not in by_stem or p.suffix.lower() == ".svg":
+            by_stem[stem] = p
+    files = list(by_stem.values())
     files.sort(key=lambda p: (_plot_order(p.name), p.name))
     return [(_caption(p.name), p) for p in files]
 
 
 def _data_uri(path: Path) -> str:
-    mime = "image/gif" if path.suffix.lower() == ".gif" else "image/png"
+    suf = path.suffix.lower()
+    if suf == ".gif":
+        mime = "image/gif"
+    elif suf == ".svg":
+        mime = "image/svg+xml"
+    else:
+        mime = "image/png"
     b64 = base64.b64encode(path.read_bytes()).decode("ascii")
     return f"data:{mime};base64,{b64}"
 

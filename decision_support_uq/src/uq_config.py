@@ -129,8 +129,41 @@ class UQConfig:
         return self.validation.get("t_start")
 
     @property
-    def qoi_unit(self):
+    def units(self):
+        if "units" in self.general:
+            return self.general.get("units")
         return self.general.get("qoi_unit")
+
+    @property
+    def conversion_factor(self):
+        from .units import resolve_unit_conversion
+        factor, _ = resolve_unit_conversion(self.units)
+        return factor
+
+    @property
+    def target_unit(self):
+        from .units import resolve_unit_conversion
+        _, target = resolve_unit_conversion(self.units)
+        return target
+
+    @property
+    def qoi_unit(self):
+        # Unified unit string; None indicates auto-detect native unit
+        return self.target_unit
+
+    @property
+    def plot_format(self):
+        val = self.general.get("plot_format", ["png"])
+        if val is None:
+            return ["png"]
+        if isinstance(val, str):
+            val = [val]
+        return [str(f).lower().lstrip(".") for f in val]
+
+    @property
+    def dpi(self):
+        val = self.general.get("dpi", 300)
+        return int(val) if val is not None else 300
 
     # ---- forward_uq: block (predictive UQ) ---------------------------------- #
     @property
@@ -256,6 +289,9 @@ class UQConfig:
             lines.append(f"Time scope : {self.t_interest}")
         if self.threshold is not None:
             lines.append(f"Threshold  : {self.threshold}")
+        if self.conversion_factor != 1.0 or self.qoi_unit is not None:
+            factor_info = f" (scale factor: {self.conversion_factor:.3e})" if self.conversion_factor != 1.0 else ""
+            lines.append(f"Units      : {self.qoi_unit}{factor_info}")
         if self.forward_uq_enabled:
             plots_fwd = self.forward_uq_what_to_plot
             lines.append(f"Forward UQ : enabled ({self.n_samples} samples) -> plots: {plots_fwd}")

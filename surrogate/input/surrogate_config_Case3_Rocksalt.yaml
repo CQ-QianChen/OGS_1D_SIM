@@ -6,8 +6,8 @@ case: Case3_Rocksalt                # -> output/Case3_Rocksalt/
 node_tag: null                       # optional suffix on the surrogate output dir
 
 # data files to train and validate on (inside output/{case}/model_results/)
-training_data: null                  # no model runs for this case yet
-validation_data: null                # null skips validation entirely
+training_data: ensemble_results_with_sample_sobol_size1000_seed21.h5                  # no model runs for this case yet
+validation_data: ensemble_results_with_sample_random_size500_seed21.h5 
 
 surrogate:
   type: pce                          # pce | gpe | gpe_torch | pce_gpe
@@ -28,7 +28,7 @@ surrogate:
     type: aPCE                       # aPCE | PCE
     reg_method: FastARDExtended      # FastARDExtended | FastARD | OLS | BRR | ARD | LARS | BCS | VBL | EBL
     q_norm: 0.6                      # hyperbolic truncation norm
-    degree: [2, 3, 4]                # polynomial degree(s) to search
+    degree: [3, 4, 5]                # polynomial degree(s) to search
     dim_red_method: no               # no | pca
     bootstrap_method: fast           # fast | normal
     n_bootstrap_itrs: 1

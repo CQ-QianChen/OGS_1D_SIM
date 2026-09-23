@@ -113,7 +113,7 @@ def parse_args():
 
 def build_reader(cfg: UQConfig) -> SurrogateReader:
     """Load the engine and wire up metadata from the engine's manifest and uq_config."""
-    reader = SurrogateReader(cfg.surrogate_file)
+    reader = SurrogateReader(cfg.surrogate_file, unit_factor=cfg.conversion_factor)
 
     reader.qoi_unit = cfg.qoi_unit or (
         "mol/(m²·year)" if "flux" in reader.output_qoi.lower() else "mol/L"
@@ -135,6 +135,9 @@ def build_reader(cfg: UQConfig) -> SurrogateReader:
         "t_start": cfg.t_start,
         "gif": cfg.gif,
         "sobol": cfg.sobol_opts,
+        "plot_format": cfg.plot_format,
+        "dpi": cfg.dpi,
+        "unit_factor": cfg.conversion_factor,
     }
 
     return reader
@@ -193,19 +196,24 @@ def run_forward_uq_plots(reader: SurrogateReader, cfg: UQConfig, plots_to_run, o
         elif p_name in ("profile", "depth_profile"):
             print(f"\nGenerating forwardUQ_profile...")
             reader.plot_depth_profile(output_dir=out_dir, mode="forwardUQ")
+        elif p_name in ("profile_grid", "depth_profile_grid", "profile_evolution"):
+            print(f"\nGenerating forwardUQ_profile_evolution...")
+            reader.plot_profile_evolution(output_dir=out_dir, mode="forwardUQ")
         elif p_name in ("sobol_ranking",):
             print(f"\nGenerating sensitivity_sobol_ranking...")
             reader.plot_sobol_ranking(
                 output_dir=out_dir,
                 mode="sensitivity",
-                min_sensitivity=cfg.sobol_opts.get("min_sensitivity", 0.01)
+                min_sensitivity=cfg.sobol_opts.get("min_sensitivity", 0.01),
+                t_interest=cfg.t_interest,
             )
         elif p_name in ("sobol", "sobol_timeseries", "sobol_heatmap"):
             print(f"\nGenerating sensitivity_sobol...")
             reader.plot_sobol(
                 output_dir=out_dir,
                 mode="sensitivity",
-                min_sensitivity=cfg.sobol_opts.get("min_sensitivity", 0.01)
+                min_sensitivity=cfg.sobol_opts.get("min_sensitivity", 0.01),
+                t_interest=cfg.t_interest,
             )
         elif p_name in ("distribution",):
             print(f"\nGenerating forwardUQ_distribution...")
@@ -247,6 +255,9 @@ def run_validation_plots(reader: SurrogateReader, cfg: UQConfig, plots_to_run, o
         elif p_name in ("profile", "depth_profile"):
             print(f"\nGenerating validation_profile...")
             reader.plot_depth_profile(output_dir=out_dir, mode="validation")
+        elif p_name in ("profile_grid", "depth_profile_grid", "profile_evolution"):
+            print(f"\nGenerating validation_profile_evolution...")
+            reader.plot_profile_evolution(output_dir=out_dir, mode="validation")
         elif p_name in ("distribution",):
             print(f"\nGenerating validation_distribution...")
             reader.plot_distribution(output_dir=out_dir, mode="validation")
