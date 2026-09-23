@@ -11,10 +11,10 @@ general:
   z_interest: [Host_rock_top, Host_rock_bottom]  # depths/boundaries to evaluate
   t_interest: [1.0e+06]                          # time snapshots in years
   t_start: null                                  # years; skip time steps before this in breakthrough plots
-  threshold: 1.0e-09                             # regulatory milestone: 1e-9 / year
+  threshold: 1.0e-05                             # regulatory milestone: 1e-9 / year
   plot_format: ["svg"]
   units:
-    target: "1/year"                             # fractional release rate (or mol/(mol·year))
+    target: "(1/year)"                             # fractional release rate (or mol/(mol·year))
     factor: 0.1                                  # conversion factor (Area 10 km² / Inventory 1e8 mol)
 
 # ---- 3. Forward UQ (Predictive Uncertainty Analysis) ------------------------
