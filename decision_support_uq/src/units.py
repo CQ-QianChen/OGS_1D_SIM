@@ -1,7 +1,7 @@
-"""Unit conversion and repository scaling utilities for decision support UQ.
+"""Unit conversion utilities for decision support UQ.
 
-Provides helper functions to calculate scaling factors and resolved unit labels
-based on physical repository parameters (area, initial inventory) or direct multipliers.
+Provides helper functions to resolve conversion factor and display unit
+from the configuration under general.units.
 """
 from typing import Any, Dict, Optional, Tuple
 
@@ -14,20 +14,23 @@ def resolve_unit_conversion(
 
     Parameters
     ----------
-    units_cfg : dict or None
+    units_cfg : dict, str, or None
         The 'units' block from the UQ configuration under general.units.
-        Supported keys:
-          - target: string (e.g. "1/year", "mol/(mol·year)", "mol/year")
-          - area: float (in m²)
-          - initial_inventory: float (in mol)
-          - factor: float (explicit multiplier, overrides area/inventory)
+        Supported formats:
+          - Dict with 'target' (display label/unit) and optional 'factor' (multiplier):
+              units:
+                target: "Flux ratio (1/year)"
+                factor: 0.1
+          - Plain string for unit change without scaling (e.g. units: "mol/L"):
+              factor = 1.0, target = "mol/L"
+          - None: native units (factor = 1.0, target = None)
     native_qoi : str
         The native quantity of interest name (e.g. "I-129Flux", "I-129").
 
     Returns
     -------
     tuple of (factor: float, display_unit: str or None)
-        factor: multiplier to apply to the simulated data.
+        factor: multiplier to apply to the simulated data (defaults to 1.0).
         display_unit: string to display on axis labels (or None if unchanged).
     """
     if not units_cfg:
@@ -42,36 +45,8 @@ def resolve_unit_conversion(
 
     target = units_cfg.get("target")
     factor = units_cfg.get("factor")
-    area = units_cfg.get("area")
-    inventory = units_cfg.get("initial_inventory") or units_cfg.get("inventory")
 
-    # 1. Direct explicit factor
-    if factor is not None:
-        return float(factor), str(target) if target else None
+    conv_factor = float(factor) if factor is not None else 1.0
+    display_unit = str(target).strip() if target is not None else None
 
-    # 2. Physical repository parameters: Area and Initial Inventory -> fractional release rate
-    if area is not None and inventory is not None:
-        area_val = float(area)
-        inv_val = float(inventory)
-        if inv_val == 0:
-            raise ValueError("initial_inventory cannot be zero in unit conversion.")
-        calc_factor = area_val / inv_val
-        target_unit = str(target) if target else "1/year"
-        return calc_factor, target_unit
-
-    # 3. Physical repository parameter: Area only -> total release rate (mol/year)
-    if area is not None and target in ("mol/year", "mol/a"):
-        return float(area), str(target)
-
-    # 4. Target specified without parameters
-    if target:
-        norm_target = str(target).lower().replace(" ", "")
-        if norm_target in ("1/year", "1/a", "mol/(mol·year)", "mol/(mol*year)", "mol/mol/year"):
-            raise ValueError(
-                f"Target unit '{target}' requires both 'area' [m²] and 'initial_inventory' [mol] "
-                "(or an explicit 'factor') to compute the fractional release rate."
-            )
-        # Otherwise treat as label change only (factor 1.0)
-        return 1.0, str(target)
-
-    return 1.0, None
+    return conv_factor, display_unit

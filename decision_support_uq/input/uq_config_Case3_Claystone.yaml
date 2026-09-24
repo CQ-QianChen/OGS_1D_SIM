@@ -14,7 +14,7 @@ general:
   threshold: 1.0e-05                             # regulatory milestone: 1e-9 / year
   plot_format: ["svg"]
   units:
-    target: "(1/year)"                             # fractional release rate (or mol/(mol·year))
+    target: "Flux ratio (1/year)"                 # fractional release rate (1/year)
     factor: 0.1                                  # conversion factor (Area 10 km² / Inventory 1e8 mol)
 
 # ---- 3. Forward UQ (Predictive Uncertainty Analysis) ------------------------

@@ -74,9 +74,10 @@ class UQConfig:
                 "Run `python list_engines.py` to see the available pairs."
             )
         try:
-            from list_engines import resolve
-        except ImportError:
             from decision_support_uq.list_engines import resolve
+        except ImportError:
+            import importlib
+            resolve = importlib.import_module("list_engines").resolve
         path, case_name = resolve(case_no, engine_no)
         self.raw["surrogate_file"] = str(path)
         self._selected_by_number = f"case {case_no} ({case_name}) engine v{engine_no}"
@@ -159,6 +160,17 @@ class UQConfig:
         if isinstance(val, str):
             val = [val]
         return [str(f).lower().lstrip(".") for f in val]
+
+    @property
+    def paper_mode(self):
+        # Default is True (normal paper size: ~6.8 in width) unless explicitly disabled
+        val = self.general.get("paper_mode")
+        if val is None:
+            style = self.general.get("plot_size") or self.general.get("style")
+            if style is not None and str(style).lower() in ("widescreen", "wide", "dashboard", "screen"):
+                return False
+            return True
+        return bool(val)
 
     @property
     def dpi(self):
@@ -292,6 +304,8 @@ class UQConfig:
         if self.conversion_factor != 1.0 or self.qoi_unit is not None:
             factor_info = f" (scale factor: {self.conversion_factor:.3e})" if self.conversion_factor != 1.0 else ""
             lines.append(f"Units      : {self.qoi_unit}{factor_info}")
+        size_label = "paper size (Overleaf publication-ready)" if self.paper_mode else "widescreen"
+        lines.append(f"Plot layout: {size_label}")
         if self.forward_uq_enabled:
             plots_fwd = self.forward_uq_what_to_plot
             lines.append(f"Forward UQ : enabled ({self.n_samples} samples) -> plots: {plots_fwd}")
