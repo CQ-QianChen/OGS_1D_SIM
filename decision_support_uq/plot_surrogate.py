@@ -108,12 +108,19 @@ def parse_args():
         default=False,
         help="Run only validation against reference OGS data.",
     )
+    parser.add_argument(
+        "--widescreen",
+        action="store_true",
+        default=False,
+        help="Use widescreen layout instead of default paper size.",
+    )
     return parser.parse_args()
 
 
-def build_reader(cfg: UQConfig) -> SurrogateReader:
+def build_reader(cfg: UQConfig, widescreen: bool = False) -> SurrogateReader:
     """Load the engine and wire up metadata from the engine's manifest and uq_config."""
-    reader = SurrogateReader(cfg.surrogate_file, unit_factor=cfg.conversion_factor)
+    paper_mode = False if widescreen else cfg.paper_mode
+    reader = SurrogateReader(cfg.surrogate_file, unit_factor=cfg.conversion_factor, paper_mode=paper_mode)
 
     reader.qoi_unit = cfg.qoi_unit or (
         "mol/(m²·year)" if "flux" in reader.output_qoi.lower() else "mol/L"
@@ -138,6 +145,7 @@ def build_reader(cfg: UQConfig) -> SurrogateReader:
         "plot_format": cfg.plot_format,
         "dpi": cfg.dpi,
         "unit_factor": cfg.conversion_factor,
+        "paper_mode": paper_mode,
     }
 
     return reader
@@ -303,7 +311,7 @@ def main():
     )
     print(cfg.describe())
 
-    reader = build_reader(cfg)
+    reader = build_reader(cfg, widescreen=args.widescreen)
     out_dir = cfg.surrogate_file.parent
 
     run_forward = cfg.forward_uq_enabled and not args.validation_only
