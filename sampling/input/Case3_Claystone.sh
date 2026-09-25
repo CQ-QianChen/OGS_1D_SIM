@@ -1,8 +1,8 @@
 #!/bin/bash
 python -m sampling_func \
 --config ./input/sampling_config_Case3_Claystone.yaml \
---sample_size 4 \
---sampling_method sobol \
+--sample_size 500 \
+--sampling_method random \
 --seed 21 \
 --path_to_geometry_data ../output/Case3_Claystone/geometry \
 --path_to_rock_data ../output/Case3_Claystone/rock_data \

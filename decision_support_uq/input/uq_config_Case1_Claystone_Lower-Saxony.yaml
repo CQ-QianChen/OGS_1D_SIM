@@ -7,8 +7,8 @@ surrogate_file: ../output/Case1_Claystone_Lower-Saxony/surrogate_results/engine_
 
 # ---- 2. Spatial, Temporal & Benchmark Scope (Single Point of Truth) ---------
 general:
-  z_interest: [-500.0, -600.0]                   # depths to evaluate (for scatter, distributions, breakthrough)
-  t_interest: [1.0e+06]                          # snapshot at 1 million years
+  z_interest: [ Host_rock_top, Host_rock_bottom ]                   # depths to evaluate (for scatter, distributions, breakthrough)
+  t_interest: 100000                          # snapshot at 1 million years
   t_start: null                                  # skip time steps before this in metrics
   qoi_unit: null                                 # null -> auto-detect (mol/L)
   threshold: null                                # optional threshold line (null -> do not plot)
@@ -25,8 +25,7 @@ forward_uq:
     - distribution
 
   sobol:
-    min_sensitivity: 0.01
-
+    min_sensitivity: 0
 # ---- 4. Validation (Surrogate vs. OGS Ground Truth) -------------------------
 validation:
   enabled: true

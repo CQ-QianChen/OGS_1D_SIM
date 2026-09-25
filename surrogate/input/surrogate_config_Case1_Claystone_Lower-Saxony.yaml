@@ -16,18 +16,18 @@ case: Case1_Claystone_Lower-Saxony   # -> output/Case1_Claystone_Lower-Saxony/
 node_tag: null                       # optional suffix on the surrogate output dir
 
 # ---- data files to train and validate on (inside output/{case}/model_results/)
-training_data: ensemble_results_with_sample_sobol_size500_seed21.h5
+training_data: ensemble_results_with_sample_sobol_size100_seed21.h5
 validation_data: ensemble_results_with_sample_random_size500_seed21.h5                 # null skips validation entirely
 
 # ---- surrogate training ----------------------------------------------------
 surrogate:
   # ---- 1. Family selection & Shared Settings -------------------------------
   type: pce                          # pce | gpe | gpe_torch | pce_gpe
-  output_qoi: I-129                  # which QoI to build the surrogate for
+  output_qoi: I-129Flux                  # which QoI to build the surrogate for
   qoi_floor: 1.0e-12                 # noise floor threshold (values below are zeroed)
   n_init: 500                        # cap on training points used (null -> use ALL points in training_data)
   parallel: true                     # parallelise across output nodes (depths x time steps)
-  t_interest: 1000000                # null -> all time steps
+  t_interest: null                # null -> all time steps
   transform: null                    # output transform: null | div_by_max | standardize | minmax
 
   # Depths to train on:
@@ -35,7 +35,8 @@ surrogate:
   # - Discrete points: numeric depths (e.g. -150.0) or boundary names (e.g. Host_rock_top)
   # - Whole column: "all" or [null, null]
   z_interest:
-    - [null, null]                   # whole column (or e.g. [Host_rock_top, Host_rock_bottom])
+    - Host_rock_top
+    - Host_rock_bottom                # whole column (or e.g. [Host_rock_top, Host_rock_bottom])
 
   # ---- 2. Polynomial Chaos Expansion (PCE) Options -------------------------
   # Used when type: pce (and for the PCE component of type: pce_gpe)

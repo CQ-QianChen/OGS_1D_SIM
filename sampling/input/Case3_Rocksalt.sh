@@ -1,8 +1,8 @@
 #!/bin/bash
 python -m sampling_func \
 --config ./input/sampling_config_Case3_Rocksalt.yaml \
---sample_size 4 \
---sampling_method sobol \
+--sample_size 500 \
+--sampling_method random \
 --seed 21 \
 --path_to_geometry_data ../output/Case3_Rocksalt/geometry \
 --path_to_rock_data ../output/Case3_Rocksalt/rock_data \

@@ -4,7 +4,7 @@ CONFIG=./input/surrogate_config_Case1_Claystone_Lower-Saxony.yaml
 TRAINING_DATA="ensemble_results_with_sample_sobol_size2000_seed21.h5"
 VALIDATION_DATA="ensemble_results_with_sample_random_size500_seed21.h5"
 
-N_INIT=2000
+N_INIT=500
 TYPE=pce
 
 # ---- PCE params  (used by pce and pce_gpe) ---------------------------------

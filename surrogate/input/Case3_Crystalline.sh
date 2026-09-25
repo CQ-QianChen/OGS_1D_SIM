@@ -3,14 +3,14 @@ CONFIG=./input/surrogate_config_Case3_Crystalline.yaml
 
 # no model runs exist for this case yet - set these to files in
 # output/Case3_Crystalline/model_results/ once sampling and the model box have run
-TRAINING_DATA=""
-VALIDATION_DATA=""
+TRAINING_DATA="ensemble_results_with_sample_sobol_size1000_seed21.h5"
+VALIDATION_DATA="ensemble_results_with_sample_random_size500_seed21.h5"
 
-N_INIT=
+N_INIT=1000
 TYPE=pce
 
 # PCE params (used by pce and pce_gpe)
-DEGREE="2 3 4"          # one value, or several to search: "2 3 4"
+DEGREE="3 4 5"          # one value, or several to search: "2 3 4"
 Q_NORM=0.6
 REG_METHOD=FastARDExtended
 
