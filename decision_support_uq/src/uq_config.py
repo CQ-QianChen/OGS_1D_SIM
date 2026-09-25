@@ -93,6 +93,89 @@ class UQConfig:
         p = Path(self.raw["surrogate_file"])
         return p if p.is_absolute() else (BOX_DIR / p).resolve()
 
+    # ---- sites: block (map comparison, several engines at once) ------------- #
+    @property
+    def sites(self):
+        """The configured map sites, or [] for an ordinary single-engine config.
+
+        Each entry keeps its yaml keys and gains a resolved absolute
+        'surrogate_file'. Presence of this block is what switches
+        plot_surrogate.py onto the map path.
+        """
+        raw_sites = self.raw.get("sites") or []
+        out = []
+        for i, site in enumerate(raw_sites):
+            if not isinstance(site, dict):
+                raise ValueError(
+                    f"UQ config '{self.name}': sites[{i}] must be a mapping "
+                    f"with at least 'surrogate_file' and 'state'."
+                )
+            entry = dict(site)
+            if "surrogate_file" not in entry:
+                raise KeyError(
+                    f"UQ config '{self.name}': sites[{i}] is missing "
+                    f"'surrogate_file'."
+                )
+            if "state" not in entry and (
+                    entry.get("lon") is None or entry.get("lat") is None):
+                raise KeyError(
+                    f"UQ config '{self.name}': sites[{i}] needs a 'state' "
+                    f"(or an explicit lon/lat pair) to place its marker."
+                )
+            entry["surrogate_file"] = self._resolved_or_none(
+                entry["surrogate_file"])
+            entry.setdefault("label", entry.get("state", f"site {i + 1}"))
+            # per-site units override general.units (the conversion factor
+            # differs per site: it depends on that site's area and inventory)
+            site_units = entry.get("units", self.units)
+            factor, target = self._resolve_units(site_units)
+            entry["unit_factor"] = factor
+            entry["qoi_unit"] = target
+            out.append(entry)
+        return out
+
+    # ---- map_comparison: block ---------------------------------------------- #
+    @property
+    def map_comparison(self):
+        return self.raw.get("map_comparison") or {}
+
+    @property
+    def map_comparison_enabled(self):
+        return bool(self.map_comparison.get("enabled", True)) and bool(self.sites)
+
+    @property
+    def map_what_to_plot(self):
+        """The single plot type drawn for every site."""
+        val = self.map_comparison.get("what_to_plot", "map_panel")
+        if isinstance(val, (list, tuple)):
+            if len(val) != 1:
+                raise ValueError(
+                    f"UQ config '{self.name}': map_comparison.what_to_plot takes "
+                    f"exactly one plot type (the same one is drawn for every "
+                    f"site), but got {list(val)}."
+                )
+            return str(val[0])
+        return str(val)
+
+    @property
+    def map_panel_dpi(self):
+        return int(self.map_comparison.get("panel_dpi", 300))
+
+    @property
+    def map_show_stratigraphy(self):
+        """Draw each site's own stratigraphic column beside its curves."""
+        return bool(self.map_comparison.get("show_stratigraphy", True))
+
+    @property
+    def map_english_labels(self):
+        """Print state names in English (the geometry file stores German)."""
+        return bool(self.map_comparison.get("english_labels", True))
+
+    @property
+    def map_mode(self):
+        """Which pipeline feeds the panels: forwardUQ or validation."""
+        return str(self.map_comparison.get("mode", "forwardUQ"))
+
     def _resolved_or_none(self, value):
         if value is None:
             return None
@@ -128,9 +211,44 @@ class UQConfig:
             return self.general.get("t_start")
         return self.validation.get("t_start")
 
+
+    # ---- unit conversion (matches src/units.py semantics) ------------------- #
+    @staticmethod
+    def _resolve_units(units_cfg):
+        """(factor, display_unit) from a units block.
+
+        Mirrors src/units.py: a dict with 'target'/'factor', a bare string for a
+        relabel with no scaling, or None for native units.
+        """
+        if not units_cfg:
+            return 1.0, None
+        if isinstance(units_cfg, str):
+            return 1.0, units_cfg.strip()
+        if not isinstance(units_cfg, dict):
+            return 1.0, None
+        target = units_cfg.get("target")
+        factor = units_cfg.get("factor")
+        return (float(factor) if factor is not None else 1.0,
+                str(target).strip() if target is not None else None)
+
+    @property
+    def units(self):
+        if "units" in self.general:
+            return self.general.get("units")
+        return self.general.get("qoi_unit")
+
+    @property
+    def conversion_factor(self):
+        return self._resolve_units(self.units)[0]
+
+    @property
+    def target_unit(self):
+        return self._resolve_units(self.units)[1]
+
     @property
     def qoi_unit(self):
-        return self.general.get("qoi_unit")
+        # target_unit when a units block is given, else the legacy qoi_unit
+        return self.target_unit
 
     # ---- forward_uq: block (predictive UQ) ---------------------------------- #
     @property

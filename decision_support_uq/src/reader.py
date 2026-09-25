@@ -703,6 +703,28 @@ class SurrogateReader:
             sampled_units=self.sampled_units, mode=mode, threshold=thresh
         ), show=show)
 
+    def plot_map_panel(self, z_interest=None, output_dir=None, mode=None,
+                       threshold=None, show=None, title=None,
+                       show_stratigraphy=True, dpi=150):
+        """Compact panel used by the Germany map figure.
+
+        Carries this engine's own stratigraphic column, so sites with different
+        geometries show different columns.
+        """
+        self._check_plots_available()
+        self._require_prediction()
+        self._require_base_config()
+        z = self._z_for_plot(z_interest)
+        d = self._resolve_output_dir(output_dir)
+        thresh = threshold if threshold is not None else self.plots.get("threshold")
+        return self._emit(_plots.plot_map_panel(
+            self.valid_y, self.y_pred, self.t_values,
+            self.base_config, z, self.output_qoi, self.n_train, d,
+            t_start=self.t_start, qoi_unit=self.qoi_unit,
+            sampled_units=self.sampled_units, mode=mode, threshold=thresh,
+            show_stratigraphy=show_stratigraphy, title=title, dpi=dpi,
+        ), show=show)
+
     def plot_sobol(self, z_interest=None, output_dir=None, mode="sensitivity", min_sensitivity=0.01, show=None):
         """Sobol ST and S1 heatmaps over time."""
         self._check_plots_available()

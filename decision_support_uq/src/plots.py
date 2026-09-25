@@ -13,6 +13,7 @@ import numpy as np
 import matplotlib
 import matplotlib.pyplot as plt
 from matplotlib.patches import ConnectionPatch
+from matplotlib.gridspec import GridSpec
 from matplotlib.legend_handler import HandlerTuple
 import seaborn as sns
 import pandas as pd
@@ -92,6 +93,16 @@ def _reset_rcparams():
         except Exception:
             pass
     matplotlib.rcParams['text.usetex'] = False
+
+
+def _format_layer_name(name, max_line_len=16):
+    """Clean layer name and wrap long multi-word names across two lines."""
+    clean = str(name).replace("_bottom", "").replace("_top", "").replace("_", " ")
+    words = clean.split()
+    if len(words) > 1 and len(clean) > max_line_len:
+        mid = len(words) // 2
+        return " ".join(words[:mid]) + "\n" + " ".join(words[mid:])
+    return clean
 
 
 def _get_key(z, available_keys=None, base_config=None):
@@ -366,7 +377,7 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
             ax1.fill_betweenx([z_top, z_bot], x1=-1, x2=1,  
                               color=color, alpha=0.6, edgecolor='black')
             if abs(z_top - z_bot) > 15:
-                ax1.text(0, (z_top + z_bot) / 2, name,
+                ax1.text(0, (z_top + z_bot) / 2, _format_layer_name(name),
                          ha='center', va='center', fontsize=9, alpha=0.8)
 
         if source and source['type'] == 'line' and source['start_loc'] != source['end_loc']:
@@ -518,7 +529,7 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
         ax_strat.fill_betweenx([z_top, z_bot], x1=-1, x2=1,
                                color=color, alpha=0.6, edgecolor='black')
         if abs(z_top - z_bot) > 15:
-            ax_strat.text(0, (z_top + z_bot) / 2, name,
+            ax_strat.text(0, (z_top + z_bot) / 2, _format_layer_name(name),
                           ha='center', va='center', fontsize=8, alpha=0.8)
 
     if source and source['type'] == 'line' and source['start_loc'] != source['end_loc']:
@@ -1029,7 +1040,7 @@ def _draw_depth_profile_frame(ax, stats, base_config, z_available,
         ax.axhspan(z_bot, z_top, color=color, alpha=0.25, linewidth=0)
         if abs(z_top - z_bot) > 15:
             # x in axes fraction: label stays at the right edge
-            ax.text(0.98, (z_top + z_bot) / 2, name,
+            ax.text(0.98, (z_top + z_bot) / 2, _format_layer_name(name),
                     ha='right', va='center', fontsize=9, color='black', alpha=0.85,
                     transform=ax.get_yaxis_transform())
 
@@ -1217,3 +1228,200 @@ def plot_surrogate_uncertainty(y_mean, y_std, t_values_array, z_interest,
         plt.close(fig)
         saved.append(path)
     return saved
+
+
+def plot_map_panel(valid_y, y_pred, t_values_array, base_config, z_interest,
+                   output_qoi, n_init, output_dir, layers_colors=None,
+                   t_start=None, qoi_unit="mol/L", sampled_units=None,
+                   mode=None, threshold=None, show_legend=True,
+                   show_stratigraphy=True, title=None, dpi=150):
+    """Compact panel for one site of the Germany map figure.
+
+    Its own stratigraphic column on the left, one time-series row per depth on
+    the right. The column is drawn from this site's own geometry, so sites with
+    different stratigraphies show different columns.
+
+    Narrower and lighter than plot_timeseries_grid: the axis labels and legend
+    are only drawn once, since the map figure places several of these panels
+    side by side. Returns [path].
+    """
+    _reset_rcparams()
+    if qoi_unit is None or (qoi_unit == "mol/L" and "flux" in output_qoi.lower()):
+        qoi_unit = "mol/(m²·year)" if "flux" in output_qoi.lower() else "mol/L"
+    if layers_colors is None:
+        layers_colors = _colors_for(base_config)
+
+    t_arr = np.asarray(t_values_array)
+    if t_start is not None:
+        t_mask = t_arr >= t_start
+        t_arr = t_arr[t_mask]
+    else:
+        t_mask = np.ones(len(t_arr), dtype=bool)
+
+    z_available = [z for z in z_interest if _get_key(z, y_pred, base_config) in y_pred]
+    if not z_available:
+        print("  plot_map_panel: none of z_interest found in y_pred — skipping.")
+        return []
+
+    n_depths = len(z_available)
+    is_forward = (mode is not None
+                  and str(mode).lower() in ("forwarduq", "forward_uq", "predictive"))
+
+    if show_stratigraphy:
+        fig = plt.figure(figsize=(11.0, 2.6 * n_depths))
+        gs = GridSpec(n_depths, 2, figure=fig, width_ratios=[1, 3.6],
+                      wspace=0.28, hspace=0.30)
+        ax_strat = fig.add_subplot(gs[:, 0])
+        axes = [fig.add_subplot(gs[r, 1]) for r in range(n_depths)]
+        _draw_strat_column(ax_strat, base_config, layers_colors, z_available,
+                           sampled_units)
+    else:
+        fig, axs = plt.subplots(n_depths, 1, figsize=(9.6, 2.5 * n_depths),
+                                sharex=True, squeeze=False)
+        axes = list(axs[:, 0])
+
+    for row, z in enumerate(z_available):
+        ax = axes[row]
+        key = _get_key(z, y_pred, base_config)
+
+        median_surr = np.median(y_pred[key][:, t_mask], axis=0)
+        p05_surr = np.percentile(y_pred[key][:, t_mask], 5, axis=0)
+        p95_surr = np.percentile(y_pred[key][:, t_mask], 95, axis=0)
+
+        handles, labels = [], []
+        has_reference = (not is_forward) and (valid_y is not None) and (key in valid_y)
+        if has_reference:
+            median_ogs = np.median(valid_y[key][:, t_mask], axis=0)
+            p05_ogs = np.percentile(valid_y[key][:, t_mask], 5, axis=0)
+            p95_ogs = np.percentile(valid_y[key][:, t_mask], 95, axis=0)
+            line_ogs, = ax.plot(t_arr, median_ogs, color='blue', lw=1.8, linestyle='--')
+            band_ogs = ax.fill_between(t_arr, p05_ogs, p95_ogs,
+                                       color='lightblue', alpha=0.5)
+            handles.append((band_ogs, line_ogs))
+            labels.append('OGS reference (5%–95%)')
+
+        line_surr, = ax.plot(t_arr, median_surr, color='green', lw=1.8)
+        band_surr = ax.fill_between(t_arr, p05_surr, p95_surr,
+                                    color='lightgreen', alpha=0.5)
+        handles.append((band_surr, line_surr))
+        labels.append('Surrogate (5%–95%)')
+
+        # Scale each panel to its own data. The sites differ by orders of
+        # magnitude, so one shared scale flattens the quieter ones into a line.
+        lo = min(p05_surr.min(), 0.0)
+        hi = max(p95_surr.max(), 0.0)
+        if has_reference:
+            lo = min(lo, p05_ogs.min())
+            hi = max(hi, p95_ogs.max())
+        span = hi - lo
+        if span <= 0:
+            span = abs(hi) or 1.0
+        ax.set_ylim(lo - 0.08 * span, hi + 0.12 * span)
+
+        if threshold is not None:
+            tv = float(threshold)
+            signed = -abs(tv) if ('bottom' in str(z).lower()
+                                  or median_surr.mean() < 0) else abs(tv)
+            # Only draw it if it falls inside the panel's own range. A looser
+            # rule let it appear in one panel and not another purely because
+            # that panel's data spanned more, which reads as inconsistent.
+            if (lo - 0.08 * span) <= signed <= (hi + 0.12 * span):
+                line_thresh = ax.axhline(signed, color='crimson',
+                                         linestyle='--', linewidth=1.3)
+                handles.append(line_thresh)
+                labels.append('Threshold')
+            else:
+                ax.annotate(
+                    f"threshold {abs(tv):.0e} off scale",
+                    xy=(0.985, 0.04), xycoords="axes fraction",
+                    ha="right", va="bottom", fontsize=7.5, color="crimson",
+                    alpha=0.85)
+
+        # A configured unit already reads as a full label ("Flux ratio
+        # (1/year)"), so don't prefix it with Concentration/Flux again.
+        if qoi_unit and "(" in str(qoi_unit):
+            ylabel = str(qoi_unit)
+        else:
+            qoi_type = "Flux" if "flux" in output_qoi.lower() else "Concentration"
+            ylabel = f"{qoi_type} ({qoi_unit})"
+        ax.set_ylabel(ylabel, fontsize=9)
+        ax.set_title(_display_name(z), fontsize=10, pad=5)
+        ax.grid(True, alpha=0.3)
+        ax.tick_params(labelsize=8.5)
+
+        # one legend per panel is enough; repeating it per row is noise
+        if show_legend and row == 0:
+            ax.legend(handles=handles, labels=labels,
+                      handler_map={tuple: HandlerTuple(ndivide=1)},
+                      loc='upper left', fontsize=8, framealpha=0.85)
+
+        # link this depth on the column to its row
+        if show_stratigraphy:
+            z_num = _get_numeric_depth(z, base_config)
+            if z_num is not None:
+                for corner in ((0, 1), (0, 0)):
+                    fig.add_artist(ConnectionPatch(
+                        xyA=(1, z_num), xyB=corner,
+                        coordsA="data", coordsB="axes fraction",
+                        axesA=ax_strat, axesB=ax,
+                        color="black", linestyle="--", alpha=0.35, lw=0.8))
+        if row < n_depths - 1:
+            ax.set_xticklabels([])
+
+    axes[-1].set_xlabel("Time [years]")
+    if title:
+        fig.suptitle(title, fontsize=12, y=0.99)
+
+    if show_stratigraphy:
+        fig.subplots_adjust(left=0.07, right=0.985, top=0.93 if title else 0.96,
+                            bottom=0.10)
+    else:
+        plt.tight_layout(rect=[0, 0, 1, 0.97 if title else 1])
+
+    z_tag = "_".join(_get_tag(z) for z in z_available)
+    prefix = f"{mode}_map_panel" if mode else "map_panel"
+    path = output_dir / f"{prefix}_{output_qoi}_z{z_tag}.png"
+    plt.savefig(path, dpi=dpi, bbox_inches='tight')
+    plt.close(fig)
+    return [path]
+
+
+def _draw_strat_column(ax, base_config, layers_colors, z_available,
+                       sampled_units=None):
+    """One site's stratigraphic column, drawn from its own geometry."""
+    units_sorted = sorted(_units_of(base_config).items(),
+                          key=lambda x: x[1], reverse=True)
+    unit_names = [u[0].replace("_bottom", "").replace("_top", "")
+                  for u in units_sorted]
+    unit_z = [u[1] for u in units_sorted]
+
+    for i in range(len(unit_z) - 1):
+        name = unit_names[i + 1]
+        color = layers_colors.get(name, 'grey')
+        z_top, z_bot = unit_z[i], unit_z[i + 1]
+        ax.fill_betweenx([z_top, z_bot], x1=-1, x2=1,
+                         color=color, alpha=0.6, edgecolor='black',
+                         linewidth=0.5)
+        if abs(z_top - z_bot) > 15:
+            ax.text(0, (z_top + z_bot) / 2, _format_layer_name(name), ha='center', va='center',
+                    fontsize=7, alpha=0.85)
+
+    source = _source_of(base_config)
+    if source and source['type'] == 'line' and source['start_loc'] != source['end_loc']:
+        ax.fill_betweenx([source['start_loc'], source['end_loc']], -1, 1,
+                         color='red', alpha=0.4, zorder=5, label='Source')
+    elif source and source['type'] in ('line', 'point'):
+        ax.plot([-1, 1], [source['start_loc'], source['start_loc']],
+                color='red', linestyle='--', linewidth=2, alpha=0.8,
+                zorder=5, label='Source')
+
+    ax.set_xlim(-1.5, 1.5)
+    ax.set_xticks([])
+    if sampled_units:
+        for su_key in sampled_units:
+            _draw_boundary_marker(ax, su_key, base_config, sampled_units)
+    for z in z_available:
+        _draw_boundary_marker(ax, z, base_config, sampled_units)
+    ax.set_ylabel("Depth [m]", fontsize=9)
+    ax.set_title("Stratigraphy", fontsize=10)
+    ax.tick_params(labelsize=8)

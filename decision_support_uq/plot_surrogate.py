@@ -91,6 +91,13 @@ def parse_args():
         help="Regulatory threshold value for breakthrough plots (overrides general.threshold).",
     )
     parser.add_argument(
+        "--map_comparison",
+        action="store_true",
+        default=False,
+        help="Draw the Germany map with one panel per site. Requires a "
+             "'sites:' block in the yaml (see uq_config_Case3_comparison.yaml).",
+    )
+    parser.add_argument(
         "--no_validation",
         action="store_true",
         default=False,
@@ -256,6 +263,207 @@ def run_validation_plots(reader: SurrogateReader, cfg: UQConfig, plots_to_run, o
             print(f"  Unknown plot name in validation: '{p}' — skipping.")
 
 
+# --------------------------------------------------------------------------- #
+#  Map comparison: several engines, one panel each, placed on a map of Germany
+# --------------------------------------------------------------------------- #
+
+# What each panel plot needs before it can be drawn, and how to draw it.
+# Every one of these writes its usual standalone PNG; the map composites those.
+MAP_PANEL_PLOTS = {
+    # the default: each site's own stratigraphic column plus its curves.
+    "map_panel":             lambda r, c, d, m: r.plot_map_panel(
+        output_dir=d, mode=m, threshold=c.threshold,
+        show_stratigraphy=c.map_show_stratigraphy,
+        dpi=c.map_panel_dpi),
+    "timeseries":            lambda r, c, d, m: r.plot_timeseries(
+        output_dir=d, mode=m, threshold=c.threshold),
+    "timeseries_grid":       lambda r, c, d, m: r.plot_timeseries_grid(
+        output_dir=d, mode=m, threshold=c.threshold),
+    "distribution":          lambda r, c, d, m: r.plot_distribution(
+        output_dir=d, mode=m),
+    "depth_profile":         lambda r, c, d, m: r.plot_depth_profile(
+        output_dir=d, mode=m),
+    "profile":               lambda r, c, d, m: r.plot_depth_profile(
+        output_dir=d, mode=m),
+    "surrogate_uncertainty": lambda r, c, d, m: r.plot_surrogate_uncertainty(
+        output_dir=d),
+    "sobol_ranking":         lambda r, c, d, m: r.plot_sobol_ranking(
+        output_dir=d, mode="sensitivity",
+        min_sensitivity=c.sobol_opts.get("min_sensitivity", 0.01)),
+    "sobol":                 lambda r, c, d, m: r.plot_sobol(
+        output_dir=d, mode="sensitivity",
+        min_sensitivity=c.sobol_opts.get("min_sensitivity", 0.01)),
+    "scatter":               lambda r, c, d, m: r.plot_scatter(
+        output_dir=d, mode="validation"),
+}
+
+
+def _scale_reader(reader, factor):
+    """Multiply a reader's predictions (and any reference data) by `factor`.
+
+    The same thing SurrogateReader(unit_factor=...) does upstream; applied here
+    so the map path converts units without depending on that constructor
+    argument existing yet.
+    """
+    for attr in ("y_pred", "y_std", "valid_y"):
+        data = getattr(reader, attr, None)
+        if isinstance(data, dict):
+            setattr(reader, attr, {k: v * factor for k, v in data.items()})
+
+
+def _site_config(cfg: UQConfig, site) -> UQConfig:
+    """A per-site copy of cfg pointing at that site's engine.
+
+    Everything under general:/forward_uq:/validation: is shared, so all panels
+    are drawn on the same depths, times and threshold - which is the whole
+    point of putting them side by side.
+    """
+    import copy
+    raw = copy.deepcopy(cfg.raw)
+    raw.pop("sites", None)
+    raw["surrogate_file"] = str(site["surrogate_file"])
+    return UQConfig(name=f"{cfg.name}:{site['label']}", path=cfg.path, raw=raw)
+
+
+def render_site_panel(cfg: UQConfig, site, plot_name, mode, panel_dpi):
+    """Run one site's engine and return the path of its panel PNG."""
+    import matplotlib as mpl
+
+    engine_path = site["surrogate_file"]
+    if not Path(engine_path).exists():
+        raise FileNotFoundError(
+            f"Site '{site['label']}': engine not found at {engine_path}"
+        )
+
+    site_cfg = _site_config(cfg, site)
+    reader = build_reader(site_cfg)
+    panel_dir = Path(engine_path).parent
+
+    # Convert to this site's display units before anything is plotted. The
+    # factor is per site because it depends on that site's area and inventory,
+    # so it cannot live in the shared general: block.
+    unit_factor = site.get("unit_factor", 1.0)
+    site_unit = site.get("qoi_unit")
+    if site_unit:
+        reader.qoi_unit = site_unit
+
+    draw = MAP_PANEL_PLOTS.get(plot_name.lower())
+    if draw is None:
+        raise ValueError(
+            f"map_comparison.what_to_plot = '{plot_name}' is not a map panel "
+            f"plot. Choose one of: {', '.join(sorted(MAP_PANEL_PLOTS))}"
+        )
+
+    needs_validation = plot_name.lower() == "scatter" or mode == "validation"
+    if needs_validation:
+        val_file = resolve_validation_file(site_cfg, reader)
+        if val_file is None:
+            raise RuntimeError(
+                f"Site '{site['label']}': '{plot_name}' needs validation data, "
+                f"but none could be found for this engine."
+            )
+        reader.load_validation(str(val_file), t_start=site_cfg.t_start)
+    else:
+        reader.forward_uq(n=site_cfg.n_samples)
+
+    if unit_factor != 1.0:
+        _scale_reader(reader, unit_factor)
+        print(f"  units : x{unit_factor:g}"
+              + (f"  ->  {site_unit}" if site_unit else ""))
+
+    # map_panel takes panel_dpi directly; the others still carry the house
+    # default, so an rc override is kept for them.
+    if plot_name.lower() == "map_panel":
+        produced = draw(reader, site_cfg, panel_dir, mode)
+    else:
+        with mpl.rc_context({"savefig.dpi": panel_dpi}):
+            produced = draw(reader, site_cfg, panel_dir, mode)
+
+    paths = [Path(p) for p in (produced or []) if p is not None]
+    if not paths:
+        raise RuntimeError(
+            f"Site '{site['label']}': '{plot_name}' produced no figure."
+        )
+    if len(paths) > 1:
+        print(f"    note: '{plot_name}' produced {len(paths)} figures; "
+              f"the map shows the first ({paths[0].name}).")
+    return paths[0]
+
+
+def run_map_comparison(cfg: UQConfig, what_to_plot=None, n_samples=None):
+    """Render every site's panel, then compose the map figure.
+
+    what_to_plot/n_samples come from the CLI and override the yaml when given.
+    """
+    from decision_support_uq.src.plot_map_comparison import (
+        plot_map_comparison, load_states, resolve_state,
+    )
+
+    sites = cfg.sites
+    if not sites:
+        sys.exit(
+            "error: --map_comparison needs a 'sites:' block in the yaml.\n"
+            "       See input/uq_config_Case3_comparison.yaml for the shape."
+        )
+
+    if n_samples is not None:
+        node = cfg.raw.get("forward_uq") or {}
+        node["n_samples"] = n_samples
+        cfg.raw["forward_uq"] = node
+
+    states = load_states()
+    if what_to_plot:
+        # the map draws one plot type for every site
+        if len(what_to_plot) != 1:
+            sys.exit(
+                f"error: --what_to_plot takes exactly one plot type with "
+                f"--map_comparison (the same one is drawn for every site), "
+                f"but got: {' '.join(what_to_plot)}"
+            )
+        plot_name = what_to_plot[0]
+    else:
+        plot_name = cfg.map_what_to_plot
+    mode = cfg.map_mode
+
+    print("\n" + "=" * 60)
+    print(f"  Map comparison - {len(sites)} sites, panel plot: {plot_name}")
+    print("=" * 60)
+
+    resolved = []
+    for site in sites:
+        entry = dict(site)
+        if entry.get("state") is not None:
+            entry["state"] = resolve_state(entry["state"], states)
+        print(f"\n[{entry['label']}]  {entry.get('state', 'explicit lon/lat')}")
+        print(f"  engine: {entry['surrogate_file']}")
+        entry["panel"] = render_site_panel(
+            cfg, entry, plot_name, mode, cfg.map_panel_dpi)
+        print(f"  panel : {entry['panel'].name}")
+        resolved.append(entry)
+
+    mc = cfg.map_comparison
+    # output/<case>/ to match the other cases, not output/<yaml name>/
+    default_dir = WORKFLOW_DIR / "output" / cfg.name.replace("uq_config_", "")
+    out_dir = cfg._resolved_or_none(mc.get("output_dir")) or default_dir
+
+    saved = plot_map_comparison(
+        resolved,
+        output_dir=out_dir,
+        title=mc.get("title"),
+        caption=mc.get("caption"),
+        figsize=tuple(mc.get("figsize", (15.5, 9.0))),
+        dpi=int(mc.get("dpi", 300)),
+        filename=mc.get("filename") or f"map_comparison_{plot_name}",
+        label_states=bool(mc.get("label_states", True)),
+        english_labels=cfg.map_english_labels,
+    )
+
+    print("\nMap comparison written:")
+    for p in saved:
+        print(f"  {p}")
+    return saved
+
+
 def main():
     args = parse_args()
 
@@ -264,6 +472,12 @@ def main():
         cfg.select_engine(args.case, args.engine)
     except (ValueError, FileNotFoundError) as exc:
         sys.exit(f"error: {exc}")
+
+    # Map comparison is its own path: many engines, one panel each. It never
+    # touches the single-engine flow below.
+    if args.map_comparison or cfg.sites:
+        run_map_comparison(cfg, args.what_to_plot, args.n_samples)
+        return
 
     what_to_plot = args.what_to_plot
     if what_to_plot == ["all"]:

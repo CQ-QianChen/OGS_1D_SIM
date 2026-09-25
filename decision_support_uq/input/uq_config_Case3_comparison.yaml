@@ -1,0 +1,99 @@
+# ==============================================================================
+# Decision Support UQ Configuration: Case 3 map comparison
+#
+# Names SEVERAL engines under `sites:` instead of one `surrogate_file:`. Each
+# site becomes one panel on a map of Germany, placed at its state's centroid.
+#
+#   bash input/Case3_comparison.sh
+# ==============================================================================
+
+# ---- 1. Surrogate Engines (one per map site) --------------------------------
+# Each site needs a marker position, given either way:
+#
+#   state:      any of the 16 German states, German or English name
+#               ("Niedersachsen" or "Lower Saxony"). The marker goes to the
+#               state's centroid. A typo fails at startup.
+#   lon:/lat:   an exact position in degrees, for a real repository location.
+#               Takes precedence over the centroid, and is the way to place two
+#               sites inside the same state - a centroid would put both markers
+#               on the same spot. Example:
+#
+#                 - label: Site A
+#                   state: Lower Saxony
+#                   lon: 9.10
+#                   lat: 52.95
+#                 - label: Site B
+#                   state: Lower Saxony
+#                   lon: 10.40
+#                   lat: 52.30
+sites:
+  - label: Claystone
+    state: Lower Saxony
+    surrogate_file: ../output/Case3_Claystone/surrogate_results/engine_v1/engine.pkl
+    units:
+      target: "Flux ratio (1/year)"
+      factor: 0.1            # Area 10 km² / Inventory 1e8 mol
+
+  - label: Crystalline rock
+    state: Baden-Württemberg
+    surrogate_file: ../output/Case3_Crystalline/surrogate_results/engine_v1/engine.pkl
+    units:
+      target: "Flux ratio (1/year)"
+      factor: 0.1            # Area 10 km² / Inventory 1e8 mol
+
+  - label: Rock salt
+    state: Saxony-Anhalt
+    surrogate_file: ../output/Case3_Rocksalt/surrogate_results/engine_v1/engine.pkl
+    units:
+      target: "Flux ratio (1/year)"
+      factor: 0.03           # Area 3 km² / Inventory 1e8 mol
+
+# ---- 2. Spatial, Temporal & Benchmark Scope (Single Point of Truth) ---------
+# Shared by every site, so the panels stay directly comparable.
+general:
+  z_interest: [Host_rock_top, Host_rock_bottom]  # depths/boundaries to evaluate
+  t_interest: [1.0e+06]                          # time snapshots in years
+  t_start: null                                  # years; skip time steps before this in breakthrough plots
+  threshold: 1.0e-05                             # regulatory milestone: 1e-9 / year
+  units:                                         # fallback; a site's own units: block wins
+    target: "Flux ratio (1/year)"                # the conversion factor is per site,
+    factor: 1.0                                  # since it depends on area and inventory
+
+# ---- 3. Map comparison figure -----------------------------------------------
+map_comparison:
+  enabled: true
+
+  # ONE plot type, drawn for every site. Choose from:
+  #   map_panel (default)  timeseries  timeseries_grid  distribution
+  #   depth_profile  surrogate_uncertainty  sobol_ranking  sobol  scatter
+  what_to_plot: map_panel
+
+  # map_panel only: draw each site's own stratigraphic column beside its
+  # curves. Sites with different geometries show different columns.
+  show_stratigraphy: true
+
+  mode: validation        # forwardUQ (surrogate only) | validation (adds OGS reference)
+  panel_dpi: 300         # panels are composited as images; 300 keeps them print-crisp
+  dpi: 300               # resolution of the final map figure
+  figsize: [15.5, 9.0]   # inches, width x height
+  label_states: true     # print the state name under each marker
+  english_labels: true   # print those names in English (false -> German)
+
+  caption: null
+  filename: null         # null -> map_comparison_{what_to_plot}
+  output_dir: ../output/Case3_comparison
+
+# ---- 4. Forward UQ settings used while rendering the panels -----------------
+forward_uq:
+  enabled: true
+  n_samples: 10000
+  sample_path: null
+
+  sobol:
+    min_sensitivity: 0.01
+
+# ---- 5. Validation (only used when map_comparison.mode is 'validation') -----
+validation:
+  enabled: true
+  validation_file: null       # null -> auto-detect from each engine's manifest
+  save_metrics: false
