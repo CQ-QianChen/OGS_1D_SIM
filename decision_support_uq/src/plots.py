@@ -8,6 +8,7 @@ plots.py - Plotting functions for the decision-support box.
     plot_surrogate_uncertainty – surrogate mean ± std for one sample
 """
 
+import re
 from pathlib import Path
 import numpy as np
 import matplotlib
@@ -15,11 +16,13 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import ConnectionPatch
 from matplotlib.gridspec import GridSpec
 from matplotlib.legend_handler import HandlerTuple
+from matplotlib.gridspec import GridSpec
 import seaborn as sns
 import pandas as pd
 
 # Style shared by all figures
 _STYLE_PATH = Path(__file__).resolve().parent / "ogs.mplstyle"
+_STYLE_WIDE_PATH = Path(__file__).resolve().parent / "ogs_widescreen.mplstyle"
 
 
 # Fallback layer colours. Normally geometry.layer_colors() assigns them by
@@ -82,27 +85,36 @@ def _colors_for(base_config):
     return colors
 
 
-def _reset_rcparams():
-    """Load ogs.mplstyle on top of matplotlib defaults. No LaTeX (not on the
-    server). If the style file is missing, plain defaults are used.
+def _reset_rcparams(paper_mode=True):
+    """Load ogs.mplstyle (or ogs_widescreen.mplstyle) on top of matplotlib defaults.
+    No LaTeX (not on the server).
     """
     matplotlib.rcParams.update(matplotlib.rcParamsDefault)
-    if _STYLE_PATH.exists():
+    style_file = _STYLE_PATH if paper_mode else _STYLE_WIDE_PATH
+    if not style_file.exists():
+        style_file = _STYLE_PATH
+    if style_file.exists():
         try:
-            plt.style.use(str(_STYLE_PATH))
+            plt.style.use(str(style_file))
         except Exception:
             pass
     matplotlib.rcParams['text.usetex'] = False
 
 
-def _format_layer_name(name, max_line_len=16):
-    """Clean layer name and wrap long multi-word names across two lines."""
-    clean = str(name).replace("_bottom", "").replace("_top", "").replace("_", " ")
-    words = clean.split()
-    if len(words) > 1 and len(clean) > max_line_len:
-        mid = len(words) // 2
-        return " ".join(words[:mid]) + "\n" + " ".join(words[mid:])
-    return clean
+def _save_figure(fig, base_path: Path, formats=('png',), dpi=300) -> list[Path]:
+    """Save a figure in one or more formats (e.g. png, svg, pdf).
+    base_path can include an extension (which will be stripped) or not."""
+    if isinstance(formats, str):
+        formats = [formats]
+    formats = [str(f).lower().lstrip('.') for f in (formats or ['png'])]
+    saved = []
+    base = Path(base_path)
+    base_no_ext = base.parent / base.stem
+    for fmt in formats:
+        p = base_no_ext.with_suffix(f".{fmt}")
+        fig.savefig(p, dpi=dpi, bbox_inches='tight')
+        saved.append(p)
+    return saved
 
 
 def _get_key(z, available_keys=None, base_config=None):
@@ -163,6 +175,40 @@ def _display_name(z):
         return f"{float(z):.1f} m"
     except (ValueError, TypeError):
         return str(z).replace("_", " ")
+
+
+def _format_layer_name(name, max_line_len=16):
+    """Clean layer name and wrap long multi-word names across two lines."""
+    clean = str(name).replace("_bottom", "").replace("_top", "").replace("_", " ")
+    words = clean.split()
+    if len(words) > 1 and len(clean) > max_line_len:
+        mid = len(words) // 2
+        return " ".join(words[:mid]) + "\n" + " ".join(words[mid:])
+    return clean
+
+
+def _resolve_qoi_label(output_qoi, qoi_unit=None, multiline=False):
+    """Return the QoI axis label.
+
+    What is written in 'target' in the config is used directly as is.
+    If no unit/target is specified, falls back to the native QoI and its default unit.
+    """
+    if qoi_unit:
+        lbl = str(qoi_unit).strip()
+    else:
+        qoi_type = "Flux" if "flux" in str(output_qoi).lower() else "Concentration"
+        default_unit = "mol/(m²·year)" if qoi_type == "Flux" else "mol/L"
+        lbl = f"{qoi_type} ({default_unit})"
+
+    if multiline:
+        for ob, cb in (("(", ")"), ("[", "]")):
+            if ob in lbl and lbl.endswith(cb):
+                idx = lbl.rfind(ob)
+                prefix = lbl[:idx].strip()
+                unit = lbl[idx:].strip()
+                if prefix and not any(op in prefix for op in ("/", "*", "·", "^")):
+                    return f"{prefix}\n{unit}"
+    return lbl
 
 
 # Lower-case spellings of the boundary names
@@ -265,13 +311,15 @@ def _get_numeric_depth(z, base_config):
 
 
 def plot_scatter(valid_y, y_pred, val_metrics, output_qoi, n_init, output_dir,
-                 t_values_array=None, scatter_t=None, z_interest=None, mode=None, base_config=None):
+                 t_values_array=None, scatter_t=None, z_interest=None, mode=None, base_config=None,
+                 formats=('png',), dpi=300, paper_mode=True, qoi_unit=None):
     """Scatter of surrogate vs OGS at one time step.
 
     scatter_t: time to plot (years); None = last time step.
+    paper_mode: True -> normal paper size (Overleaf publication-ready); False -> widescreen.
     Returns the saved file paths.
     """
-    _reset_rcparams()
+    _reset_rcparams(paper_mode=paper_mode)
     import numpy as _np
 
     if scatter_t is not None and t_values_array is not None:
@@ -295,7 +343,9 @@ def plot_scatter(valid_y, y_pred, val_metrics, output_qoi, n_init, output_dir,
     for key in keys_to_plot:
         if valid_y is None or key not in valid_y:
             continue
-        fig, ax = plt.subplots(figsize=(7, 6))
+        figsize = (3.8, 3.5) if paper_mode else (7, 6)
+        fig, ax = plt.subplots(figsize=figsize)
+
         ax.scatter(valid_y[key][:, time_idx], y_pred[key][:, time_idx],
                    alpha=0.6, edgecolors='k', linewidths=0.4)
         v_min = min(valid_y[key][:, time_idx].min(), y_pred[key][:, time_idx].min())
@@ -303,32 +353,43 @@ def plot_scatter(valid_y, y_pred, val_metrics, output_qoi, n_init, output_dir,
         ax.plot([v_min, v_max], [v_min, v_max], color='red', linestyle='--', label='1:1 line')
         r2_t  = val_metrics['r2'][key][time_idx] if val_metrics and 'r2' in val_metrics and key in val_metrics['r2'] else 0.0
         mse_t = val_metrics['mse'][key][time_idx] if val_metrics and 'mse' in val_metrics and key in val_metrics['mse'] else 0.0
-        ax.set_xlabel("OGS output")
-        ax.set_ylabel("Surrogate prediction")
-        ax.set_title(f"Scatter at t={t_label} yr  |  z={key}  |  R²={r2_t:.3f}  MSE={mse_t:.2e}")
+        unit_lbl = _resolve_qoi_label(output_qoi, qoi_unit) if qoi_unit else ""
+        if unit_lbl:
+            ax.set_xlabel(f"OGS reference ({unit_lbl})")
+            ax.set_ylabel(f"Surrogate prediction ({unit_lbl})")
+        else:
+            ax.set_xlabel("OGS reference")
+            ax.set_ylabel("Surrogate prediction")
+        if paper_mode:
+            ax.set_title(f"t={t_label} yr  |  z={key}\nR²={r2_t:.3f}  MSE={mse_t:.2e}")
+        else:
+            ax.set_title(f"Scatter at t={t_label} yr  |  z={key}  |  R²={r2_t:.3f}  MSE={mse_t:.2e}")
         ax.legend()
+        ax.tick_params(axis='both')
         ax.xaxis.set_major_locator(plt.MaxNLocator(6))
         ax.yaxis.set_major_locator(plt.MaxNLocator(6))
         ax.ticklabel_format(axis='both', style='sci', scilimits=(0, 0))
         plt.tight_layout()
         prefix = f"{mode}_scatter" if mode else "scatter"
-        path = output_dir / f"{prefix}_{output_qoi}_z{key}{fname_t}.png"
-        plt.savefig(path, dpi=150, bbox_inches='tight')
+        base_p = output_dir / f"{prefix}_{output_qoi}_z{key}{fname_t}"
+        saved_paths = _save_figure(fig, base_p, formats=formats, dpi=dpi)
         plt.close(fig)
-        saved.append(path)
+        saved.extend(saved_paths)
     return saved
 
 
 def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
                     output_qoi, n_init, output_dir, layers_colors=None, t_start=None,
-                    qoi_unit="mol/L", sampled_units=None, mode=None, threshold=None):
+                    qoi_unit="mol/L", sampled_units=None, mode=None, threshold=None,
+                    formats=('png',), dpi=300, paper_mode=True):
     """Stratigraphic column + time series with 5-95% bands, one figure per depth.
 
     valid_y=None (forward UQ) plots the surrogate only.
     t_start: x-axis starts here, to skip the early all-zero steps.
+    paper_mode: True -> normal paper size (Overleaf publication-ready); False -> widescreen.
     Returns the saved file paths.
     """
-    _reset_rcparams()
+    _reset_rcparams(paper_mode=paper_mode)
     if qoi_unit is None or (qoi_unit == "mol/L" and "flux" in output_qoi.lower()):
         qoi_unit = "mol/(m²·year)" if "flux" in output_qoi.lower() else "mol/L"
     if layers_colors is None:
@@ -362,30 +423,42 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
             p05_ogs    = np.percentile(valid_y[key][:, t_mask], 5,  axis=0)
             p95_ogs    = np.percentile(valid_y[key][:, t_mask], 95, axis=0)
 
-        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 10),
-                                        gridspec_kw={'width_ratios': [1, 3]})
+        figsize = (6.8, 4.2) if paper_mode else (16, 10)
+        width_ratios = [1, 2.7] if paper_mode else [1, 3]
+        rect = [0, 0, 1, 0.96] if paper_mode else [0, 0, 1, 0.97]
+        wspace = 0.28 if paper_mode else 0.35
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=figsize,
+                                        gridspec_kw={'width_ratios': width_ratios})
 
         # Left: stratigraphic column
         units_sorted    = sorted(_units_of(base_config).items(), key=lambda x: x[1], reverse=True)
         unit_names_list = [u[0].replace("_bottom", "").replace("_top", "") for u in units_sorted]
         unit_z_list     = [u[1] for u in units_sorted]
+        z_span          = abs(unit_z_list[0] - unit_z_list[-1]) if len(unit_z_list) > 1 else 1.0
 
         for i in range(len(unit_z_list) - 1):
             name  = unit_names_list[i + 1]
             color = layers_colors.get(name, 'grey')
             z_top, z_bot = unit_z_list[i], unit_z_list[i + 1]
             ax1.fill_betweenx([z_top, z_bot], x1=-1, x2=1,  
-                              color=color, alpha=0.6, edgecolor='black')
-            if abs(z_top - z_bot) > 15:
-                ax1.text(0, (z_top + z_bot) / 2, _format_layer_name(name),
-                         ha='center', va='center', fontsize=9, alpha=0.8)
+                              color=color, alpha=0.6, edgecolor='black', lw=0.7)
+            thick = abs(z_top - z_bot)
+            rel_h = thick / z_span if z_span > 0 else 0
+            display_name = _format_layer_name(name)
+            min_rel = 0.055 if "\n" in display_name else 0.035
+            font_size = max(matplotlib.rcParams.get('font.size', 8.5) - 2.0, 5.5)
+            if rel_h >= min_rel:
+                layer_fs = font_size if rel_h > 0.07 else max(font_size - 1.0, 5.5)
+                ax1.text(0, (z_top + z_bot) / 2, display_name,
+                         ha='center', va='center', fontsize=layer_fs, fontweight='normal',
+                         color='#111111', alpha=0.9, clip_on=True)
 
         if source and source['type'] == 'line' and source['start_loc'] != source['end_loc']:
             ax1.fill_betweenx([source['start_loc'], source['end_loc']], -1, 1,
                               color='red', alpha=0.4, zorder=5, label='Source')
         elif source and source['type'] in ('line', 'point'):
             ax1.plot([-1, 1], [source['start_loc'], source['start_loc']],
-                     color='red', linestyle='--', linewidth=2, alpha=0.8,
+                     color='red', linestyle='--', alpha=0.8,
                      zorder=5, label='Source')
 
         ax1.set_xlim(-1.5, 1.5)   # before _draw_boundary_marker
@@ -398,29 +471,30 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
         z_num = _draw_boundary_marker(ax1, z, base_config, sampled_units)
         ax1.set_ylabel("Depth [m]")
         ax1.set_title("Stratigraphy")
+        ax1.tick_params(axis='y')
         handles, labels = ax1.get_legend_handles_labels()
         seen = {}
         for h, l in zip(handles, labels):
             seen.setdefault(l, h)
         if seen:
             ax1.legend(seen.values(), seen.keys(),
-                       loc='upper center', bbox_to_anchor=(0.5, -0.04),
-                       fontsize=8, frameon=True)
+                       loc='upper center', bbox_to_anchor=(0.5, -0.05),
+                       frameon=True)
 
         # Right: time series
         t_yrs = t_arr
         handles = []
         labels = []
         if has_reference:
-            line_ogs, = ax2.plot(t_yrs, median_ogs, color='blue', lw=2, linestyle='--')
+            line_ogs, = ax2.plot(t_yrs, median_ogs, color='blue', linestyle='--')
             band_ogs   = ax2.fill_between(t_yrs, p05_ogs, p95_ogs,
                                           color='lightblue', alpha=0.5)
-            ax2.plot(t_yrs, p05_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
-            ax2.plot(t_yrs, p95_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
+            ax2.plot(t_yrs, p05_ogs, color='blue', linestyle='--', alpha=0.6)
+            ax2.plot(t_yrs, p95_ogs, color='blue', linestyle='--', alpha=0.6)
             handles.append((band_ogs, line_ogs))
             labels.append('OGS Reference (5%–95%)')
 
-        line_surr, = ax2.plot(t_yrs, median_surr, color='green', lw=2, linestyle='-')
+        line_surr, = ax2.plot(t_yrs, median_surr, color='green', linestyle='-')
         band_surr  = ax2.fill_between(t_yrs, p05_surr, p95_surr,
                                       color='lightgreen', alpha=0.5)
         handles.append((band_surr, line_surr))
@@ -429,26 +503,21 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
         if threshold is not None:
             thresh_val = float(threshold)
             if 'bottom' in str(z).lower() or (median_surr.mean() < 0):
-                line_thresh = ax2.axhline(-abs(thresh_val), color='crimson', linestyle='--', linewidth=1.5, label='Threshold value')
+                line_thresh = ax2.axhline(-abs(thresh_val), color='crimson', linestyle='--', label='Threshold value')
             else:
-                line_thresh = ax2.axhline(+abs(thresh_val), color='crimson', linestyle='--', linewidth=1.5, label='Threshold value')
+                line_thresh = ax2.axhline(+abs(thresh_val), color='crimson', linestyle='--', label='Threshold value')
             handles.append(line_thresh)
             labels.append('Threshold value')
 
         ax2.set_xlabel("Time [years]")
-
-        if "flux" in output_qoi.lower():
-            ax2.set_ylabel(f"Flux ({qoi_unit})")
-        else:
-            ax2.set_ylabel(f"Concentration ({qoi_unit})")
-
-        ax2.set_title(f"location: {_display_name(z)}", fontsize=13)
+        ax2.set_ylabel(_resolve_qoi_label(output_qoi, qoi_unit))
+        ax2.set_title(f"location: {_display_name(z)}")
+        ax2.tick_params(axis='both')
         ax2.legend(
             handles=handles,
             labels=labels,
             handler_map={tuple: HandlerTuple(ndivide=1)},
             loc='best',
-            fontsize=11,
             framealpha=0.85
         )
         ax2.set_xticks(np.arange(0, t_yrs.max() + 1e5, 1e5))
@@ -464,28 +533,31 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
                     color="black", linestyle="--", alpha=0.5))
 
         if output_qoi == "I-129":
-            fig.suptitle(f"{output_qoi} concentration", fontsize=16, y=0.98)
+            fig.suptitle(f"{output_qoi} concentration", y=0.98)
         else:
-            fig.suptitle(f"{output_qoi} ", fontsize=16, y=0.98)
+            fig.suptitle(f"{output_qoi} ", y=0.98)
 
-        plt.tight_layout(w_pad=2.0, rect=[0, 0, 1, 0.97])
-        plt.subplots_adjust(wspace=0.35)
+        plt.tight_layout(w_pad=1.5, rect=rect)
+        plt.subplots_adjust(wspace=wspace)
 
         prefix = f"{mode}_timeseries" if mode else "timeseries"
-        path = output_dir / f"{prefix}_{output_qoi}_z{key}.png"
-        plt.savefig(path, dpi=150, bbox_inches='tight')
+        base_p = output_dir / f"{prefix}_{output_qoi}_z{key}"
+        saved_paths = _save_figure(fig, base_p, formats=formats, dpi=dpi)
         plt.close(fig)
-        saved.append(path)
+        saved.extend(saved_paths)
     return saved
 
 
 def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interest,
                          output_qoi, n_init, output_dir, layers_colors=None, t_start=None,
-                         qoi_unit="mol/L", sampled_units=None, mode=None, threshold=None):
+                         qoi_unit="mol/L", sampled_units=None, mode=None, threshold=None,
+                         formats=('png',), dpi=300, paper_mode=True):
     """Like plot_timeseries, but one figure: a shared column on the left and
-    one panel per depth on the right. Returns [path].
+    one panel per depth on the right.
+    paper_mode: True -> normal paper size (Overleaf publication-ready); False -> widescreen.
+    Returns [path].
     """
-    _reset_rcparams()
+    _reset_rcparams(paper_mode=paper_mode)
     if qoi_unit is None or (qoi_unit == "mol/L" and "flux" in output_qoi.lower()):
         qoi_unit = "mol/(m²·year)" if "flux" in output_qoi.lower() else "mol/L"
     if layers_colors is None:
@@ -507,13 +579,21 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
         return []
 
     n_depths = len(z_available)
-    fig_height = max(4 * n_depths, 8)
+    if paper_mode:
+        fig_height = max(2.3 * n_depths, 4.2)
+        fig = plt.figure(figsize=(6.8, fig_height))
+        wspace = 0.28
+        hspace = 0.22
+        width_ratios = [1, 2.7]
+    else:
+        fig_height = max(4.0 * n_depths, 8.0)
+        fig = plt.figure(figsize=(16, fig_height))
+        wspace = 0.35
+        hspace = 0.25
+        width_ratios = [1, 3]
 
-    # shared column on the left, one panel per depth on the right
-    from matplotlib.gridspec import GridSpec
-    fig = plt.figure(figsize=(16, fig_height))
-    gs  = GridSpec(n_depths, 2, figure=fig,
-                   width_ratios=[1, 3], wspace=0.35, hspace=0.25)
+    gs = GridSpec(n_depths, 2, figure=fig,
+                  width_ratios=width_ratios, wspace=wspace, hspace=hspace)
 
     ax_strat = fig.add_subplot(gs[:, 0])   # spans all rows
 
@@ -521,23 +601,31 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
     units_sorted    = sorted(_units_of(base_config).items(), key=lambda x: x[1], reverse=True)
     unit_names_list = [u[0].replace("_bottom", "").replace("_top", "") for u in units_sorted]
     unit_z_list     = [u[1] for u in units_sorted]
+    z_span          = abs(unit_z_list[0] - unit_z_list[-1]) if len(unit_z_list) > 1 else 1.0
 
     for i in range(len(unit_z_list) - 1):
         name  = unit_names_list[i + 1]
         color = layers_colors.get(name, 'grey')
         z_top, z_bot = unit_z_list[i], unit_z_list[i + 1]
         ax_strat.fill_betweenx([z_top, z_bot], x1=-1, x2=1,
-                               color=color, alpha=0.6, edgecolor='black')
-        if abs(z_top - z_bot) > 15:
-            ax_strat.text(0, (z_top + z_bot) / 2, _format_layer_name(name),
-                          ha='center', va='center', fontsize=8, alpha=0.8)
+                               color=color, alpha=0.6, edgecolor='black', lw=0.7)
+        thick = abs(z_top - z_bot)
+        rel_h = thick / z_span if z_span > 0 else 0
+        display_name = _format_layer_name(name)
+        min_rel = 0.055 if "\n" in display_name else 0.035
+        font_size = max(matplotlib.rcParams.get('font.size', 8.5) - 2.0, 5.5)
+        if rel_h >= min_rel:
+            layer_fs = font_size if rel_h > 0.07 else max(font_size - 1.0, 5.5)
+            ax_strat.text(0, (z_top + z_bot) / 2, display_name,
+                          ha='center', va='center', fontsize=layer_fs, fontweight='normal',
+                          color='#111111', alpha=0.9, clip_on=True)
 
     if source and source['type'] == 'line' and source['start_loc'] != source['end_loc']:
         ax_strat.fill_betweenx([source['start_loc'], source['end_loc']], -1, 1,
                                color='red', alpha=0.4, zorder=5, label='Source')
     elif source and source['type'] in ('line', 'point'):
         ax_strat.plot([-1, 1], [source['start_loc'], source['start_loc']],
-                      color='red', linestyle='--', linewidth=2, alpha=0.8,
+                      color='red', linestyle='--', alpha=0.8,
                       zorder=5, label='Source')
 
     ax_strat.set_xlim(-1.5, 1.5)   # before _draw_boundary_marker
@@ -549,6 +637,7 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
         _draw_boundary_marker(ax_strat, z, base_config, sampled_units)
     ax_strat.set_ylabel("Depth [m]")
     ax_strat.set_title("Stratigraphy")
+    ax_strat.tick_params(axis='y')
     handles, labels = ax_strat.get_legend_handles_labels()
     seen = {}
     for h, l in zip(handles, labels):
@@ -556,7 +645,7 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
     if seen:
         ax_strat.legend(seen.values(), seen.keys(),
                         loc='upper center', bbox_to_anchor=(0.5, -0.04),
-                        fontsize=8, frameon=True)
+                        frameon=True)
 
     # ── Right: one panel per depth ───────────────────────────────────────────
     ts_axes = [fig.add_subplot(gs[row, 1]) for row in range(n_depths)]
@@ -577,15 +666,15 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
             median_ogs = np.median(valid_y[key][:, t_mask], axis=0)
             p05_ogs    = np.percentile(valid_y[key][:, t_mask], 5,  axis=0)
             p95_ogs    = np.percentile(valid_y[key][:, t_mask], 95, axis=0)
-            line_ogs, = ax_ts.plot(t_arr, median_ogs, color='blue', lw=2, linestyle='--')
+            line_ogs, = ax_ts.plot(t_arr, median_ogs, color='blue', linestyle='--')
             band_ogs   = ax_ts.fill_between(t_arr, p05_ogs, p95_ogs,
                                             color='lightblue', alpha=0.5)
-            ax_ts.plot(t_arr, p05_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
-            ax_ts.plot(t_arr, p95_ogs, color='blue', lw=0.8, linestyle='--', alpha=0.6)
+            ax_ts.plot(t_arr, p05_ogs, color='blue', linestyle='--', alpha=0.6)
+            ax_ts.plot(t_arr, p95_ogs, color='blue', linestyle='--', alpha=0.6)
             handles.append((band_ogs, line_ogs))
             labels.append('OGS Reference (5%–95%)')
 
-        line_surr, = ax_ts.plot(t_arr, median_surr, color='green', lw=2, linestyle='-')
+        line_surr, = ax_ts.plot(t_arr, median_surr, color='green', linestyle='-')
         band_surr  = ax_ts.fill_between(t_arr, p05_surr, p95_surr,
                                         color='lightgreen', alpha=0.5)
         handles.append((band_surr, line_surr))
@@ -594,24 +683,20 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
         if threshold is not None:
             thresh_val = float(threshold)
             if 'bottom' in str(z).lower() or (median_surr.mean() < 0):
-                line_thresh = ax_ts.axhline(-abs(thresh_val), color='crimson', linestyle='--', linewidth=1.5, label='Threshold value')
+                line_thresh = ax_ts.axhline(-abs(thresh_val), color='crimson', linestyle='--', label='Threshold value')
             else:
-                line_thresh = ax_ts.axhline(+abs(thresh_val), color='crimson', linestyle='--', linewidth=1.5, label='Threshold value')
+                line_thresh = ax_ts.axhline(+abs(thresh_val), color='crimson', linestyle='--', label='Threshold value')
             handles.append(line_thresh)
             labels.append('Threshold value')
 
-        if "flux" in output_qoi.lower():
-            ax_ts.set_ylabel(f"Flux ({qoi_unit})")
-        else:
-            ax_ts.set_ylabel(f"Concentration ({qoi_unit})")
-
+        ax_ts.set_ylabel(_resolve_qoi_label(output_qoi, qoi_unit))
         ax_ts.set_title(f"location: {_display_name(z)}")
+        ax_ts.tick_params(axis='both')
         ax_ts.legend(
             handles=handles,
             labels=labels,
             handler_map={tuple: HandlerTuple(ndivide=1)},
             loc='best',
-            fontsize=9,
             framealpha=0.85
         )
         ax_ts.set_xticks(np.arange(0, t_arr.max() + 1e5, 1e5))
@@ -634,35 +719,92 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
 
     z_tag = "_".join(_get_tag(z) for z in z_available)
     if output_qoi == "I-129":
-        fig.suptitle(f"{output_qoi} concentration", fontsize=16, y=0.98)
+        fig.suptitle(f"{output_qoi} concentration", y=0.98)
     else:
-        fig.suptitle(f"{output_qoi} ", fontsize=16, y=0.98)
-    plt.tight_layout(w_pad=2.0, rect=[0, 0, 1, 0.97])
-    plt.subplots_adjust(wspace=0.35, hspace=0.25)
+        fig.suptitle(f"{output_qoi} ", y=0.98)
+    rect = [0, 0, 1, 0.97]
+    plt.tight_layout(w_pad=1.5, rect=rect)
+    plt.subplots_adjust(wspace=wspace, hspace=hspace)
 
     prefix = f"{mode}_timeseries_grid" if mode else "timeseries_grid"
-    path = output_dir / f"{prefix}_{output_qoi}_z{z_tag}.png"
-    plt.savefig(path, dpi=150, bbox_inches='tight')
+    base_p = output_dir / f"{prefix}_{output_qoi}_z{z_tag}"
+    saved_paths = _save_figure(fig, base_p, formats=formats, dpi=dpi)
     plt.close(fig)
-    return [path]
+    return saved_paths
 
 
 def _clean_param_name(param: str) -> str:
-    """Clean parameter name for display by stripping technical prefixes and replacing underscores with spaces."""
+    """Clean parameter name for display.
+
+    For nuclide-related parameters (e.g. nuclide_water_diffusivity_data_Host_rock_I-129),
+    extracts the property type from the folder name (diffusivity, sorption, species, energy)
+    and formats nicely as '{layer} {property}'. Also handles geometry and rock_data prefixes.
+    """
     s = str(param)
+
+    # 1. Nuclide property folders where parameter type is in the folder prefix
+    if s.startswith("nuclide_"):
+        nuclide_prop_map = [
+            ("water_diffusivity", "diffusivity"),
+            ("diffusivity", "diffusivity"),
+            ("sorption", "sorption"),
+            ("species", "species"),
+            ("emitted_energy", "energy"),
+            ("energy", "energy"),
+        ]
+        matched_prop = None
+        remainder = None
+        for keyword, display_prop in nuclide_prop_map:
+            prefix_data = f"nuclide_{keyword}_data_"
+            prefix_nodata = f"nuclide_{keyword}_"
+            if s.startswith(prefix_data):
+                matched_prop = display_prop
+                remainder = s[len(prefix_data):]
+                break
+            elif s.startswith(prefix_nodata):
+                matched_prop = display_prop
+                remainder = s[len(prefix_nodata):]
+                break
+
+        if matched_prop and remainder:
+            parts = remainder.rsplit("_", 1)
+            # If the trailing part looks like a nuclide (e.g. 'I-129', has digits or hyphen)
+            if len(parts) == 2 and any(char.isdigit() for char in parts[1]):
+                layer_part = parts[0]
+            else:
+                layer_part = remainder
+
+            clean_layer = layer_part.replace("_", " ").strip()
+            if matched_prop in clean_layer.lower():
+                return clean_layer
+            else:
+                return f"{clean_layer} {matched_prop}"
+
+    # 2. Standard technical prefixes
     for prefix in [
-        'geometry_rock_interface_',
-        'geometry_',
-        'rock_data_',
-        'nuclide_water_diffusivity_data_',
+        "geometry_rock_interface_",
+        "geometry_units_",
+        "geometry_",
+        "rock_data_",
     ]:
         if s.startswith(prefix):
             s = s[len(prefix):]
             break
-    return s.replace('_', ' ')
+
+    # 3. Fallback backup for unprefixed nuclide strings like 'Host_rock_I-129'
+    if re.search(r"[A-Za-z]+-\d+", s) and not any(
+        kw in s.lower()
+        for kw in ["diffusiv", "porosity", "density", "sorption", "species", "energy"]
+    ):
+        s_clean = re.sub(r"_?[A-Za-z]+-\d+", "", s).replace("_", " ").strip()
+        if s_clean:
+            return f"{s_clean} diffusivity"
+
+    return s.replace("_", " ")
 
 
-def _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=0.01):
+def _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=0.01,
+                              t_interest=None, t_values=None, paper_mode=True):
     """Render Sobol sensitivity ranking bar chart onto the provided ax."""
     params = set()
     for k in indices:
@@ -672,6 +814,22 @@ def _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=0.01):
         ax.text(0.5, 0.5, "No Sobol parameters found", ha="center", va="center")
         return False
 
+    # Determine time slice indices if t_interest and t_values are provided
+    t_idx_slice = None
+    time_label_str = None
+    if t_values is not None and t_interest is not None:
+        t_arr = np.asarray(t_values, dtype=float)
+        t_targets = [float(t) for t in (t_interest if isinstance(t_interest, (list, tuple)) else [t_interest])]
+        matched_indices = []
+        for target in t_targets:
+            idx = int(np.argmin(np.abs(t_arr - target)))
+            if idx not in matched_indices:
+                matched_indices.append(idx)
+        if matched_indices:
+            t_idx_slice = sorted(matched_indices)
+            formatted_times = [_format_time_tick(t_arr[i]) for i in t_idx_slice]
+            time_label_str = ", ".join(formatted_times) + " yr"
+
     stats = []
     for p in params:
         st_vals = []
@@ -680,9 +838,15 @@ def _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=0.01):
             if not isinstance(indices[k], dict):
                 continue
             if 'ST' in indices[k] and p in indices[k]['ST']:
-                st_vals.extend(np.asarray(indices[k]['ST'][p]).flatten())
+                arr = np.asarray(indices[k]['ST'][p])
+                if t_idx_slice is not None and arr.ndim > 0:
+                    arr = arr[:, t_idx_slice] if arr.ndim > 1 else arr[t_idx_slice]
+                st_vals.extend(arr.flatten())
             if 'S1' in indices[k] and p in indices[k]['S1']:
-                s1_vals.extend(np.asarray(indices[k]['S1'][p]).flatten())
+                arr = np.asarray(indices[k]['S1'][p])
+                if t_idx_slice is not None and arr.ndim > 0:
+                    arr = arr[:, t_idx_slice] if arr.ndim > 1 else arr[t_idx_slice]
+                s1_vals.extend(arr.flatten())
         st_mean = float(np.nanmean(st_vals)) if st_vals else 0.0
         st_max  = float(np.nanmax(st_vals)) if st_vals else 0.0
         s1_mean = float(np.nanmean(s1_vals)) if s1_vals else 0.0
@@ -710,19 +874,30 @@ def _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=0.01):
     ax.barh(y_pos - height/2, s1, height, label='First-order (S1)', color='#2ca02c', alpha=0.85)
 
     ax.set_yticks(y_pos)
-    ax.set_yticklabels(names, fontsize=10)
-    ax.set_xlabel("Time- & Domain-Averaged Sobol Index", fontsize=11)
-    ax.set_title(f"Global Parameter Sensitivity Ranking — {output_qoi}", fontsize=13)
-    ax.legend(loc='lower right', fontsize=10)
+    ax.set_yticklabels(names)
+    ax.tick_params(axis='both')
+    ax.set_ylabel("Input parameter")
+    
+    if time_label_str:
+        ax.set_xlabel(f"Domain-Averaged Sobol Index [t = {time_label_str}]")
+        ax.set_title(f"Global Parameter Sensitivity Ranking — {output_qoi}\n[t = {time_label_str}]")
+    else:
+        ax.set_xlabel("Time- & Domain-Averaged Sobol Index")
+        ax.set_title(f"Global Parameter Sensitivity Ranking — {output_qoi}")
+
+    ax.legend(loc='lower right')
     ax.grid(True, alpha=0.3, axis='x')
     return True
 
 
-def plot_sobol_ranking(indices, output_qoi, n_init, output_dir=None, mode="forwardUQ", min_sensitivity=0.01, ax=None):
+def plot_sobol_ranking(indices, output_qoi, n_init, output_dir=None, mode="forwardUQ",
+                       min_sensitivity=0.01, ax=None, t_interest=None, t_values=None,
+                       formats=('png',), dpi=300, paper_mode=True):
     """Single horizontal bar chart ranking parameters by overall Sobol sensitivity."""
-    _reset_rcparams()
+    _reset_rcparams(paper_mode=paper_mode)
     if ax is not None:
-        _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=min_sensitivity)
+        _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=min_sensitivity,
+                                  t_interest=t_interest, t_values=t_values, paper_mode=paper_mode)
         return [ax]
 
     params = set()
@@ -733,8 +908,15 @@ def plot_sobol_ranking(indices, output_qoi, n_init, output_dir=None, mode="forwa
         print("  plot_sobol_ranking: no Sobol parameters found.")
         return []
 
-    fig, ax = plt.subplots(figsize=(10, max(5, len(params) * 0.4 + 2)))
-    ok = _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=min_sensitivity)
+    if paper_mode:
+        fig_h = max(2.6, min(4.5, len(params) * 0.28 + 1.0))
+        fig, ax = plt.subplots(figsize=(4.8, fig_h))
+    else:
+        fig_h = max(3.2, min(5.0, len(params) * 0.35 + 1.3))
+        fig, ax = plt.subplots(figsize=(6.0, fig_h))
+
+    ok = _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=min_sensitivity,
+                                  t_interest=t_interest, t_values=t_values, paper_mode=paper_mode)
     if not ok:
         plt.close(fig)
         return []
@@ -742,23 +924,51 @@ def plot_sobol_ranking(indices, output_qoi, n_init, output_dir=None, mode="forwa
 
     prefix_mode = "sensitivity" if mode in ("forwardUQ", "sensitivity", None) else mode
     prefix = f"{prefix_mode}_sobol_ranking"
-    path = output_dir / f"{prefix}_{output_qoi}.png"
-    plt.savefig(path, dpi=150, bbox_inches='tight')
+    base_p = output_dir / f"{prefix}_{output_qoi}"
+    saved_paths = _save_figure(fig, base_p, formats=formats, dpi=dpi)
     plt.close(fig)
-    print(f"  plot_sobol_ranking: saved {path.name}")
-    return [path]
+    for p in saved_paths:
+        print(f"  plot_sobol_ranking: saved {p.name}")
+    return saved_paths
+
+
+def _format_time_tick(val):
+    """Format time values for plot tick labels (e.g. 1e5, 5e5, 1e6, or integer years)."""
+    try:
+        t = float(val)
+    except (ValueError, TypeError):
+        return str(val)
+    if t == 0:
+        return "0"
+    if abs(t) >= 1e4 or (0 < abs(t) < 0.1):
+        s = f"{t:.2e}".replace("+0", "").replace("+", "").replace("-0", "-")
+        parts = s.split("e")
+        base = parts[0].rstrip("0").rstrip(".")
+        return f"{base}e{parts[1]}"
+    elif t == int(t):
+        return str(int(t))
+    else:
+        return f"{t:.2g}"
 
 
 def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
-                       index_types=('ST', 'S1'), min_sensitivity=0, t_start=None, mode="sensitivity", base_config=None):
+                       index_types=('ST', 'S1'), min_sensitivity=0, t_start=None,
+                       mode="sensitivity", base_config=None, t_values=None, t_interest=None,
+                       formats=('png',), dpi=300, paper_mode=True):
     """Heatmap of Sobol indices over time, one per depth and index type.
 
     min_sensitivity: drop parameters whose max index is below this.
     t_start: drop the time steps before this.
+    t_values: array/list of actual time step values in years.
+    t_interest: filter columns to these time snapshot(s).
+    paper_mode: True -> normal paper size (Overleaf publication-ready); False -> widescreen.
     Returns the saved file paths.
     """
-    _reset_rcparams()
+    _reset_rcparams(paper_mode=paper_mode)
     saved = []
+
+    if t_values is None and hasattr(indices, 't_values'):
+        t_values = indices.t_values
 
     z_list = [z_interest] if isinstance(z_interest, (str, int, float, np.number)) else list(z_interest)
     for z in z_list:
@@ -776,6 +986,8 @@ def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
                 for param, values in indices[key][idx_type].items()
             }
             df      = pd.DataFrame(df_dict).T
+            if t_values is not None and len(t_values) == df.shape[1]:
+                df.columns = [float(t) for t in t_values]
             df_filt = df.dropna(how='all').fillna(0).clip(lower=0)
             df_filt = df_filt[df_filt.max(axis=1) > min_sensitivity]
 
@@ -789,36 +1001,73 @@ def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
                 except Exception:
                     pass  # labels are not numbers, keep all
 
+            # filter columns by t_interest if provided
+            if t_interest is not None and len(df_filt.columns) > 0:
+                try:
+                    col_vals = pd.to_numeric(df_filt.columns, errors='coerce').values
+                    t_targets = [float(t) for t in (t_interest if isinstance(t_interest, (list, tuple)) else [t_interest])]
+                    keep_indices = []
+                    for target in t_targets:
+                        idx = int(np.argmin(np.abs(col_vals - target)))
+                        if idx not in keep_indices:
+                            keep_indices.append(idx)
+                    keep_cols = df_filt.columns[sorted(keep_indices)]
+                    df_filt = df_filt.loc[:, keep_cols]
+                except Exception:
+                    pass
+
             if df_filt.empty:
                 print(f"  plot_sobol_heatmap: skipping z={z} [{idx_type}] — no sensitivity above {min_sensitivity}.")
                 continue
 
-            fig, ax = plt.subplots(figsize=(14, max(6, len(df_filt) * 0.5 + 2)))
+            n_params = len(df_filt)
+            if paper_mode:
+                fig_h = max(2.6, min(4.5, n_params * 0.28 + 1.1))
+                fig, ax = plt.subplots(figsize=(4.8, fig_h))
+            else:
+                fig_h = max(3.0, min(5.0, n_params * 0.35 + 1.4))
+                fig, ax = plt.subplots(figsize=(6.0, fig_h))
+
+            cbar_kws = {'label': f'Sobol {idx_type} index', 'pad': 0.02, 'shrink': 0.9}
             sns.heatmap(df_filt, cmap='magma', ax=ax,
-                        cbar_kws={'label': f'Sobol {idx_type} index'},
+                        cbar_kws=cbar_kws,
                         linewidths=0.1, linecolor='grey')
+
+            # Format colorbar font size
+            if ax.collections and ax.collections[0].colorbar:
+                cbar = ax.collections[0].colorbar
+                cbar.set_label(f'Sobol {idx_type} index')
+
             try:
                 z_label = f"z = {float(z):.1f} m"
             except ValueError:
                 z_label = f"location: {str(z).replace('_', ' ')}"
-            ax.set_title(f'Temporal evolution of {idx_type} Sobol indices  [{z_label}]', fontsize=14)
-            ax.set_xlabel('Time step')
-            ax.set_ylabel('Input parameter')
+            ax.set_title(f'{idx_type} Sobol indices\n[{z_label}]', fontweight='bold')
+            if t_values is not None:
+                ax.set_xlabel('Time [years]', labelpad=5)
+            else:
+                ax.set_xlabel('Time step', labelpad=5)
+            ax.set_ylabel('Input parameter', labelpad=5)
+            ax.tick_params(axis='both')
 
             # only every Nth tick label
             n_cols = len(df_filt.columns)
             step = max(1, n_cols // 10)
             ax.set_xticks(np.arange(0, n_cols, step) + 0.5)
-            ax.set_xticklabels(df_filt.columns[::step], rotation=45, ha='right', fontsize=9)
+            tick_cols = df_filt.columns[::step]
+            formatted_labels = [_format_time_tick(c) for c in tick_cols]
+            rot = 0 if n_cols <= 5 else 40
+            ha = 'center' if n_cols <= 5 else 'right'
+            ax.set_xticklabels(formatted_labels, rotation=rot, ha=ha)
 
             plt.tight_layout()
 
             prefix_mode = "sensitivity" if mode in ("forwardUQ", "sensitivity", None) else mode
             prefix = f"{prefix_mode}_sobol"
-            path = output_dir / f"{prefix}_{idx_type}_{output_qoi}_z{key}.png"
-            fig.savefig(path, dpi=150, bbox_inches='tight')
+            base_p = output_dir / f"{prefix}_{idx_type}_{output_qoi}_z{key}"
+            saved_paths = _save_figure(fig, base_p, formats=formats, dpi=dpi)
             plt.close(fig)
-            saved.append(path)
+            saved.extend(saved_paths)
 
             # print the top 5 parameters
             means = df_filt.mean(axis=1).sort_values(ascending=False)
@@ -831,13 +1080,15 @@ def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
 
 
 def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init, output_dir,
-                      qoi_unit="mol/L", mode=None, base_config=None):
+                      qoi_unit="mol/L", mode=None, base_config=None, formats=('png',), dpi=300,
+                      paper_mode=True):
     """Histograms of OGS vs surrogate, one panel per (z, t).
 
     z and t can be single values or lists (rows = depths, columns = times).
+    paper_mode: True -> normal paper size (Overleaf publication-ready); False -> widescreen.
     Returns the saved path, or None if no panel could be drawn.
     """
-    _reset_rcparams()
+    _reset_rcparams(paper_mode=paper_mode)
     if qoi_unit is None or (qoi_unit == "mol/L" and "flux" in output_qoi.lower()):
         qoi_unit = "mol/(m²·year)" if "flux" in output_qoi.lower() else "mol/L"
 
@@ -848,9 +1099,16 @@ def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init,
     n_rows = len(z_list)
     n_cols = len(t_list)
 
-    fig, axes = plt.subplots(n_rows, n_cols,
-                             figsize=(5 * n_cols, 4 * n_rows),
-                             squeeze=False)
+    if paper_mode:
+        fig_w = min(6.8, max(2.2 * n_cols + 0.4, 4.0))
+        fig_h = max(2.2 * n_rows, 3.0)
+        fig, axes = plt.subplots(n_rows, n_cols,
+                                 figsize=(fig_w, fig_h),
+                                 squeeze=False)
+    else:
+        fig, axes = plt.subplots(n_rows, n_cols,
+                                 figsize=(5 * n_cols, 4 * n_rows),
+                                 squeeze=False)
 
     any_panel = False
     for ri, z_val in enumerate(z_list):
@@ -873,45 +1131,47 @@ def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init,
             if "flux" not in output_qoi.lower():
                 ax.set_xlim(left=0)
             ax.xaxis.set_major_locator(plt.MaxNLocator(6))
-            qoi_type = "Flux" if "flux" in output_qoi.lower() else "Concentration"
-            ax.set_xlabel(f"{qoi_type} ({qoi_unit})")
+            ax.set_xlabel(_resolve_qoi_label(output_qoi, qoi_unit))
             ax.set_ylabel("Density")
             try:
                 z_label = f"z = {float(z_val):.1f} m"
             except ValueError:
                 z_label = f"location: {str(z_val).replace('_', ' ')}"
             ax.set_title(f"{z_label},  t = {t_actual:.0f} yr")
-            ax.legend(fontsize=7)
+            ax.tick_params(axis='both')
+            ax.legend()
             any_panel = True
 
     if not any_panel:
         plt.close(fig)
         return None
 
-    fig.suptitle(f"Distribution — {output_qoi}", fontsize=12)
+    fig.suptitle(f"Distribution — {output_qoi}")
     plt.tight_layout()
 
     # filename lists all z and t
     z_tag = "_".join(_get_tag(zv) for zv in z_list)
     t_tag = "_".join(str(int(tv)) for tv in t_list)
     prefix = f"{mode}_distribution" if mode else "distribution"
-    path = output_dir / f"{prefix}_{output_qoi}_z{z_tag}_t{t_tag}.png"
-    plt.savefig(path, dpi=150, bbox_inches='tight')
+    base_p = output_dir / f"{prefix}_{output_qoi}_z{z_tag}_t{t_tag}"
+    saved_paths = _save_figure(fig, base_p, formats=formats, dpi=dpi)
     plt.close(fig)
-    return path
+    return saved_paths
 
 
 def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
                        output_qoi, n_init, output_dir=None, t=None,
-                       layers_colors=None, t_start=None, qoi_unit="mol/L", mode=None, ax=None):
+                       layers_colors=None, t_start=None, qoi_unit="mol/L", mode=None, ax=None,
+                       formats=('png',), dpi=300, paper_mode=True):
     """Concentration vs depth at fixed times, with the layers in the background.
 
     t: time or list of times (one file each); None = last time step.
     t_start is accepted but not used here.
     If ax is provided, renders the depth profile at the specified time directly on ax and returns [ax].
+    paper_mode: True -> normal paper size (Overleaf publication-ready); False -> widescreen.
     Returns the saved file paths or [ax].
     """
-    _reset_rcparams()
+    _reset_rcparams(paper_mode=paper_mode)
     if qoi_unit is None or (qoi_unit == "mol/L" and "flux" in output_qoi.lower()):
         qoi_unit = "mol/(m²·year)" if "flux" in output_qoi.lower() else "mol/L"
     if layers_colors is None:
@@ -948,7 +1208,7 @@ def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
         x_hi = x_max * 1.5 if x_max > 0 else 1.0
         _draw_depth_profile_frame(
             ax, stats, base_config, z_available, output_qoi, qoi_unit,
-            t_actual, x_lim=(0, x_hi), layers_colors=layers_colors,
+            t_actual, x_lim=(0, x_hi), layers_colors=layers_colors, paper_mode=paper_mode,
         )
         return [ax]
 
@@ -964,19 +1224,23 @@ def plot_depth_profile(valid_y, y_pred, t_values_array, base_config, z_interest,
                     stats['p95_ogs'].max() if stats['has_reference'] else 0)
         x_hi = x_max * 1.5 if x_max > 0 else 1.0
 
-        fig, ax = plt.subplots(figsize=(8, 10))
+        if paper_mode:
+            fig, ax = plt.subplots(figsize=(4.5, 5.5))
+        else:
+            fig, ax = plt.subplots(figsize=(8, 10))
         _draw_depth_profile_frame(
             ax, stats, base_config, z_available, output_qoi, qoi_unit,
-            t_actual, x_lim=(0, x_hi), layers_colors=layers_colors,
+            t_actual, x_lim=(0, x_hi), layers_colors=layers_colors, paper_mode=paper_mode,
         )
         plt.tight_layout()
 
         prefix = f"{mode}_profile" if mode else "depth_profile"
-        path = output_dir / f"{prefix}_{output_qoi}_t{int(t_actual)}.png"
-        plt.savefig(path, dpi=150, bbox_inches='tight')
+        base_p = output_dir / f"{prefix}_{output_qoi}_t{int(t_actual)}"
+        saved_paths = _save_figure(fig, base_p, formats=formats, dpi=dpi)
         plt.close(fig)
-        saved.append(path)
-        print(f"  plot_depth_profile: saved {path.name}")
+        saved.extend(saved_paths)
+        for p in saved_paths:
+            print(f"  plot_depth_profile: saved {p.name}")
 
     return saved
 
@@ -1021,7 +1285,7 @@ def _depth_profile_stats(valid_y, y_pred, z_available, t_idx, base_config, mode=
 
 def _draw_depth_profile_frame(ax, stats, base_config, z_available,
                               output_qoi, qoi_unit, t_actual, x_lim,
-                              layers_colors):
+                              layers_colors, paper_mode=True):
     """Draw one depth-profile frame (static plot and GIF).
 
     x_lim is fixed so GIF frames don't jump.
@@ -1032,17 +1296,29 @@ def _draw_depth_profile_frame(ax, stats, base_config, z_available,
     unit_names_list = [u[0].replace("_bottom", "").replace("_top", "") for u in units_sorted]
     unit_z_list     = [u[1] for u in units_sorted]
 
+    base_fs = matplotlib.rcParams.get('font.size', 8.5)
+    fs_layer = max(base_fs - 2.0, 5.5)
+    fs_source = max(base_fs - 1.5, 6.0)
+    lw_main = matplotlib.rcParams.get('lines.linewidth', 1.5)
+    lw_bound = max(lw_main * 0.5, 0.7)
+
     # layer background
+    z_span = abs(unit_z_list[0] - unit_z_list[-1]) if len(unit_z_list) > 1 else (abs(depths.max() - depths.min()) if len(depths) > 1 else 1.0)
     for i in range(len(unit_z_list) - 1):
         name  = unit_names_list[i + 1]
         color = layers_colors.get(name, 'grey')
         z_top, z_bot = unit_z_list[i], unit_z_list[i + 1]
         ax.axhspan(z_bot, z_top, color=color, alpha=0.25, linewidth=0)
-        if abs(z_top - z_bot) > 15:
+        thick = abs(z_top - z_bot)
+        rel_h = thick / z_span if z_span > 0 else 0
+        display_name = _format_layer_name(name, max_line_len=16)
+        min_rel = 0.055 if "\n" in display_name else 0.035
+        if rel_h >= min_rel:
             # x in axes fraction: label stays at the right edge
-            ax.text(0.98, (z_top + z_bot) / 2, _format_layer_name(name),
-                    ha='right', va='center', fontsize=9, color='black', alpha=0.85,
-                    transform=ax.get_yaxis_transform())
+            font_size = fs_layer if rel_h > 0.07 else max(fs_layer - 1.0, 5.5)
+            ax.text(0.98, (z_top + z_bot) / 2, display_name,
+                    ha='right', va='center', fontsize=font_size, color='#333333', alpha=0.85,
+                    transform=ax.get_yaxis_transform(), clip_on=True)
 
     # source zone
     if source and source['type'] in ('line', 'point'):
@@ -1053,7 +1329,7 @@ def _draw_depth_profile_frame(ax, stats, base_config, z_available,
         ax.annotate('Source zone',
                     xy=(0.02, (source['start_loc'] + source['end_loc']) / 2),
                     xycoords=('axes fraction', 'data'),
-                    fontsize=8, color='red', va='center', fontstyle='italic')
+                    fontsize=fs_source, color='red', va='center', fontstyle='italic')
 
     # OGS reference: filled band + median line + confidence bounds (no markers)
     if stats['has_reference']:
@@ -1062,24 +1338,24 @@ def _draw_depth_profile_frame(ax, stats, base_config, z_available,
             depths_ref = depths
         ax.fill_betweenx(depths_ref, stats['p05_ogs'], stats['p95_ogs'],
                          color='darkorange', alpha=0.30, zorder=2)
-        ax.plot(stats['p05_ogs'], depths_ref, color='darkorange', lw=1.0, linestyle=':', alpha=0.7, zorder=3)
-        ax.plot(stats['p95_ogs'], depths_ref, color='darkorange', lw=1.0, linestyle=':', alpha=0.7, zorder=3)
+        ax.plot(stats['p05_ogs'], depths_ref, color='darkorange', lw=lw_bound, linestyle=':', alpha=0.7, zorder=3)
+        ax.plot(stats['p95_ogs'], depths_ref, color='darkorange', lw=lw_bound, linestyle=':', alpha=0.7, zorder=3)
         ax.plot(stats['median_ogs'], depths_ref,
-                '-', color='darkorange', lw=2.5, alpha=0.9,
+                '-', color='darkorange', lw=lw_main, alpha=0.9,
                 label='OGS Reference (5%–95%)', zorder=4)
 
     # surrogate band — purple solid fill + median dashed line (no markers)
     ax.fill_betweenx(depths, stats['p05_surr'], stats['p95_surr'],
                      color='purple', alpha=0.25, zorder=2)
     ax.plot(stats['median_surr'], depths,
-            '--', dashes=(6, 3), color='purple', lw=2.0, alpha=0.95,
+            '--', dashes=(6, 3), color='purple', lw=lw_main, alpha=0.95,
             label='Surrogate Model (5%–95%)', zorder=5)
 
-    qoi_type = "Flux" if "flux" in output_qoi.lower() else "Concentration"
-    ax.set_xlabel(f"{output_qoi} {qoi_type} ({qoi_unit})")
+    ax.set_xlabel(_resolve_qoi_label(output_qoi, qoi_unit))
     ax.set_ylabel("Depth [m]")
     ax.set_title(f"Depth profile at t = {t_actual:.3g} yr  ({output_qoi})")
-    ax.legend(loc='lower right', fontsize=10)
+    ax.tick_params(axis='both')
+    ax.legend(loc='lower right')
     ax.grid(True, alpha=0.3)
 
 
@@ -1182,14 +1458,267 @@ def plot_depth_profile_gif(valid_y, y_pred, t_values_array, base_config, z_inter
     plt.close(fig)
     print(f"  plot_depth_profile_gif: saved {path.name} "
           f"({len(frames)} frames @ {fps} fps)")
-    return [path]
+
+def plot_profile_evolution(valid_y, y_pred, t_values_array, base_config, z_interest,
+                           output_qoi, n_init, output_dir, t=None, layers_colors=None,
+                           qoi_unit="mol/L", mode=None, scale="linear", sharex=True,
+                           z_min=None, z_max=None, formats=('png',), dpi=300, paper_mode=True):
+    """Multi-timestep depth profiles in a single figure:
+    Stratigraphy column on the left (Panel 1), and clean depth profiles (no background
+    shading) across timesteps on the right.
+
+    scale: 'linear' (default) or 'log' (can be toggled in code).
+    paper_mode: True -> normal paper size (Overleaf publication-ready); False -> widescreen.
+    Returns list of saved file paths [path].
+    """
+    _reset_rcparams(paper_mode=paper_mode)
+    if qoi_unit is None or (qoi_unit == "mol/L" and "flux" in output_qoi.lower()):
+        qoi_unit = "mol/(m²·year)" if "flux" in output_qoi.lower() else "mol/L"
+    if layers_colors is None:
+        layers_colors = _colors_for(base_config)
+
+    t_arr = np.asarray(t_values_array)
+    if t is None:
+        if len(t_arr) <= 4:
+            key_times = list(t_arr)
+        else:
+            indices = [0, len(t_arr) // 2, len(t_arr) - 1]
+            key_times = [float(t_arr[i]) for i in indices]
+    elif np.isscalar(t):
+        key_times = [float(t)]
+    else:
+        key_times = [float(v) for v in t]
+
+    if not key_times:
+        print("  plot_profile_evolution: no timesteps specified — skipping.")
+        return []
+
+    # Filter and sort depths
+    z_available = [z for z in z_interest if _get_key(z, y_pred, base_config) in y_pred]
+    z_available = sorted(
+        z_available,
+        key=lambda z: _get_numeric_depth(z, base_config) or 0.0,
+        reverse=True
+    )
+    if not z_available:
+        print("  plot_profile_evolution: none of z_interest found in y_pred — skipping.")
+        return []
+
+    depths_numeric = [_get_numeric_depth(z, base_config) for z in z_available]
+    depths_numeric = [d for d in depths_numeric if d is not None]
+    if depths_numeric:
+        pad = abs(max(depths_numeric) - min(depths_numeric)) * 0.05
+        if z_min is None:
+            z_min = min(depths_numeric) - pad
+        if z_max is None:
+            z_max = max(depths_numeric) + pad
+    else:
+        z_min = z_min if z_min is not None else -1800.0
+        z_max = z_max if z_max is not None else 0.0
+
+    # Nearest available timesteps and stats
+    key_idx = [int(np.argmin(np.abs(t_arr - tv))) for tv in key_times]
+    key_stats = [_depth_profile_stats(valid_y, y_pred, z_available, ti, base_config, mode=mode) for ti in key_idx]
+    key_tact = [float(t_arr[ti]) for ti in key_idx]
+
+    from matplotlib.ticker import MaxNLocator, FuncFormatter
+    n_cols = len(key_tact) + 1
+    if paper_mode:
+        fig_width = min(6.8, max(1.35 * n_cols + 0.8, 5.0))
+        fig = plt.figure(figsize=(fig_width, 4.2))
+        wspace = 0.24
+    else:
+        fig_width = max(3.4 * n_cols + 1.0, 11.0)
+        fig = plt.figure(figsize=(fig_width, 8.5))
+        wspace = 0.22
+
+    base_fs = matplotlib.rcParams.get('font.size', 8.5)
+    fs_layer = max(base_fs - 2.0, 5.5)
+    lw_main = matplotlib.rcParams.get('lines.linewidth', 1.5)
+    lw_bound = max(lw_main * 0.5, 0.7)
+
+    width_ratios = [0.85] + [1.2] * len(key_tact)
+    gs = GridSpec(1, n_cols, figure=fig, width_ratios=width_ratios, wspace=wspace)
+
+    # ── Panel 1: Stratigraphy Column ─────────────────────────────────────────
+    ax_strat = fig.add_subplot(gs[0, 0])
+    units_sorted = sorted(_units_of(base_config).items(), key=lambda x: x[1], reverse=True)
+    unit_names_list = [u[0].replace("_bottom", "").replace("_top", "") for u in units_sorted]
+    unit_z_list = [u[1] for u in units_sorted]
+    source = _source_of(base_config)
+    z_span = abs(z_max - z_min) if (z_max is not None and z_min is not None) else (abs(unit_z_list[0] - unit_z_list[-1]) if unit_z_list else 1.0)
+
+    for i in range(len(unit_z_list) - 1):
+        name = unit_names_list[i + 1]
+        color = layers_colors.get(name, 'grey')
+        z_top, z_bot = unit_z_list[i], unit_z_list[i + 1]
+        ax_strat.axhspan(z_bot, z_top, xmin=0.04, xmax=0.96,
+                         color=color, alpha=0.65, edgecolor='#333333', lw=0.8, zorder=2)
+        if z_bot < z_max and z_top > z_min:
+            vis_bot = max(z_bot, z_min)
+            vis_top = min(z_top, z_max)
+            z_mid = (vis_bot + vis_top) / 2
+            layer_thickness = abs(vis_top - vis_bot)
+            rel_h = layer_thickness / z_span if z_span > 0 else 0
+
+            display_name = _format_layer_name(name)
+            min_rel = 0.055 if "\n" in display_name else 0.035
+            if rel_h >= min_rel:
+                font_size = fs_layer if rel_h > 0.07 else max(fs_layer - 1.0, 5.5)
+                ax_strat.text(0.5, z_mid, display_name,
+                              ha='center', va='center', fontsize=font_size, fontweight='normal',
+                              color='#111111', alpha=0.9, zorder=4, clip_on=True)
+
+    if source and source.get("start_loc") is not None:
+        s_start = source["start_loc"]
+        s_end = source.get("end_loc", s_start)
+        if s_start != s_end:
+            ax_strat.axhspan(min(s_start, s_end), max(s_start, s_end), xmin=0.04, xmax=0.96,
+                             color='red', alpha=0.5, zorder=5, label='Source')
+        else:
+            ax_strat.axhline(s_start, color='red', linestyle='--', lw=2.0, zorder=5, label='Source')
+
+    ax_strat.set_xlim(0, 1)
+    ax_strat.set_xticks([])
+    ax_strat.set_ylabel("Depth [m]")
+    ax_strat.set_title("Stratigraphy", pad=8)
+    ax_strat.set_ylim(z_min, z_max)
+    ax_strat.tick_params(axis="y")
+    ax_strat.grid(axis="y", linestyle=":", color="gray", alpha=0.5)
+    for spine in ax_strat.spines.values():
+        spine.set_linewidth(0.8)
+    ax_strat.spines["top"].set_visible(False)
+    ax_strat.spines["bottom"].set_visible(False)
+
+    # ── Panels 2..N: Clean Depth Profiles across Timesteps ───────────────────
+    qoi_type = "Flux" if "flux" in output_qoi.lower() else "Concentration"
+    all_p95 = []
+    prof_axes = []
+
+    for i, (stats, t_val) in enumerate(zip(key_stats, key_tact)):
+        ax = fig.add_subplot(
+            gs[0, i + 1],
+            sharey=ax_strat,
+            sharex=prof_axes[0] if (sharex and prof_axes) else None
+        )
+        prof_axes.append(ax)
+
+        depths = stats['depths']
+        p05 = stats['p05_surr']
+        p95 = stats['p95_surr']
+        median = stats['median_surr']
+        all_p95.append(float(np.nanmax(p95)))
+
+        # Formation boundary guide lines
+        for z_b in unit_z_list:
+            if z_min <= z_b <= z_max:
+                ax.axhline(z_b, color='gray', linestyle='--', linewidth=0.7, alpha=0.45, zorder=1)
+
+        # OGS reference (validation mode)
+        if stats['has_reference']:
+            depths_ref = stats.get('depths_ogs', depths)
+            p05_ref = stats['p05_ogs']
+            p95_ref = stats['p95_ogs']
+            med_ref = stats['median_ogs']
+            all_p95.append(float(np.nanmax(p95_ref)))
+
+            if scale == "log":
+                p05_ref = np.clip(p05_ref, 1e-8, None)
+                p95_ref = np.clip(p95_ref, 1e-8, None)
+                med_ref = np.clip(med_ref, 1e-8, None)
+
+            ax.fill_betweenx(depths_ref, p05_ref, p95_ref,
+                             color='darkorange', alpha=0.30, zorder=2, label='OGS 90% CI (5%–95%)')
+            ax.plot(stats['p05_ogs'], depths_ref, color='darkorange', lw=0.8, linestyle=':', alpha=0.7, zorder=3)
+            ax.plot(stats['p95_ogs'], depths_ref, color='darkorange', lw=0.8, linestyle=':', alpha=0.7, zorder=3)
+            ax.plot(med_ref, depths_ref, '-', color='darkorange', lw=lw_main, alpha=0.9,
+                    label='OGS Reference', zorder=4)
+
+        # Surrogate band
+        if scale == "log":
+            floor_val = 1e-8
+            p05_plot = np.clip(p05, floor_val, None)
+            p95_plot = np.clip(p95, floor_val, None)
+            med_plot = np.clip(median, floor_val, None)
+            ax.set_xscale("log")
+        else:
+            p05_plot = p05
+            p95_plot = p95
+            med_plot = median
+
+        ax.fill_betweenx(depths, p05_plot, p95_plot,
+                         color='#8e44ad', alpha=0.25, zorder=2, label='Surrogate 90% CI (5%–95%)')
+        ax.plot(med_plot, depths, '--', dashes=(6, 3), color='#6c3483', lw=lw_main, alpha=0.95,
+                label='Surrogate Median', zorder=5)
+
+        # Clean timestep title
+        if t_val >= 1e4:
+            t_str = f"t = {t_val:.1e} yr".replace("e+0", "e").replace("e+", "e").replace(".0e", "e")
+        else:
+            t_str = f"t = {t_val:g} yr"
+        ax.set_title(t_str, pad=8)
+        xlabel_str = _resolve_qoi_label(output_qoi, qoi_unit, multiline=paper_mode)
+        ax.set_xlabel(xlabel_str, labelpad=5)
+        ax.grid(True, which="both" if scale == "log" else "major", linestyle=":", alpha=0.4, zorder=1)
+        ax.tick_params(labelleft=False)
+        ax.set_ylabel("")
+
+        # Clean x-tick styling
+        if scale == "log":
+            ax.tick_params(axis='x', pad=4)
+        else:
+            ax.xaxis.set_major_locator(MaxNLocator(nbins=3, prune=None))
+            def _clean_x_fmt(val, pos):
+                if abs(val) < 1e-12:
+                    return "0"
+                s = f"{val:g}"
+                return s.replace("e-0", "e-").replace("e+", "e")
+            ax.xaxis.set_major_formatter(FuncFormatter(_clean_x_fmt))
+            ax.tick_params(axis='x', pad=4)
+
+        for spine in ax.spines.values():
+            spine.set_linewidth(0.8)
+
+    # Standardize x limits if sharex
+    if sharex and prof_axes:
+        if scale == "log":
+            x_min = 1e-7
+            x_max = max(all_p95) * 2.0 if (all_p95 and max(all_p95) > 0) else 1e-2
+            for ax in prof_axes:
+                ax.set_xlim(x_min, x_max)
+        else:
+            global_max = max(all_p95) if (all_p95 and max(all_p95) > 0) else 1.0
+            max_x = global_max * 1.15
+            for ax in prof_axes:
+                ax.set_xlim(0, max_x)
+
+    # Legend in the last panel
+    prof_axes[-1].legend(loc='lower right', framealpha=0.9)
+
+    plt.tight_layout()
+
+    prefix = f"{mode}_profile_evolution" if mode else "profile_evolution"
+    base_p = output_dir / f"{prefix}_{output_qoi}"
+    saved_paths = _save_figure(fig, base_p, formats=formats, dpi=dpi)
+    plt.close(fig)
+    for p in saved_paths:
+        print(f"  plot_profile_evolution: saved {p.name}")
+    return saved_paths
+
+
+# Aliases
+plot_depth_profile_grid = plot_profile_evolution
+plot_profile_grid = plot_profile_evolution
 
 
 def plot_surrogate_uncertainty(y_mean, y_std, t_values_array, z_interest,
-                               output_qoi, n_init, output_dir, qoi_unit="mol/L", base_config=None):
+                               output_qoi, n_init, output_dir, qoi_unit="mol/L", base_config=None,
+                               formats=('png',), dpi=300, paper_mode=True):
     """Surrogate mean ± std over time for one input sample, per depth.
+    paper_mode: True -> normal paper size (Overleaf publication-ready); False -> widescreen.
     Returns the saved file paths.
     """
+    _reset_rcparams(paper_mode=paper_mode)
     if qoi_unit is None or (qoi_unit == "mol/L" and "flux" in output_qoi.lower()):
         qoi_unit = "mol/(m²·year)" if "flux" in output_qoi.lower() else "mol/L"
     saved = []
@@ -1204,48 +1733,45 @@ def plot_surrogate_uncertainty(y_mean, y_std, t_values_array, z_interest,
         std  = y_std[key][0]    # shape (n_t,)
         t_yrs = t_values_array
 
-        fig, ax = plt.subplots(figsize=(10, 5))
-        ax.plot(t_yrs, mean, color='black', lw=2, label='Surrogate mean')
+        figsize = (4.8, 3.5) if paper_mode else (10, 5)
+        fig, ax = plt.subplots(figsize=figsize)
+
+        ax.plot(t_yrs, mean, color='black', label='Surrogate mean')
         ax.fill_between(t_yrs, mean - std, mean + std,
                         color='black', alpha=0.15, label='Surrogate ±1σ')
         ax.fill_between(t_yrs, mean - 2*std, mean + 2*std,
                         color='black', alpha=0.07, label='Surrogate ±2σ')
         ax.set_xlabel("Time [years]")
-        qoi_type = "Flux" if "flux" in output_qoi.lower() else "Concentration"
-        ax.set_ylabel(f"{qoi_type} ({qoi_unit})")
+        ax.set_ylabel(_resolve_qoi_label(output_qoi, qoi_unit))
         try:
             z_label = f"z={float(z):.1f} m"
         except ValueError:
             z_label = f"location: {z}"
         ax.set_title(f"Surrogate prediction uncertainty at {z_label}  ({output_qoi})")
         ax.legend()
+        ax.tick_params(axis='both')
         ax.set_xticks(np.arange(0, t_yrs.max() + 1e5, 1e5))
         ax.grid(True, alpha=0.3)
         plt.tight_layout()
 
-        path = output_dir / f"surrogate_uncertainty_{output_qoi}_z{key}.png"
-        plt.savefig(path, dpi=150, bbox_inches='tight')
+        base_p = output_dir / f"surrogate_uncertainty_{output_qoi}_z{key}"
+        saved_paths = _save_figure(fig, base_p, formats=formats, dpi=dpi)
         plt.close(fig)
-        saved.append(path)
+        saved.extend(saved_paths)
     return saved
 
 
-def plot_map_panel(valid_y, y_pred, t_values_array, base_config, z_interest,
-                   output_qoi, n_init, output_dir, layers_colors=None,
-                   t_start=None, qoi_unit="mol/L", sampled_units=None,
-                   mode=None, threshold=None, show_legend=True,
-                   show_stratigraphy=True, title=None, dpi=150):
-    """Compact panel for one site of the Germany map figure.
+def _draw_map_panel(target, valid_y, y_pred, t_values_array, base_config,
+                    z_interest, output_qoi, layers_colors=None, t_start=None,
+                    qoi_unit="mol/L", sampled_units=None, mode=None,
+                    threshold=None, show_legend=True, show_stratigraphy=True,
+                    title=None):
+    """Draw one site's panel into target (Figure or SubFigure).
 
-    Its own stratigraphic column on the left, one time-series row per depth on
-    the right. The column is drawn from this site's own geometry, so sites with
-    different stratigraphies show different columns.
-
-    Narrower and lighter than plot_timeseries_grid: the axis labels and legend
-    are only drawn once, since the map figure places several of these panels
-    side by side. Returns [path].
+    Stratigraphic column on the left, one time series per depth on the right.
+    Used by plot_map_panel and directly by the map comparison figure.
+    Returns the depths drawn ([] if none found).
     """
-    _reset_rcparams()
     if qoi_unit is None or (qoi_unit == "mol/L" and "flux" in output_qoi.lower()):
         qoi_unit = "mol/(m²·year)" if "flux" in output_qoi.lower() else "mol/L"
     if layers_colors is None:
@@ -1260,7 +1786,7 @@ def plot_map_panel(valid_y, y_pred, t_values_array, base_config, z_interest,
 
     z_available = [z for z in z_interest if _get_key(z, y_pred, base_config) in y_pred]
     if not z_available:
-        print("  plot_map_panel: none of z_interest found in y_pred — skipping.")
+        print("  map panel: none of z_interest found in y_pred — skipping.")
         return []
 
     n_depths = len(z_available)
@@ -1268,17 +1794,16 @@ def plot_map_panel(valid_y, y_pred, t_values_array, base_config, z_interest,
                   and str(mode).lower() in ("forwarduq", "forward_uq", "predictive"))
 
     if show_stratigraphy:
-        fig = plt.figure(figsize=(11.0, 2.6 * n_depths))
-        gs = GridSpec(n_depths, 2, figure=fig, width_ratios=[1, 3.6],
-                      wspace=0.28, hspace=0.30)
-        ax_strat = fig.add_subplot(gs[:, 0])
-        axes = [fig.add_subplot(gs[r, 1]) for r in range(n_depths)]
+        gs = target.add_gridspec(n_depths, 2, width_ratios=[1, 3.6],
+                                 wspace=0.22, hspace=0.55)
+        ax_strat = target.add_subplot(gs[:, 0])
+        axes = [target.add_subplot(gs[r, 1]) for r in range(n_depths)]
         _draw_strat_column(ax_strat, base_config, layers_colors, z_available,
                            sampled_units)
     else:
-        fig, axs = plt.subplots(n_depths, 1, figsize=(9.6, 2.5 * n_depths),
-                                sharex=True, squeeze=False)
-        axes = list(axs[:, 0])
+        gs = target.add_gridspec(n_depths, 1, hspace=0.55)
+        axes = [target.add_subplot(gs[r, 0]) for r in range(n_depths)]
+        ax_strat = None
 
     for row, z in enumerate(z_available):
         ax = axes[row]
@@ -1306,8 +1831,7 @@ def plot_map_panel(valid_y, y_pred, t_values_array, base_config, z_interest,
         handles.append((band_surr, line_surr))
         labels.append('Surrogate (5%–95%)')
 
-        # Scale each panel to its own data. The sites differ by orders of
-        # magnitude, so one shared scale flattens the quieter ones into a line.
+        # per-panel y range: sites differ by orders of magnitude
         lo = min(p05_surr.min(), 0.0)
         hi = max(p95_surr.max(), 0.0)
         if has_reference:
@@ -1322,9 +1846,7 @@ def plot_map_panel(valid_y, y_pred, t_values_array, base_config, z_interest,
             tv = float(threshold)
             signed = -abs(tv) if ('bottom' in str(z).lower()
                                   or median_surr.mean() < 0) else abs(tv)
-            # Only draw it if it falls inside the panel's own range. A looser
-            # rule let it appear in one panel and not another purely because
-            # that panel's data spanned more, which reads as inconsistent.
+            # draw only if inside the y range, otherwise just note it
             if (lo - 0.08 * span) <= signed <= (hi + 0.12 * span):
                 line_thresh = ax.axhline(signed, color='crimson',
                                          linestyle='--', linewidth=1.3)
@@ -1337,30 +1859,30 @@ def plot_map_panel(valid_y, y_pred, t_values_array, base_config, z_interest,
                     ha="right", va="bottom", fontsize=7.5, color="crimson",
                     alpha=0.85)
 
-        # A configured unit already reads as a full label ("Flux ratio
-        # (1/year)"), so don't prefix it with Concentration/Flux again.
+        # a configured unit like "Flux ratio (1/year)" is already a full label
         if qoi_unit and "(" in str(qoi_unit):
             ylabel = str(qoi_unit)
         else:
             qoi_type = "Flux" if "flux" in output_qoi.lower() else "Concentration"
             ylabel = f"{qoi_type} ({qoi_unit})"
-        ax.set_ylabel(ylabel, fontsize=9)
-        ax.set_title(_display_name(z), fontsize=10, pad=5)
+        ax.set_ylabel(ylabel, fontsize=7.5)
+        ax.set_title(_display_name(z), fontsize=9, pad=3)
         ax.grid(True, alpha=0.3)
-        ax.tick_params(labelsize=8.5)
+        ax.tick_params(labelsize=7.5)
+        ax.yaxis.get_offset_text().set_fontsize(7)
 
-        # one legend per panel is enough; repeating it per row is noise
+        # legend on the first row only
         if show_legend and row == 0:
             ax.legend(handles=handles, labels=labels,
                       handler_map={tuple: HandlerTuple(ndivide=1)},
-                      loc='upper left', fontsize=8, framealpha=0.85)
+                      loc='upper left', fontsize=7, framealpha=0.85)
 
         # link this depth on the column to its row
-        if show_stratigraphy:
+        if show_stratigraphy and ax_strat is not None:
             z_num = _get_numeric_depth(z, base_config)
             if z_num is not None:
                 for corner in ((0, 1), (0, 0)):
-                    fig.add_artist(ConnectionPatch(
+                    target.add_artist(ConnectionPatch(
                         xyA=(1, z_num), xyB=corner,
                         coordsA="data", coordsB="axes fraction",
                         axesA=ax_strat, axesB=ax,
@@ -1368,32 +1890,58 @@ def plot_map_panel(valid_y, y_pred, t_values_array, base_config, z_interest,
         if row < n_depths - 1:
             ax.set_xticklabels([])
 
-    axes[-1].set_xlabel("Time [years]")
+    axes[-1].set_xlabel("Time [years]", fontsize=8)
     if title:
-        fig.suptitle(title, fontsize=12, y=0.99)
+        target.suptitle(title, fontsize=12, y=0.99)
 
-    if show_stratigraphy:
-        fig.subplots_adjust(left=0.07, right=0.985, top=0.93 if title else 0.96,
-                            bottom=0.10)
-    else:
-        plt.tight_layout(rect=[0, 0, 1, 0.97 if title else 1])
+    return z_available
+
+
+def plot_map_panel(valid_y, y_pred, t_values_array, base_config, z_interest,
+                   output_qoi, n_init, output_dir, layers_colors=None,
+                   t_start=None, qoi_unit="mol/L", sampled_units=None,
+                   mode=None, threshold=None, show_legend=True,
+                   show_stratigraphy=True, title=None, dpi=150,
+                   formats=('png',)):
+    """Save one site's map panel as a standalone figure. Returns the paths."""
+    _reset_rcparams()
+
+    n_depths = max(len([z for z in z_interest
+                        if _get_key(z, y_pred, base_config) in y_pred]), 1)
+    figsize = (11.0, 2.6 * n_depths) if show_stratigraphy else (9.6, 2.5 * n_depths)
+    fig = plt.figure(figsize=figsize)
+
+    z_available = _draw_map_panel(
+        fig, valid_y, y_pred, t_values_array, base_config, z_interest,
+        output_qoi, layers_colors=layers_colors, t_start=t_start,
+        qoi_unit=qoi_unit, sampled_units=sampled_units, mode=mode,
+        threshold=threshold, show_legend=show_legend,
+        show_stratigraphy=show_stratigraphy, title=title,
+    )
+    if not z_available:
+        plt.close(fig)
+        return []
+
+    fig.subplots_adjust(left=0.07, right=0.985, top=0.93 if title else 0.96,
+                        bottom=0.10)
 
     z_tag = "_".join(_get_tag(z) for z in z_available)
     prefix = f"{mode}_map_panel" if mode else "map_panel"
-    path = output_dir / f"{prefix}_{output_qoi}_z{z_tag}.png"
-    plt.savefig(path, dpi=dpi, bbox_inches='tight')
+    base_p = output_dir / f"{prefix}_{output_qoi}_z{z_tag}"
+    saved = _save_figure(fig, base_p, formats=formats, dpi=dpi)
     plt.close(fig)
-    return [path]
+    return saved
 
 
 def _draw_strat_column(ax, base_config, layers_colors, z_available,
                        sampled_units=None):
-    """One site's stratigraphic column, drawn from its own geometry."""
+    """Stratigraphic column for one site."""
     units_sorted = sorted(_units_of(base_config).items(),
                           key=lambda x: x[1], reverse=True)
     unit_names = [u[0].replace("_bottom", "").replace("_top", "")
                   for u in units_sorted]
     unit_z = [u[1] for u in units_sorted]
+    z_span = abs(unit_z[0] - unit_z[-1]) if len(unit_z) > 1 else 0
 
     for i in range(len(unit_z) - 1):
         name = unit_names[i + 1]
@@ -1402,9 +1950,14 @@ def _draw_strat_column(ax, base_config, layers_colors, z_available,
         ax.fill_betweenx([z_top, z_bot], x1=-1, x2=1,
                          color=color, alpha=0.6, edgecolor='black',
                          linewidth=0.5)
-        if abs(z_top - z_bot) > 15:
-            ax.text(0, (z_top + z_bot) / 2, _format_layer_name(name), ha='center', va='center',
-                    fontsize=7, alpha=0.85)
+        # skip labels on layers too thin to hold them
+        rel_h = abs(z_top - z_bot) / z_span if z_span > 0 else 0
+        display_name = _format_layer_name(name)
+        min_rel = 0.10 if "\n" in display_name else 0.06
+        if rel_h >= min_rel:
+            ax.text(0, (z_top + z_bot) / 2, display_name, ha='center',
+                    va='center', fontsize=6.5, color='#111111', alpha=0.9,
+                    clip_on=True)
 
     source = _source_of(base_config)
     if source and source['type'] == 'line' and source['start_loc'] != source['end_loc']:
@@ -1422,6 +1975,6 @@ def _draw_strat_column(ax, base_config, layers_colors, z_available,
             _draw_boundary_marker(ax, su_key, base_config, sampled_units)
     for z in z_available:
         _draw_boundary_marker(ax, z, base_config, sampled_units)
-    ax.set_ylabel("Depth [m]", fontsize=9)
-    ax.set_title("Stratigraphy", fontsize=10)
-    ax.tick_params(labelsize=8)
+    ax.set_ylabel("Depth [m]", fontsize=7.5)
+    ax.set_title("Stratigraphy", fontsize=9)
+    ax.tick_params(labelsize=7)

@@ -275,10 +275,11 @@ def train_surrogate(
         if sampling_method is None:
             sampling_method = 'user' if X_train is not None else 'sobol'
             
+        n_init_samples = n_init if n_init is not None else (X_train.shape[0] if X_train is not None else 1)
         exp_design = ExpDesigns(
             input_object=inputs,
             sampling_method=sampling_method,
-            n_init_samples=n_init
+            n_init_samples=n_init_samples
         )
         
     # Put the training and validation data into exp_design
@@ -287,12 +288,18 @@ def train_surrogate(
             n_init = exp_design.n_init_samples
             
         num_tp = X_train.shape[0]
-        if num_tp < n_init:
+        if n_init is None:
+            n_init = num_tp
+        elif num_tp < n_init:
             warnings.warn(
                 f"Number of training points provided ({num_tp}) is smaller than n_init ({n_init}). "
                 f"{num_tp} points will be used.",
                 UserWarning
             )
+            n_init = num_tp
+
+        exp_design.n_init_samples = n_init
+        exp_design.n_max_samples = n_init
         exp_design.x = X_train[0:n_init, :]
         exp_design.y = {}
         for key in model.output.names:

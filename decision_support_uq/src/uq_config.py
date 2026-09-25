@@ -74,9 +74,10 @@ class UQConfig:
                 "Run `python list_engines.py` to see the available pairs."
             )
         try:
-            from list_engines import resolve
-        except ImportError:
             from decision_support_uq.list_engines import resolve
+        except ImportError:
+            import importlib
+            resolve = importlib.import_module("list_engines").resolve
         path, case_name = resolve(case_no, engine_no)
         self.raw["surrogate_file"] = str(path)
         self._selected_by_number = f"case {case_no} ({case_name}) engine v{engine_no}"
@@ -96,11 +97,10 @@ class UQConfig:
     # ---- sites: block (map comparison, several engines at once) ------------- #
     @property
     def sites(self):
-        """The configured map sites, or [] for an ordinary single-engine config.
+        """Entries of the sites: block ([] for single-engine configs).
 
-        Each entry keeps its yaml keys and gains a resolved absolute
-        'surrogate_file'. Presence of this block is what switches
-        plot_surrogate.py onto the map path.
+        surrogate_file is resolved, and unit_factor / qoi_unit are added from
+        the site's own units: block (falls back to general.units).
         """
         raw_sites = self.raw.get("sites") or []
         out = []
@@ -125,8 +125,7 @@ class UQConfig:
             entry["surrogate_file"] = self._resolved_or_none(
                 entry["surrogate_file"])
             entry.setdefault("label", entry.get("state", f"site {i + 1}"))
-            # per-site units override general.units (the conversion factor
-            # differs per site: it depends on that site's area and inventory)
+            # factor depends on each site's area and inventory
             site_units = entry.get("units", self.units)
             factor, target = self._resolve_units(site_units)
             entry["unit_factor"] = factor
@@ -145,7 +144,7 @@ class UQConfig:
 
     @property
     def map_what_to_plot(self):
-        """The single plot type drawn for every site."""
+        """Plot type drawn for every site (exactly one)."""
         val = self.map_comparison.get("what_to_plot", "map_panel")
         if isinstance(val, (list, tuple)):
             if len(val) != 1:
@@ -163,17 +162,17 @@ class UQConfig:
 
     @property
     def map_show_stratigraphy(self):
-        """Draw each site's own stratigraphic column beside its curves."""
+        """Show the stratigraphic column in map_panel."""
         return bool(self.map_comparison.get("show_stratigraphy", True))
 
     @property
     def map_english_labels(self):
-        """Print state names in English (the geometry file stores German)."""
+        """Print state names in English instead of German."""
         return bool(self.map_comparison.get("english_labels", True))
 
     @property
     def map_mode(self):
-        """Which pipeline feeds the panels: forwardUQ or validation."""
+        """forwardUQ or validation."""
         return str(self.map_comparison.get("mode", "forwardUQ"))
 
     def _resolved_or_none(self, value):
@@ -212,24 +211,11 @@ class UQConfig:
         return self.validation.get("t_start")
 
 
-    # ---- unit conversion (matches src/units.py semantics) ------------------- #
     @staticmethod
     def _resolve_units(units_cfg):
-        """(factor, display_unit) from a units block.
-
-        Mirrors src/units.py: a dict with 'target'/'factor', a bare string for a
-        relabel with no scaling, or None for native units.
-        """
-        if not units_cfg:
-            return 1.0, None
-        if isinstance(units_cfg, str):
-            return 1.0, units_cfg.strip()
-        if not isinstance(units_cfg, dict):
-            return 1.0, None
-        target = units_cfg.get("target")
-        factor = units_cfg.get("factor")
-        return (float(factor) if factor is not None else 1.0,
-                str(target).strip() if target is not None else None)
+        """(factor, target unit) for one units block, see units.py."""
+        from .units import resolve_unit_conversion
+        return resolve_unit_conversion(units_cfg)
 
     @property
     def units(self):
@@ -239,16 +225,45 @@ class UQConfig:
 
     @property
     def conversion_factor(self):
-        return self._resolve_units(self.units)[0]
+        from .units import resolve_unit_conversion
+        factor, _ = resolve_unit_conversion(self.units)
+        return factor
 
     @property
     def target_unit(self):
-        return self._resolve_units(self.units)[1]
+        from .units import resolve_unit_conversion
+        _, target = resolve_unit_conversion(self.units)
+        return target
 
     @property
     def qoi_unit(self):
-        # target_unit when a units block is given, else the legacy qoi_unit
+        # Unified unit string; None indicates auto-detect native unit
         return self.target_unit
+
+    @property
+    def plot_format(self):
+        val = self.general.get("plot_format", ["png"])
+        if val is None:
+            return ["png"]
+        if isinstance(val, str):
+            val = [val]
+        return [str(f).lower().lstrip(".") for f in val]
+
+    @property
+    def paper_mode(self):
+        # Default is True (normal paper size: ~6.8 in width) unless explicitly disabled
+        val = self.general.get("paper_mode")
+        if val is None:
+            style = self.general.get("plot_size") or self.general.get("style")
+            if style is not None and str(style).lower() in ("widescreen", "wide", "dashboard", "screen"):
+                return False
+            return True
+        return bool(val)
+
+    @property
+    def dpi(self):
+        val = self.general.get("dpi", 300)
+        return int(val) if val is not None else 300
 
     # ---- forward_uq: block (predictive UQ) ---------------------------------- #
     @property
@@ -374,6 +389,11 @@ class UQConfig:
             lines.append(f"Time scope : {self.t_interest}")
         if self.threshold is not None:
             lines.append(f"Threshold  : {self.threshold}")
+        if self.conversion_factor != 1.0 or self.qoi_unit is not None:
+            factor_info = f" (scale factor: {self.conversion_factor:.3e})" if self.conversion_factor != 1.0 else ""
+            lines.append(f"Units      : {self.qoi_unit}{factor_info}")
+        size_label = "paper size (Overleaf publication-ready)" if self.paper_mode else "widescreen"
+        lines.append(f"Plot layout: {size_label}")
         if self.forward_uq_enabled:
             plots_fwd = self.forward_uq_what_to_plot
             lines.append(f"Forward UQ : enabled ({self.n_samples} samples) -> plots: {plots_fwd}")

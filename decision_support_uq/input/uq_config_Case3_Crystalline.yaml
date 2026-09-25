@@ -3,7 +3,7 @@
 # ==============================================================================
 
 # ---- 1. Surrogate Engine ----------------------------------------------------
-surrogate_file: ../output/Case3_Crystalline/surrogate_results/engine_v1/engine.pkl
+surrogate_file: ../output/Case3_Crystalline/surrogate_results/engine_v2/engine.pkl
 
 # ---- 2. Spatial, Temporal & Benchmark Scope (Single Point of Truth) ---------
 # Unified inputs across all enabled plots.
@@ -11,8 +11,11 @@ general:
   z_interest: [Host_rock_top, Host_rock_bottom]  # depths/boundaries to evaluate
   t_interest: [1.0e+06]                          # time snapshots in years
   t_start: null                                  # years; skip time steps before this in breakthrough plots
-  qoi_unit: null                                 # null -> auto-detect (mol/(m²·year) for flux)
-  threshold: 5.0e-05                             # corresponds to 1e-9 mol/year (with Area = 1.0e+06 m² and Initial Inventory = 5.0e+10 mol)
+  threshold: 1.0e-05                             # regulatory milestone: 1e-9 / year
+  plot_format: ["svg"]
+  units:
+    target: "Flux ratio (1/year)"                 # fractional release rate (1/year)
+    factor: 0.1                                  # conversion factor (Area 10 km² / Inventory 1e8 mol)
 
 # ---- 3. Forward UQ (Predictive Uncertainty Analysis) ------------------------
 # Generates plots named: forwardUQ_{plot_type}_{qoi}_{detail}.png
@@ -26,8 +29,6 @@ forward_uq:
     - timeseries_grid
     - sobol_ranking
     - sobol
-    - distribution
-    - surrogate_uncertainty
 
   sobol:
     min_sensitivity: 0.01
@@ -43,4 +44,4 @@ validation:
     - scatter
     - timeseries
     - timeseries_grid
-    - distribution
+

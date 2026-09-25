@@ -144,15 +144,20 @@ class SurrogateReader:
                 f"depth close to one of the above."
             )
 
-    def __init__(self, engine_path, config_path=None, qoi_unit=None):
+    def __init__(self, engine_path, config_path=None, qoi_unit=None, unit_factor=1.0, paper_mode=True):
         """Load the engine and read its metadata.
 
         config_path is only needed for the stratigraphy plots.
         qoi_unit: None -> auto-detect (mol/(m²·year) for flux, mol/L for concentration).
+        unit_factor: multiplier applied to simulation and surrogate outputs (e.g. area/inventory).
+        paper_mode: True -> normal paper size (Overleaf publication-ready, ~6.8 in textwidth); False -> widescreen dashboard.
         """
         self.engine_path = Path(engine_path)
         if not self.engine_path.exists():
             raise FileNotFoundError(f"Engine file not found: {self.engine_path}")
+
+        self.unit_factor = float(unit_factor) if unit_factor is not None else 1.0
+        self.paper_mode = bool(paper_mode)
 
         print(f"Loading engine from: {self.engine_path}")
         self.engine = joblib.load(self.engine_path)
@@ -236,12 +241,36 @@ class SurrogateReader:
         self._print_summary()
 
     def evaluate(self, X):
-        """Evaluate the surrogate at X. Returns (y_pred, y_std) in physical units."""
+        """Evaluate the surrogate at X. Returns (y_pred, y_std) in physical/display units."""
         y_pred, y_std = self.engine.eval_metamodel(X)
         if self.scaling_config is not None:
             y_pred = descale_data(y_pred, self.scaling_config)
             y_std = descale_std(y_std, self.scaling_config)
+        if getattr(self, "unit_factor", 1.0) != 1.0:
+            factor = self.unit_factor
+            y_pred = {k: v * factor for k, v in y_pred.items()}
+            y_std = {k: v * factor for k, v in y_std.items()}
         return y_pred, y_std
+
+    def apply_unit_conversion(self, factor=1.0, unit_name=None):
+        """Apply unit conversion or scaling to loaded data and display units."""
+        if unit_name is not None:
+            self.qoi_unit = unit_name
+        current_factor = getattr(self, "unit_factor", 1.0)
+        if factor != current_factor:
+            scale = factor / current_factor
+            self.unit_factor = factor
+            if self.y_pred is not None:
+                self.y_pred = {k: v * scale for k, v in self.y_pred.items()}
+            if self.y_std is not None:
+                self.y_std = {k: v * scale for k, v in self.y_std.items()}
+            if self.valid_y is not None:
+                self.valid_y = {k: v * scale for k, v in self.valid_y.items()}
+            if self.metrics is not None and self.valid_y is not None and self.y_pred is not None and _validation is not None:
+                self.metrics = _validation.validation_error(
+                    true_y=self.valid_y, sim_y=self.y_pred, sim_std=self.y_std,
+                    std_metrics=True
+                )
 
     # ------------------------------------------------------------------ #
     #  Private helpers                                                     #
@@ -387,13 +416,43 @@ class SurrogateReader:
 
     def _emit(self, paths, show=None):
         """Print each saved path, show it if `show` is given, return the paths."""
-        for path in (paths or []):
-            if path is None:
-                continue
+        flat_paths = []
+        if paths is not None:
+            raw_list = paths if isinstance(paths, (list, tuple)) else [paths]
+            for item in raw_list:
+                if isinstance(item, (list, tuple)):
+                    flat_paths.extend([p for p in item if p is not None])
+                elif item is not None:
+                    flat_paths.append(item)
+        for path in flat_paths:
             print(f"  Saved: {path}")
             if callable(show):
                 show(path)
-        return paths
+        return flat_paths
+
+    @property
+    def plot_format(self):
+        val = self.plots.get("plot_format")
+        if val is None:
+            val = getattr(self, "_plot_format", ["png"])
+        if isinstance(val, str):
+            val = [val]
+        return [str(f).lower().lstrip(".") for f in val]
+
+    @plot_format.setter
+    def plot_format(self, val):
+        self._plot_format = val
+
+    @property
+    def dpi(self):
+        val = self.plots.get("dpi")
+        if val is None:
+            val = getattr(self, "_dpi", 300)
+        return int(val) if val is not None else 300
+
+    @dpi.setter
+    def dpi(self, val):
+        self._dpi = val
 
     # ------------------------------------------------------------------ #
     #  Validation                                                          #
@@ -464,6 +523,11 @@ class SurrogateReader:
                 "inside the engine\n"
                 "  • Use forward_uq() for plots that don't need reference data"
             )
+
+        # Scale valid_y to display units if unit_factor is set
+        if getattr(self, "unit_factor", 1.0) != 1.0 and self.valid_y is not None:
+            factor = self.unit_factor
+            self.valid_y = {k: v * factor for k, v in self.valid_y.items()}
 
         # time mask; keeps all steps if t_start is None
         self.t_start = t_start
@@ -635,7 +699,8 @@ class SurrogateReader:
         print(f"Metrics saved to:\n  {txt_path}\n  {csv_path}")
         return txt_path, csv_path
 
-    def plot_scatter(self, output_dir=None, t=None, z_interest=None, mode="validation", show=None):
+    def plot_scatter(self, output_dir=None, t=None, z_interest=None, mode="validation", show=None,
+                     formats=None, dpi=None, paper_mode=None):
         """Scatter of surrogate vs OGS. Needs load_validation(); returns [] otherwise.
 
         t: time or list of times (one PNG each); None = plots.t_interest / plots.scatter_t, else
@@ -649,6 +714,7 @@ class SurrogateReader:
         t = t if t is not None else (self.plots.get("t_interest") or self.plots.get("scatter_t"))
         z = self._z_for_plot(z_interest)
         d = self._resolve_output_dir(output_dir)
+        pm = paper_mode if paper_mode is not None else self.plots.get("paper_mode", getattr(self, "paper_mode", True))
 
         # one PNG per time
         times = [float(x) for x in t] if isinstance(t, (list, tuple)) else ([float(t)] if t is not None else [None])
@@ -660,11 +726,14 @@ class SurrogateReader:
                 self.valid_y, self.y_pred, self.metrics,
                 self.output_qoi, self.n_train, d,
                 t_values_array=self.t_values, scatter_t=one_t,
-                z_interest=z, mode=mode, base_config=self.base_config
+                z_interest=z, mode=mode, base_config=self.base_config,
+                formats=formats or self.plot_format, dpi=dpi or self.dpi,
+                paper_mode=pm, qoi_unit=self.qoi_unit
             )
         return self._emit(saved, show=show)
 
-    def plot_timeseries(self, z_interest=None, output_dir=None, mode=None, threshold=None, show=None):
+    def plot_timeseries(self, z_interest=None, output_dir=None, mode=None, threshold=None, show=None,
+                        formats=None, dpi=None, paper_mode=None):
         """Stratigraphic column + time series with bands (OGS and surrogate, or
         surrogate only after forward_uq). Needs config_path.
 
@@ -678,15 +747,19 @@ class SurrogateReader:
         z_len = len(z) if isinstance(z, (list, tuple)) else 1
         self._check_plot_volume("timeseries", z_len)
         thresh = threshold if threshold is not None else self.plots.get("threshold")
+        pm = paper_mode if paper_mode is not None else self.plots.get("paper_mode", getattr(self, "paper_mode", True))
         # valid_y is None after forward_uq: surrogate band only
         return self._emit(_plots.plot_timeseries(
             self.valid_y, self.y_pred, self.t_values,
             self.base_config, z, self.output_qoi, self.n_train, d,
             t_start=self.t_start, qoi_unit=self.qoi_unit,
-            sampled_units=self.sampled_units, mode=mode, threshold=thresh
+            sampled_units=self.sampled_units, mode=mode, threshold=thresh,
+            formats=formats or self.plot_format, dpi=dpi or self.dpi,
+            paper_mode=pm
         ), show=show)
 
-    def plot_timeseries_grid(self, z_interest=None, output_dir=None, mode=None, threshold=None, show=None):
+    def plot_timeseries_grid(self, z_interest=None, output_dir=None, mode=None, threshold=None, show=None,
+                             formats=None, dpi=None, paper_mode=None):
         """All depths in one figure: shared column on the left, one panel per
         depth on the right.
         """
@@ -696,21 +769,20 @@ class SurrogateReader:
         z = self._z_for_plot(z_interest)
         d = self._resolve_output_dir(output_dir)
         thresh = threshold if threshold is not None else self.plots.get("threshold")
+        pm = paper_mode if paper_mode is not None else self.plots.get("paper_mode", getattr(self, "paper_mode", True))
         return self._emit(_plots.plot_timeseries_grid(
             self.valid_y, self.y_pred, self.t_values,
             self.base_config, z, self.output_qoi, self.n_train, d,
             t_start=self.t_start, qoi_unit=self.qoi_unit,
-            sampled_units=self.sampled_units, mode=mode, threshold=thresh
+            sampled_units=self.sampled_units, mode=mode, threshold=thresh,
+            formats=formats or self.plot_format, dpi=dpi or self.dpi,
+            paper_mode=pm
         ), show=show)
 
     def plot_map_panel(self, z_interest=None, output_dir=None, mode=None,
                        threshold=None, show=None, title=None,
-                       show_stratigraphy=True, dpi=150):
-        """Compact panel used by the Germany map figure.
-
-        Carries this engine's own stratigraphic column, so sites with different
-        geometries show different columns.
-        """
+                       show_stratigraphy=True, dpi=150, formats=None):
+        """Panel for the map comparison figure (column + time series)."""
         self._check_plots_available()
         self._require_prediction()
         self._require_base_config()
@@ -723,9 +795,11 @@ class SurrogateReader:
             t_start=self.t_start, qoi_unit=self.qoi_unit,
             sampled_units=self.sampled_units, mode=mode, threshold=thresh,
             show_stratigraphy=show_stratigraphy, title=title, dpi=dpi,
+            formats=formats or self.plots.get("plot_format", ["png"]),
         ), show=show)
 
-    def plot_sobol(self, z_interest=None, output_dir=None, mode="sensitivity", min_sensitivity=0.01, show=None):
+    def plot_sobol(self, z_interest=None, output_dir=None, mode="sensitivity", min_sensitivity=0.01,
+                   t_interest=None, show=None, formats=None, dpi=None, paper_mode=None):
         """Sobol ST and S1 heatmaps over time."""
         self._check_plots_available()
         from src_surrogates.bayesvalidrox import Sobol
@@ -736,13 +810,18 @@ class SurrogateReader:
         d = self._resolve_output_dir(output_dir)
         z_len = len(z) if isinstance(z, (list, tuple)) else 1
         self._check_plot_volume("sobol", z_len * 2)
+        t_int = t_interest if t_interest is not None else self.plots.get("t_interest")
+        pm = paper_mode if paper_mode is not None else self.plots.get("paper_mode", getattr(self, "paper_mode", True))
         return self._emit(
             _plots.plot_sobol_heatmap(indices, z, self.output_qoi, self.n_train, d,
                                       t_start=self.t_start, min_sensitivity=min_sensitivity, mode=mode,
-                                      base_config=self.base_config),
+                                      base_config=self.base_config, t_values=self.t_values,
+                                      t_interest=t_int, formats=formats or self.plot_format, dpi=dpi or self.dpi,
+                                      paper_mode=pm),
             show=show)
 
-    def plot_sobol_ranking(self, output_dir=None, mode="sensitivity", min_sensitivity=0.01, show=None, ax=None):
+    def plot_sobol_ranking(self, output_dir=None, mode="sensitivity", min_sensitivity=0.01,
+                           t_interest=None, show=None, ax=None, formats=None, dpi=None, paper_mode=None):
         """Global parameter sensitivity ranking horizontal bar chart."""
         self._check_plots_available()
         from src_surrogates.bayesvalidrox import Sobol
@@ -750,13 +829,19 @@ class SurrogateReader:
         sobol   = Sobol(self.engine)
         indices = sobol.calc_indices(plot_type='line', save=False, plot=False)
         d = self._resolve_output_dir(output_dir) if ax is None else None
+        t_int = t_interest if t_interest is not None else self.plots.get("t_interest")
+        pm = paper_mode if paper_mode is not None else self.plots.get("paper_mode", getattr(self, "paper_mode", True))
         res = _plots.plot_sobol_ranking(indices, self.output_qoi, self.n_train, d,
-                                        mode=mode, min_sensitivity=min_sensitivity, ax=ax)
+                                        mode=mode, min_sensitivity=min_sensitivity, ax=ax,
+                                        t_interest=t_int, t_values=self.t_values,
+                                        formats=formats or self.plot_format, dpi=dpi or self.dpi,
+                                        paper_mode=pm)
         if ax is not None:
             return res
         return self._emit(res, show=show)
 
-    def plot_distribution(self, z=None, t=None, output_dir=None, mode=None, show=None):
+    def plot_distribution(self, z=None, t=None, output_dir=None, mode=None, show=None,
+                          formats=None, dpi=None, paper_mode=None):
         """Histograms of OGS vs surrogate (rows = depths, columns = times).
 
         z: None = plots.dist_z / plots.z_interest / all depths.
@@ -779,14 +864,18 @@ class SurrogateReader:
             indices = [int(round(i)) for i in np.linspace(0, n_steps - 1, min(4, n_steps))]
             t = [self.t_values[i] for i in indices]
         d = self._resolve_output_dir(output_dir)
+        pm = paper_mode if paper_mode is not None else self.plots.get("paper_mode", getattr(self, "paper_mode", True))
         return self._emit([_plots.plot_distribution(
             self.valid_y, self.y_pred, self.t_values,
             z=z, t=t,
             output_qoi=self.output_qoi, n_init=self.n_train, output_dir=d,
-            qoi_unit=self.qoi_unit, mode=mode, base_config=self.base_config
+            qoi_unit=self.qoi_unit, mode=mode, base_config=self.base_config,
+            formats=formats or self.plot_format, dpi=dpi or self.dpi,
+            paper_mode=pm
         )], show=show)
 
-    def plot_depth_profile(self, t=None, z_interest=None, output_dir=None, mode=None, show=None, ax=None):
+    def plot_depth_profile(self, t=None, z_interest=None, output_dir=None, mode=None, show=None, ax=None,
+                           formats=None, dpi=None, paper_mode=None):
         """Concentration vs depth at fixed times, with OGS bands if available.
 
         t: None = plots.t_interest / plots.profile_t, else the last time step.
@@ -800,10 +889,13 @@ class SurrogateReader:
         if ax is None:
             t_len = len(t) if isinstance(t, (list, tuple)) else 1
             self._check_plot_volume("depth_profile", t_len)
+        pm = paper_mode if paper_mode is not None else self.plots.get("paper_mode", getattr(self, "paper_mode", True))
         res = _plots.plot_depth_profile(
             self.valid_y, self.y_pred, self.t_values,
             self.base_config, z, self.output_qoi, self.n_train, d,
-            t=t, t_start=self.t_start, qoi_unit=self.qoi_unit, mode=mode, ax=ax
+            t=t, t_start=self.t_start, qoi_unit=self.qoi_unit, mode=mode, ax=ax,
+            formats=formats or self.plot_format, dpi=dpi or self.dpi,
+            paper_mode=pm
         )
         if ax is not None:
             return res
@@ -812,6 +904,39 @@ class SurrogateReader:
     def plot_profile(self, *args, **kwargs):
         """Alias for plot_depth_profile."""
         return self.plot_depth_profile(*args, **kwargs)
+
+    def plot_profile_evolution(self, t=None, z_interest=None, output_dir=None,
+                               mode=None, scale="linear", sharex=True, show=None,
+                               formats=None, dpi=None, paper_mode=None):
+        """Multi-timestep depth profiles in a single figure:
+        Stratigraphy column on the left (Panel 1), and clean depth profiles (no background
+        shading) across timesteps on the right.
+
+        t: None = plots.t_interest / plots.profile_t, else all/representative timesteps.
+        scale: 'linear' (default) or 'log' (can be toggled in code).
+        """
+        self._check_plots_available()
+        self._require_prediction()
+        self._require_base_config()
+        t = t if t is not None else (self.plots.get("t_interest") or self.plots.get("profile_t"))
+        z = z_interest if z_interest is not None else self.z_interest
+        d = self._resolve_output_dir(output_dir)
+        pm = paper_mode if paper_mode is not None else self.plots.get("paper_mode", getattr(self, "paper_mode", True))
+        return self._emit(_plots.plot_profile_evolution(
+            self.valid_y, self.y_pred, self.t_values,
+            self.base_config, z, self.output_qoi, self.n_train, d,
+            t=t, qoi_unit=self.qoi_unit, mode=mode, scale=scale, sharex=sharex,
+            formats=formats or self.plot_format, dpi=dpi or self.dpi,
+            paper_mode=pm
+        ), show=show)
+
+    def plot_depth_profile_grid(self, *args, **kwargs):
+        """Alias for plot_profile_evolution."""
+        return self.plot_profile_evolution(*args, **kwargs)
+
+    def plot_profile_grid(self, *args, **kwargs):
+        """Alias for plot_profile_evolution."""
+        return self.plot_profile_evolution(*args, **kwargs)
 
     def plot_depth_profile_gif(self, t=None, z_interest=None, output_dir=None,
                                n_interp=None, fps=None, mode=None, show=None):
@@ -840,7 +965,7 @@ class SurrogateReader:
         ), show=show)
 
     def plot_surrogate_uncertainty(self, x_sample=None, z_interest=None,
-                                   output_dir=None, show=None):
+                                   output_dir=None, show=None, formats=None, dpi=None, paper_mode=None):
         """Surrogate mean ± std over time for one input sample.
 
         x_sample: shape (n_params,) or (1, n_params). None = row
@@ -853,13 +978,16 @@ class SurrogateReader:
             x_sample = self.X_val[idx]
         z = self._z_for_plot(z_interest)
         d = self._resolve_output_dir(output_dir)
+        pm = paper_mode if paper_mode is not None else self.plots.get("paper_mode", getattr(self, "paper_mode", True))
 
         x_2d = np.atleast_2d(x_sample)
         y_mean, y_std = self.evaluate(x_2d)
         return self._emit(_plots.plot_surrogate_uncertainty(
             y_mean, y_std, self.t_values,
             z, self.output_qoi, self.n_train, d,
-            qoi_unit=self.qoi_unit, base_config=self.base_config
+            qoi_unit=self.qoi_unit, base_config=self.base_config,
+            formats=formats or self.plot_format, dpi=dpi or self.dpi,
+            paper_mode=pm
         ), show=show)
 
     # ------------------------------------------------------------------ #
@@ -925,6 +1053,8 @@ class SurrogateReader:
             )),
             ("Time steps",      f"{n_t}  ({t_range})"),
         ]
+        if getattr(self, "unit_factor", 1.0) != 1.0:
+            meta.insert(2, ("Display Unit", f"{self.qoi_unit} (scale factor: {self.unit_factor:.3e})"))
 
         # --- headline + metrics table (validation only) ---
         headline, metrics_table = [], None

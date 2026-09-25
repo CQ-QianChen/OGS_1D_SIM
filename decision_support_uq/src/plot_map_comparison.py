@@ -1,14 +1,9 @@
 """
 plot_map_comparison.py - Map of Germany with one result panel per site.
 
-Draws the 16 Bundeslaender, marks the state each surrogate engine represents at
-its polygon centroid, and connects every marker by a leader line to a result
-panel stacked down the right-hand side.
-
-Each panel is produced by running the site's engine through the ordinary plot
-routines in plots.py, which write their usual standalone PNG. Those PNGs are
-then composited into the map figure. Nothing in plots.py has to change, and
-every panel stays available on its own as well.
+Each site gets a marker (state centroid or given lon/lat) and a leader line to
+its panel on the right. map_panel is drawn directly into the figure; other plot
+types are embedded as their saved image.
 """
 from __future__ import annotations
 
@@ -25,8 +20,6 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 GEOJSON = DATA_DIR / "germany_states.geojson"
 
 # ---- look ------------------------------------------------------------------ #
-# Deliberately flat: no shadows, no gradients, no rounded corners. The map is a
-# locator, so it stays quiet and lets the panels carry the result.
 LAND_FILL = "#eceae6"     # states that hold no site
 LAND_EDGE = "#ffffff"     # hairline borders between states
 OUTLINE = "#9a958d"       # national outline
@@ -34,23 +27,17 @@ LEADER = "#8a857d"        # leader lines
 TEXT = "#2b2b2b"
 PANEL_FRAME = "#b8b3ab"   # box drawn around each panel
 
-# Serif for the panel captions: STIXGeneral is the Times-like face journals
-# typeset in, and it keeps the labels from looking like a default plot.
+# serif for panel captions and map labels
 LABEL_FONT = ["STIXGeneral", "DejaVu Serif", "serif"]
 
-# One muted tint per site, colour-blind safe (Okabe-Ito, desaturated).
+# one tint per site (Okabe-Ito based)
 SITE_TINTS = ["#bcd4e6", "#e8cfb4", "#c6ddc9", "#dcc9dd", "#cfd2b8", "#b9d8d6"]
 SITE_MARKS = ["#3d6a8f", "#a9691f", "#4a7a52", "#7a4a7d", "#6e7340", "#3f716e"]
 
 
 # ---- projection ------------------------------------------------------------ #
 def _lcc(lon, lat, lon0=10.45, lat0=51.16, sp1=48.67, sp2=54.0):
-    """Lambert conformal conic, the standard choice for a mid-latitude country.
-
-    Plain lon/lat stretches Germany noticeably east-west; this keeps the shape
-    and the relative areas honest. Returns x, y in arbitrary planar units -
-    only their ratio matters, since the axes are set equal-aspect.
-    """
+    """Lambert conformal conic projection. Returns x, y in arbitrary units."""
     lon = np.radians(np.asarray(lon, dtype=float))
     lat = np.radians(np.asarray(lat, dtype=float))
     lon0, lat0 = math.radians(lon0), math.radians(lat0)
@@ -78,11 +65,7 @@ def _rings(geometry):
 
 
 def _ring_centroid(rings):
-    """Area-weighted centroid over a state's rings (shoelace).
-
-    Weighting by area keeps the marker inside the mainland when a state also
-    owns small offshore islands.
-    """
+    """Area-weighted centroid over all rings, so small islands barely move it."""
     cx = cy = tot = 0.0
     for r in rings:
         x, y = r[:, 0], r[:, 1]
@@ -122,7 +105,7 @@ def load_states():
 
 
 # ---- state name handling --------------------------------------------------- #
-# Accept the English names people naturally write in a config.
+# English names accepted in the config
 ALIASES = {
     "lower saxony": "Niedersachsen",
     "baden-wuerttemberg": "Baden-Württemberg",
@@ -145,9 +128,7 @@ ALIASES = {
 }
 
 
-# What gets printed on the map. The geometry file stores German names, but the
-# figure is for an English-language paper, so labels are drawn in English.
-# Six states are spelled the same either way and are listed for completeness.
+# names printed on the map (the geojson stores German names)
 ENGLISH_NAME = {
     "Baden-Württemberg": "Baden-Württemberg",
     "Bayern": "Bavaria",
@@ -169,14 +150,14 @@ ENGLISH_NAME = {
 
 
 def display_name(state, english=True):
-    """The label drawn under a marker. Falls back to the German name."""
+    """Label under a marker; falls back to the German name."""
     if not english:
         return state
     return ENGLISH_NAME.get(state, state)
 
 
 def resolve_state(name, states):
-    """Map a configured state name onto a geometry key, or fail loudly."""
+    """Config state name -> geojson key. Raises on unknown names."""
     if name in states:
         return name
     key = str(name).strip().lower()
@@ -200,11 +181,7 @@ def _panel_boxes(n, top=0.95, bottom=0.035, left=0.40, right=0.995, gap=0.055):
 
 
 def _crop_white(img, tol=247):
-    """Trim the uniform white margin matplotlib leaves around a saved panel.
-
-    Without this, each composited panel carries its own whitespace and the
-    stack reads as loosely spaced. Keeps a small breathing margin.
-    """
+    """Trim the white margin around a saved panel image."""
     if img.ndim == 3 and img.shape[2] == 4:
         rgb = img[:, :, :3]
     else:
@@ -224,19 +201,18 @@ def _crop_white(img, tol=247):
 # ---- the figure ------------------------------------------------------------ #
 def plot_map_comparison(sites, output_dir, title=None, caption=None,
                         figsize=(15.5, 9.0), dpi=300, filename=None,
-                        label_states=True, english_labels=True):
-    """Compose the map figure.
+                        label_states=True, english_labels=True,
+                        formats=("png",)):
+    """Draw the map figure and return the saved paths.
 
-    title is accepted for backward compatibility and ignored: the figure
-    carries no heading of its own.
-
-    sites: list of dicts, in the order given, each with
-        state      resolved German state name
-        label      short site name, e.g. "Claystone"
-        panel      path to the already-rendered panel PNG (or None)
-        lon, lat   optional, overriding the state centroid
-        state_label optional, overrides the printed state name
-    Returns the saved paths.
+    sites: list of dicts with
+        state        German or English state name
+        label        panel caption, e.g. "Claystone"
+        draw         callable drawing the panel into a SubFigure, or None
+        panel        saved panel image, used when draw is None
+        lon, lat     optional, override the state centroid
+        state_label  optional, overrides the printed state name
+    title is ignored (kept so old calls don't break).
     """
     from . import plots as _plots  # house style lives there
 
@@ -244,14 +220,12 @@ def plot_map_comparison(sites, output_dir, title=None, caption=None,
     states = load_states()
     n = len(sites)
 
-    # Accept English or German names here too, not only via the driver, so
-    # calling this function directly behaves the same as a config run.
     sites = [dict(s) for s in sites]
     for s in sites:
         if s.get("state") is not None:
             s["state"] = resolve_state(s["state"], states)
 
-    # north-to-south, so panel order matches how the map reads
+    # north to south, so panel order follows the map
     def _lat_of(s):
         if s.get("lat") is not None:
             return float(s["lat"])
@@ -269,7 +243,7 @@ def plot_map_comparison(sites, output_dir, title=None, caption=None,
 
     site_states = {s["state"]: i for i, s in enumerate(sites)}
 
-    # every state, quiet fill; the ones holding a site get a muted tint
+    # site states get a tint, the rest a neutral fill
     for name, geom in states.items():
         idx = site_states.get(name)
         fill = SITE_TINTS[idx % len(SITE_TINTS)] if idx is not None else LAND_FILL
@@ -281,7 +255,6 @@ def plot_map_comparison(sites, output_dir, title=None, caption=None,
                 linewidth=0.6, zorder=2,
             ))
 
-    # national outline: same rings, heavier stroke, drawn under the fills
     for geom in states.values():
         for ring in geom["rings"]:
             x, y = _lcc(ring[:, 0], ring[:, 1])
@@ -305,17 +278,41 @@ def plot_map_comparison(sites, output_dir, title=None, caption=None,
 
     boxes = _panel_boxes(n)
 
-    # panels first, so their axes exist before the leader lines are drawn
+    # panels before leader lines
     fig_w, fig_h = fig.get_size_inches()
     panel_axes = []
     fitted_boxes = []
     for i, (s, box) in enumerate(zip(sites, boxes)):
+        accent = SITE_MARKS[i % len(SITE_MARKS)]
+        label = f"{letters[i]} : {s['label']}"
+
+        # Draw directly into a subfigure so the panel stays vector.
+        # Subfigures are placed by gridspec ratios, hence the 3x3 grid.
+        if s.get("draw") is not None:
+            bx, by, bw, bh = box
+            eps = 1e-6
+            gs_slot = fig.add_gridspec(
+                3, 3,
+                width_ratios=[max(bx, eps), bw, max(1 - bx - bw, eps)],
+                height_ratios=[max(1 - by - bh, eps), bh, max(by, eps)])
+            sub = fig.add_subfigure(gs_slot[1, 1], facecolor="none",
+                                    edgecolor=PANEL_FRAME, linewidth=0.8)
+            s["draw"](sub)
+            sub.subplots_adjust(left=0.075, right=0.985, top=0.90,
+                                bottom=0.13)
+            fitted_boxes.append(box)
+            fig.text(bx + 0.001, by + bh + 6 / (72 * fig_h), label,
+                     ha="left", va="bottom", fontsize=12.5, color=TEXT,
+                     fontfamily=LABEL_FONT)
+            panel_axes.append(sub)
+            continue
+
+        # other plot types: embed the saved image (raster)
         panel = s.get("panel")
         img = None
         if panel and Path(panel).exists():
             img = _crop_white(plt.imread(str(panel)))
-            # fit the box to the image aspect, keeping it left-aligned and
-            # vertically centred, so the box edge is the panel edge
+            # match the box to the image aspect
             ih, iw = img.shape[0], img.shape[1]
             bx, by, bw, bh = box
             box_ar = (bw * fig_w) / (bh * fig_h)
@@ -352,8 +349,6 @@ def plot_map_comparison(sites, output_dir, title=None, caption=None,
                 sp.set_color("#dddddd")
                 sp.set_linewidth(0.8)
 
-        accent = SITE_MARKS[i % len(SITE_MARKS)]
-        label = f"{letters[i]} : {s['label']}"
         ax.annotate(
             label,
             xy=(0.0, 1.0), xytext=(1, 6), textcoords="offset points",
@@ -362,12 +357,10 @@ def plot_map_comparison(sites, output_dir, title=None, caption=None,
         )
         panel_axes.append(ax)
 
-    # The map keeps an equal aspect, so its data transform is not final until
-    # the figure has been laid out once. Draw first, otherwise every leader
-    # line ends up a few points off its marker.
+    # equal-aspect map: transData is only final after a draw
     fig.canvas.draw()
 
-    # markers + leader lines, in figure coordinates so they cross axes freely
+    # markers and leader lines (figure coordinates)
     for i, (s, ax_p, box) in enumerate(zip(sites, panel_axes, fitted_boxes)):
         if s.get("lon") is not None and s.get("lat") is not None:
             lon, lat = float(s["lon"]), float(s["lat"])
@@ -378,11 +371,10 @@ def plot_map_comparison(sites, output_dir, title=None, caption=None,
 
         fx, fy = fig.transFigure.inverted().transform(
             ax_map.transData.transform((mx, my)))
-        # anchor on the panel's left edge, vertically centred
         px, py = box[0], box[1] + box[3] / 2.0
         accent = SITE_MARKS[i % len(SITE_MARKS)]
 
-        # begin just outside the marker so the line touches the dot cleanly
+        # start at the marker edge, not its centre
         dx, dy = px - fx, py - fy
         dist = math.hypot(dx, dy)
         if dist > 0:
@@ -395,7 +387,6 @@ def plot_map_comparison(sites, output_dir, title=None, caption=None,
             [sx, px], [sy, py], transform=fig.transFigure,
             color=LEADER, lw=0.6, zorder=3, solid_capstyle="round",
         ))
-        # white halo keeps the dot legible over any state tint
         ax_map.plot(mx, my, "o", ms=8.5, color="white", zorder=7,
                     markeredgecolor="white", markeredgewidth=0)
         ax_map.plot(mx, my, "o", ms=6.0, color=accent, zorder=8)
@@ -406,8 +397,6 @@ def plot_map_comparison(sites, output_dir, title=None, caption=None,
             fontfamily=LABEL_FONT,
         )
 
-    # No figure title: in a paper the caption carries it, and a big heading
-    # inside the artwork only competes with the panel labels.
     if caption:
         fig.text(0.008, 0.008, caption, ha="left", va="bottom",
                  fontsize=9, color="#6f6a63", fontfamily=LABEL_FONT)
@@ -415,14 +404,18 @@ def plot_map_comparison(sites, output_dir, title=None, caption=None,
     out_dir = Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = filename or "map_comparison"
-    saved = []
 
-    # No bbox_inches="tight" here: the panel boxes and leader lines are
-    # positioned in figure coordinates, and re-cropping the canvas would
-    # slide the leader lines off the panels they point at.
-    png = out_dir / f"{stem}.png"
-    fig.savefig(png, dpi=dpi, facecolor="white")
-    saved.append(png)
+    # Like plots._save_figure but without bbox_inches="tight", which would
+    # shift the leader lines off the panels.
+    if isinstance(formats, str):
+        formats = [formats]
+    formats = [str(f).lower().lstrip(".") for f in (formats or ["png"])]
+
+    saved = []
+    for fmt in formats:
+        path = out_dir / f"{stem}.{fmt}"
+        fig.savefig(path, dpi=dpi, facecolor="white")
+        saved.append(path)
 
     plt.close(fig)
     return saved

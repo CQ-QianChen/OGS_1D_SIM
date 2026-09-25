@@ -11,8 +11,9 @@ general:
   z_interest: [Host_rock_top, Host_rock_bottom]  # depths/boundaries to evaluate
   t_interest: [1.0e+06]                          # time snapshots in years
   t_start: null                                  # years; skip time steps before this in breakthrough plots
-  qoi_unit: null                                 # null -> auto-detect (mol/(m²·year) for flux)
   # threshold: 5.0e-05                             # regulatory threshold line (null -> do not plot)
+  plot_format: ["pdf"]                    # output image formats: png, svg, pdf
+  units: null                                    # null -> auto-detect (mol/(m²·year) for flux)
 
 # ---- 3. Forward UQ (Predictive Uncertainty Analysis) ------------------------
 # Generates plots named: forwardUQ_{plot_type}_{qoi}_{detail}.png
@@ -24,10 +25,10 @@ forward_uq:
   what_to_plot:
     - timeseries
     - timeseries_grid
-    - sobol_ranking
-    - sobol
-    - distribution
-    - surrogate_uncertainty
+    # - sobol_ranking
+    # - sobol
+    # - distribution
+    # - surrogate_uncertainty
 
   sobol:
     min_sensitivity: 0.01
@@ -43,4 +44,4 @@ validation:
     - scatter
     - timeseries
     - timeseries_grid
-    - distribution
+    # - distribution

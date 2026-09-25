@@ -35,4 +35,4 @@ eggs/
 model_results/
 sampled_data/
 surrogate_results/
-surrogate_results_*/
+surrogate_results_*/output/Case3_comparison/

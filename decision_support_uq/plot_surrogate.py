@@ -115,12 +115,19 @@ def parse_args():
         default=False,
         help="Run only validation against reference OGS data.",
     )
+    parser.add_argument(
+        "--widescreen",
+        action="store_true",
+        default=False,
+        help="Use widescreen layout instead of default paper size.",
+    )
     return parser.parse_args()
 
 
-def build_reader(cfg: UQConfig) -> SurrogateReader:
+def build_reader(cfg: UQConfig, widescreen: bool = False) -> SurrogateReader:
     """Load the engine and wire up metadata from the engine's manifest and uq_config."""
-    reader = SurrogateReader(cfg.surrogate_file)
+    paper_mode = False if widescreen else cfg.paper_mode
+    reader = SurrogateReader(cfg.surrogate_file, unit_factor=cfg.conversion_factor, paper_mode=paper_mode)
 
     reader.qoi_unit = cfg.qoi_unit or (
         "mol/(m²·year)" if "flux" in reader.output_qoi.lower() else "mol/L"
@@ -142,6 +149,10 @@ def build_reader(cfg: UQConfig) -> SurrogateReader:
         "t_start": cfg.t_start,
         "gif": cfg.gif,
         "sobol": cfg.sobol_opts,
+        "plot_format": cfg.plot_format,
+        "dpi": cfg.dpi,
+        "unit_factor": cfg.conversion_factor,
+        "paper_mode": paper_mode,
     }
 
     return reader
@@ -200,19 +211,24 @@ def run_forward_uq_plots(reader: SurrogateReader, cfg: UQConfig, plots_to_run, o
         elif p_name in ("profile", "depth_profile"):
             print(f"\nGenerating forwardUQ_profile...")
             reader.plot_depth_profile(output_dir=out_dir, mode="forwardUQ")
+        elif p_name in ("profile_grid", "depth_profile_grid", "profile_evolution"):
+            print(f"\nGenerating forwardUQ_profile_evolution...")
+            reader.plot_profile_evolution(output_dir=out_dir, mode="forwardUQ")
         elif p_name in ("sobol_ranking",):
             print(f"\nGenerating sensitivity_sobol_ranking...")
             reader.plot_sobol_ranking(
                 output_dir=out_dir,
                 mode="sensitivity",
-                min_sensitivity=cfg.sobol_opts.get("min_sensitivity", 0.01)
+                min_sensitivity=cfg.sobol_opts.get("min_sensitivity", 0.01),
+                t_interest=cfg.t_interest,
             )
         elif p_name in ("sobol", "sobol_timeseries", "sobol_heatmap"):
             print(f"\nGenerating sensitivity_sobol...")
             reader.plot_sobol(
                 output_dir=out_dir,
                 mode="sensitivity",
-                min_sensitivity=cfg.sobol_opts.get("min_sensitivity", 0.01)
+                min_sensitivity=cfg.sobol_opts.get("min_sensitivity", 0.01),
+                t_interest=cfg.t_interest,
             )
         elif p_name in ("distribution",):
             print(f"\nGenerating forwardUQ_distribution...")
@@ -254,6 +270,9 @@ def run_validation_plots(reader: SurrogateReader, cfg: UQConfig, plots_to_run, o
         elif p_name in ("profile", "depth_profile"):
             print(f"\nGenerating validation_profile...")
             reader.plot_depth_profile(output_dir=out_dir, mode="validation")
+        elif p_name in ("profile_grid", "depth_profile_grid", "profile_evolution"):
+            print(f"\nGenerating validation_profile_evolution...")
+            reader.plot_profile_evolution(output_dir=out_dir, mode="validation")
         elif p_name in ("distribution",):
             print(f"\nGenerating validation_distribution...")
             reader.plot_distribution(output_dir=out_dir, mode="validation")
@@ -263,18 +282,14 @@ def run_validation_plots(reader: SurrogateReader, cfg: UQConfig, plots_to_run, o
             print(f"  Unknown plot name in validation: '{p}' — skipping.")
 
 
-# --------------------------------------------------------------------------- #
-#  Map comparison: several engines, one panel each, placed on a map of Germany
-# --------------------------------------------------------------------------- #
+# ---- map comparison (several engines, one panel each) --------------------- #
 
-# What each panel plot needs before it can be drawn, and how to draw it.
-# Every one of these writes its usual standalone PNG; the map composites those.
+# plot types allowed as map panels
 MAP_PANEL_PLOTS = {
-    # the default: each site's own stratigraphic column plus its curves.
     "map_panel":             lambda r, c, d, m: r.plot_map_panel(
         output_dir=d, mode=m, threshold=c.threshold,
         show_stratigraphy=c.map_show_stratigraphy,
-        dpi=c.map_panel_dpi),
+        dpi=c.map_panel_dpi, formats=c.plot_format),
     "timeseries":            lambda r, c, d, m: r.plot_timeseries(
         output_dir=d, mode=m, threshold=c.threshold),
     "timeseries_grid":       lambda r, c, d, m: r.plot_timeseries_grid(
@@ -299,12 +314,7 @@ MAP_PANEL_PLOTS = {
 
 
 def _scale_reader(reader, factor):
-    """Multiply a reader's predictions (and any reference data) by `factor`.
-
-    The same thing SurrogateReader(unit_factor=...) does upstream; applied here
-    so the map path converts units without depending on that constructor
-    argument existing yet.
-    """
+    """Scale predictions and reference data by a site's unit factor."""
     for attr in ("y_pred", "y_std", "valid_y"):
         data = getattr(reader, attr, None)
         if isinstance(data, dict):
@@ -312,12 +322,7 @@ def _scale_reader(reader, factor):
 
 
 def _site_config(cfg: UQConfig, site) -> UQConfig:
-    """A per-site copy of cfg pointing at that site's engine.
-
-    Everything under general:/forward_uq:/validation: is shared, so all panels
-    are drawn on the same depths, times and threshold - which is the whole
-    point of putting them side by side.
-    """
+    """Copy of cfg pointing at one site's engine (other settings shared)."""
     import copy
     raw = copy.deepcopy(cfg.raw)
     raw.pop("sites", None)
@@ -326,7 +331,11 @@ def _site_config(cfg: UQConfig, site) -> UQConfig:
 
 
 def render_site_panel(cfg: UQConfig, site, plot_name, mode, panel_dpi):
-    """Run one site's engine and return the path of its panel PNG."""
+    """Run one site's engine and save its panel.
+
+    Returns (panel path, drawer). drawer draws the panel into a SubFigure;
+    None for plot types that can only be embedded as an image.
+    """
     import matplotlib as mpl
 
     engine_path = site["surrogate_file"]
@@ -339,9 +348,7 @@ def render_site_panel(cfg: UQConfig, site, plot_name, mode, panel_dpi):
     reader = build_reader(site_cfg)
     panel_dir = Path(engine_path).parent
 
-    # Convert to this site's display units before anything is plotted. The
-    # factor is per site because it depends on that site's area and inventory,
-    # so it cannot live in the shared general: block.
+    # per-site unit factor (area / inventory differs between sites)
     unit_factor = site.get("unit_factor", 1.0)
     site_unit = site.get("qoi_unit")
     if site_unit:
@@ -371,8 +378,6 @@ def render_site_panel(cfg: UQConfig, site, plot_name, mode, panel_dpi):
         print(f"  units : x{unit_factor:g}"
               + (f"  ->  {site_unit}" if site_unit else ""))
 
-    # map_panel takes panel_dpi directly; the others still carry the house
-    # default, so an rc override is kept for them.
     if plot_name.lower() == "map_panel":
         produced = draw(reader, site_cfg, panel_dir, mode)
     else:
@@ -387,14 +392,25 @@ def render_site_panel(cfg: UQConfig, site, plot_name, mode, panel_dpi):
     if len(paths) > 1:
         print(f"    note: '{plot_name}' produced {len(paths)} figures; "
               f"the map shows the first ({paths[0].name}).")
-    return paths[0]
+
+    # map_panel can be drawn directly into the map (stays vector)
+    drawer = None
+    if plot_name.lower() == "map_panel":
+        from decision_support_uq.src import plots as _plots
+        thresh = site_cfg.threshold
+
+        def drawer(target, r=reader, c=site_cfg, m=mode):
+            return _plots._draw_map_panel(
+                target, r.valid_y, r.y_pred, r.t_values, r.base_config,
+                r._z_for_plot(None), r.output_qoi, t_start=r.t_start,
+                qoi_unit=r.qoi_unit, sampled_units=r.sampled_units, mode=m,
+                threshold=thresh, show_stratigraphy=c.map_show_stratigraphy)
+
+    return paths[0], drawer
 
 
 def run_map_comparison(cfg: UQConfig, what_to_plot=None, n_samples=None):
-    """Render every site's panel, then compose the map figure.
-
-    what_to_plot/n_samples come from the CLI and override the yaml when given.
-    """
+    """Render each site's panel and build the map. CLI values override the yaml."""
     from decision_support_uq.src.plot_map_comparison import (
         plot_map_comparison, load_states, resolve_state,
     )
@@ -436,13 +452,12 @@ def run_map_comparison(cfg: UQConfig, what_to_plot=None, n_samples=None):
             entry["state"] = resolve_state(entry["state"], states)
         print(f"\n[{entry['label']}]  {entry.get('state', 'explicit lon/lat')}")
         print(f"  engine: {entry['surrogate_file']}")
-        entry["panel"] = render_site_panel(
+        entry["panel"], entry["draw"] = render_site_panel(
             cfg, entry, plot_name, mode, cfg.map_panel_dpi)
         print(f"  panel : {entry['panel'].name}")
         resolved.append(entry)
 
     mc = cfg.map_comparison
-    # output/<case>/ to match the other cases, not output/<yaml name>/
     default_dir = WORKFLOW_DIR / "output" / cfg.name.replace("uq_config_", "")
     out_dir = cfg._resolved_or_none(mc.get("output_dir")) or default_dir
 
@@ -456,6 +471,7 @@ def run_map_comparison(cfg: UQConfig, what_to_plot=None, n_samples=None):
         filename=mc.get("filename") or f"map_comparison_{plot_name}",
         label_states=bool(mc.get("label_states", True)),
         english_labels=cfg.map_english_labels,
+        formats=mc.get("plot_format") or cfg.plot_format,
     )
 
     print("\nMap comparison written:")
@@ -473,8 +489,6 @@ def main():
     except (ValueError, FileNotFoundError) as exc:
         sys.exit(f"error: {exc}")
 
-    # Map comparison is its own path: many engines, one panel each. It never
-    # touches the single-engine flow below.
     if args.map_comparison or cfg.sites:
         run_map_comparison(cfg, args.what_to_plot, args.n_samples)
         return
@@ -506,7 +520,7 @@ def main():
     )
     print(cfg.describe())
 
-    reader = build_reader(cfg)
+    reader = build_reader(cfg, widescreen=args.widescreen)
     out_dir = cfg.surrogate_file.parent
 
     run_forward = cfg.forward_uq_enabled and not args.validation_only

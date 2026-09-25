@@ -37,6 +37,12 @@ _PLOT_TITLES = [
     ("validation_profile",            "Validation — Depth profile with OGS reference"),
     ("forwardUQ_profile",             "Forward UQ — Depth profile"),
     ("depth_profile",                 "Depth profile"),
+    ("validation_profile_evolution",   "Validation — Profile Evolution across Timesteps"),
+    ("forwardUQ_profile_evolution",    "Forward UQ — Profile Evolution across Timesteps"),
+    ("profile_evolution",              "Profile Evolution across Timesteps"),
+    ("validation_depth_profile_grid", "Validation — Multi-timestep depth profiles"),
+    ("forwardUQ_depth_profile_grid",  "Forward UQ — Multi-timestep depth profiles"),
+    ("depth_profile_grid",            "Multi-timestep depth profiles"),
     ("depth_profile_anim",            "Plume evolution (animated)"),
     ("validation_distribution",       "Validation — Distributions with OGS reference"),
     ("forwardUQ_distribution",        "Forward UQ — Predictive distributions"),
@@ -92,16 +98,30 @@ def _plot_order(name: str) -> int:
 
 
 def collect_images(folder) -> list[tuple[str, Path]]:
-    """Find every PNG/GIF in `folder`, ordered for display, with captions."""
+    """Find every PNG/GIF/SVG in `folder`, ordered for display, with captions.
+    If both SVG and PNG exist for the same plot, prefer SVG to avoid duplicates."""
     folder = Path(folder)
-    files = [p for p in folder.iterdir()
-             if p.suffix.lower() in (".png", ".gif") and p.name != "report.html"]
+    raw_files = [p for p in folder.iterdir()
+                 if p.suffix.lower() in (".png", ".gif", ".svg") and p.name != "report.html"]
+    by_stem: dict[str, Path] = {}
+    for p in raw_files:
+        stem = p.stem
+        # Prefer .svg over .png for crisp vector rendering in report
+        if stem not in by_stem or p.suffix.lower() == ".svg":
+            by_stem[stem] = p
+    files = list(by_stem.values())
     files.sort(key=lambda p: (_plot_order(p.name), p.name))
     return [(_caption(p.name), p) for p in files]
 
 
 def _data_uri(path: Path) -> str:
-    mime = "image/gif" if path.suffix.lower() == ".gif" else "image/png"
+    suf = path.suffix.lower()
+    if suf == ".gif":
+        mime = "image/gif"
+    elif suf == ".svg":
+        mime = "image/svg+xml"
+    else:
+        mime = "image/png"
     b64 = base64.b64encode(path.read_bytes()).decode("ascii")
     return f"data:{mime};base64,{b64}"
 

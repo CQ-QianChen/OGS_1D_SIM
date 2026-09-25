@@ -6,13 +6,13 @@ case: Case3_Claystone                # -> output/Case3_Claystone/
 node_tag: null                       # optional suffix on the surrogate output dir
 
 # data files to train and validate on (inside output/{case}/model_results/)
-training_data: null                  # no model runs for this case yet
-validation_data: null                # null skips validation entirely
+training_data: ensemble_results_with_sample_sobol_size2000_seed21.h5                  # no model runs for this case yet
+validation_data: ensemble_results_with_sample_random_size500_seed21.h5                # null skips validation entirely
 
 surrogate:
   type: pce                          # pce | gpe | gpe_torch | pce_gpe
   output_qoi: I-129Flux                  # which QoI to build the surrogate for
-  n_init: null                       # cap on training points; null -> use ALL
+  n_init: 500                       # cap on training points; null -> use ALL
   parallel: true                     # parallelise across output nodes
   t_interest: null                   # null -> all time steps
   transform: null                    # null | div_by_max | standardize | minmax
