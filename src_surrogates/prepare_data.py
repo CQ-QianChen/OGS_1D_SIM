@@ -2,100 +2,105 @@
 
 import numpy as np
 from pathlib import Path
-import re
+import scipy
+import scipy.stats as st
 import yaml
 
 # Order of parameter groups shared across surrogate data handling (defined in data_io)
 from .data_io import GROUP_ORDER
 
 
+def parse_distribution_spec(spec: str):
+    """Parse a probability distribution string from the data-hub.
 
-def parse_truncnorm(spec: str):
-    """Parse "truncnorm(a, b, loc=..., scale=...).rvs(...)"."""
-    pattern = (
-        r"truncnorm\s*\(\s*([^,]+)\s*,\s*([^,]+)\s*,\s*loc\s*=\s*([^,]+)\s*,\s*scale\s*=\s*([^)]+)\s*\)"
-        r"\.rvs\(\s*size\s*=\s*(\d+)\s*,\s*random_state\s*=\s*(\d+)\s*\)"
-    )
-    match = re.search(pattern, spec)
-    if not match:
-        raise ValueError("String format does not match expected truncnorm pattern.")
-    
-    a, b, loc, scale = map(float, match.groups()[:4])
-    orig_size, orig_seed = map(int, match.groups()[4:])
-
-    return a, b, loc, scale, orig_size, orig_seed
-
-def parse_lognorm(spec: str):
-    """Parse "scipy.stats.lognorm(s=..., scale=..., loc=...).rvs(...)"."""
-    pattern = (
-        r"(?:scipy\.stats\.)?lognorm\s*\(\s*"
-        r"s\s*=\s*([^,]+)\s*,\s*"
-        r"scale\s*=\s*([^,]+)\s*,\s*"
-        r"loc\s*=\s*([^)]+)\s*\)"
-        r"\.rvs\(\s*size\s*=\s*(\d+)\s*,\s*"
-        r"random_state\s*=\s*(\d+)\s*\)"
-    )
-    
-    match = re.search(pattern, spec)
-    
-    if not match:
-        raise ValueError(f"String format does not match expected lognorm pattern: {spec}")
-    
-    s, scale, loc = map(float, match.groups()[:3])
-    size, seed = map(int, match.groups()[3:])
-    
-    return s, scale, loc, size, seed
-
-def parse_uniform(spec: str):
-    """Parse "scipy.stats.uniform(loc=..., scale=...).rvs(...)".
-    Note scipy's uniform is [loc, loc + scale], not [loc, scale].
+    Strips any trailing `.rvs(...)` call and safely evaluates the scipy.stats
+    expression to return the frozen distribution object.
     """
-    pattern = (
-        r"(?:scipy\.stats\.)?uniform\s*\(\s*"
-        r"loc\s*=\s*([^,]+)\s*,\s*"
-        r"scale\s*=\s*([^)]+)\s*\)"
-        r"(?:\.rvs\(\s*size\s*=\s*(\d+)\s*,\s*random_state\s*=\s*(\d+)\s*\))?"
-    )
-    match = re.search(pattern, spec)
-    if not match:
-        raise ValueError(f"String format does not match expected uniform pattern: {spec}")
+    if not isinstance(spec, str):
+        raise TypeError(f"Expected string for distribution spec, got {type(spec)}")
 
-    loc, scale = float(match.group(1)), float(match.group(2))
-    return loc, scale
+    rvs_idx = spec.find(".rvs(")
+    expr = spec[:rvs_idx].strip() if rvs_idx != -1 else spec.strip()
+
+    # Restrict execution environment to scipy.stats distributions
+    safe_env = {"scipy": scipy, "stats": st}
+    for name in dir(st):
+        attr = getattr(st, name)
+        if hasattr(attr, "rvs") or hasattr(attr, "pdf") or hasattr(attr, "cdf"):
+            safe_env[name] = attr
+
+    try:
+        return eval(expr, {"__builtins__": {}}, safe_env)
+    except Exception as e:
+        raise ValueError(f"Failed to parse distribution expression '{expr}': {e}") from e
 
 
 def get_params_chaospy(spec: str):
-    """Distribution parameters from a truncnorm, lognorm or uniform string, in
-    the form BayesValidRox wants.
+    """Extract parameters and distribution name for BayesValidRox from a spec string.
+
+    Supports the 8 distributions recognized by BayesValidRox InputSpace:
+    'uniform', 'truncnorm', 'lognorm', 'norm', 'gamma', 'beta', 'weibull', and 'expon'.
     """
-    if "uniform" in spec:
-        # scipy: [loc, loc + scale]; BVR wants the two bounds
-        loc, scale = parse_uniform(spec)
-        return loc, loc + scale, None, None, "uniform"
-    elif "truncnorm" in spec:
-        dist_name = "truncnorm"
-        a_scipy, b_scipy, loc, scale, orig_size, orig_seed = parse_truncnorm(spec)
+    dist_obj = parse_distribution_spec(spec)
+    dist_name = dist_obj.dist.name
 
-        lower_chaos = (a_scipy * scale) + loc
-        upper_chaos = (b_scipy * scale) + loc
+    if dist_name == "uniform":
+        loc = dist_obj.kwds.get("loc", dist_obj.args[0] if len(dist_obj.args) > 0 else 0.0)
+        scale = dist_obj.kwds.get("scale", dist_obj.args[1] if len(dist_obj.args) > 1 else 1.0)
+        return [float(loc), float(loc + scale)], "uniform"
 
-        return lower_chaos, upper_chaos, loc, scale, dist_name
-    elif "lognorm" in spec:
-        dist_name = "lognorm"
-        s, scale, loc, orig_size, orig_seed = parse_lognorm(spec)
+    elif dist_name == "truncnorm":
+        a = dist_obj.kwds.get("a", dist_obj.args[0] if len(dist_obj.args) > 0 else None)
+        b = dist_obj.kwds.get("b", dist_obj.args[1] if len(dist_obj.args) > 1 else None)
+        loc = dist_obj.kwds.get("loc", dist_obj.args[2] if len(dist_obj.args) > 2 else 0.0)
+        scale = dist_obj.kwds.get("scale", dist_obj.args[3] if len(dist_obj.args) > 3 else 1.0)
+        lower_chaos = float((a * scale) + loc)
+        upper_chaos = float((b * scale) + loc)
+        return [lower_chaos, upper_chaos, float(loc), float(scale)], "truncnorm"
 
-        # arithmetic mean
+    elif dist_name == "lognorm":
+        s = dist_obj.kwds.get("s", dist_obj.args[0] if len(dist_obj.args) > 0 else None)
+        scale = dist_obj.kwds.get("scale", dist_obj.args[1] if len(dist_obj.args) > 1 else 1.0)
+        loc = dist_obj.kwds.get("loc", dist_obj.args[2] if len(dist_obj.args) > 2 else 0.0)
         m = scale * np.exp((s**2) / 2)
-
-        # arithmetic variance -> std
         v = (scale**2 * np.exp(s**2)) * (np.exp(s**2) - 1)
         std_dev = np.sqrt(v)
-        
-        return m, std_dev, None, None, dist_name
+        return [float(m), float(std_dev)], "lognorm"
+
+    elif dist_name == "norm":
+        loc = dist_obj.kwds.get("loc", dist_obj.args[0] if len(dist_obj.args) > 0 else 0.0)
+        scale = dist_obj.kwds.get("scale", dist_obj.args[1] if len(dist_obj.args) > 1 else 1.0)
+        return [float(loc), float(scale)], "norm"
+
+    elif dist_name == "gamma":
+        a = dist_obj.kwds.get("a", dist_obj.args[0] if len(dist_obj.args) > 0 else None)
+        loc = dist_obj.kwds.get("loc", dist_obj.args[1] if len(dist_obj.args) > 1 else 0.0)
+        scale = dist_obj.kwds.get("scale", dist_obj.args[2] if len(dist_obj.args) > 2 else 1.0)
+        return [float(a), float(scale), float(loc)], "gamma"
+
+    elif dist_name == "beta":
+        a = dist_obj.kwds.get("a", dist_obj.args[0] if len(dist_obj.args) > 0 else None)
+        b = dist_obj.kwds.get("b", dist_obj.args[1] if len(dist_obj.args) > 1 else None)
+        loc = dist_obj.kwds.get("loc", dist_obj.args[2] if len(dist_obj.args) > 2 else 0.0)
+        scale = dist_obj.kwds.get("scale", dist_obj.args[3] if len(dist_obj.args) > 3 else 1.0)
+        return [float(a), float(b), float(loc), float(loc + scale)], "beta"
+
+    elif dist_name in ("weibull", "weibull_min"):
+        c = dist_obj.kwds.get("c", dist_obj.args[0] if len(dist_obj.args) > 0 else None)
+        loc = dist_obj.kwds.get("loc", dist_obj.args[1] if len(dist_obj.args) > 1 else 0.0)
+        scale = dist_obj.kwds.get("scale", dist_obj.args[2] if len(dist_obj.args) > 2 else 1.0)
+        return [float(c), float(scale), float(loc)], "weibull"
+
+    elif dist_name in ("expon", "exponential"):
+        loc = dist_obj.kwds.get("loc", dist_obj.args[0] if len(dist_obj.args) > 0 else 0.0)
+        scale = dist_obj.kwds.get("scale", dist_obj.args[1] if len(dist_obj.args) > 1 else 1.0)
+        return [float(scale), float(loc)], "expon"
+
     else:
         raise ValueError(
-            "Unsupported distribution type in spec. Only 'uniform', 'truncnorm' "
-            f"and 'lognorm' are supported. Got: {spec[:80]}"
+            f"Distribution '{dist_name}' from spec '{spec[:80]}' is not supported "
+            "by BayesValidRox. Supported distributions are: "
+            "'uniform', 'truncnorm', 'lognorm', 'norm', 'gamma', 'beta', 'weibull', and 'expon'."
         )
 
 def _load_yaml(path):
@@ -178,14 +183,12 @@ def extract_distributions(uncertain_parameters, case_dir):
             )
 
         spec = _spec_from_entry(data[key])
-        params_ret = get_params_chaospy(spec)
-        dist_name = params_ret[4]
-        clean_params = [v for v in params_ret[:4] if v is not None]
+        params, dist_name = get_params_chaospy(spec)
 
         distributions.append({
             "name": name,
             "dist_type": dist_name,
-            "parameters": clean_params,
+            "parameters": params,
         })
 
     return distributions
@@ -224,30 +227,10 @@ def create_input_space(uncertain_parameters, case_dir):
 
     # add the marginals in order
     for dist in distributions:
-        name = dist["name"]
-        d_type = dist["dist_type"]
-        params = list(dist["parameters"])
-        
-        # keep truncnorm lower bounds physical (positive)
-        if d_type == "truncnorm":
-            lower_chaos = params[0]
-            upper_chaos = params[1]
-            loc = params[2]
-            scale = params[3]
-            
-            if "porosity" in name:
-                lower_chaos = max(lower_chaos, 0.01)
-            elif "permeability" in name:
-                lower_chaos = max(lower_chaos, 1e-21)
-            elif "diffusion" in name:
-                lower_chaos = max(lower_chaos, 1e-15)
-                
-            params = [lower_chaos, upper_chaos, loc, scale]
-            
         inputs.add_marginals(
-            name=name,
-            dist_type=d_type,
-            parameters=params
+            name=dist["name"],
+            dist_type=dist["dist_type"],
+            parameters=list(dist["parameters"]),
         )
         
     # build the input space
