@@ -190,12 +190,107 @@ def _crop_white(img, tol=247):
     rows, cols = np.where(ink.any(axis=1))[0], np.where(ink.any(axis=0))[0]
     if rows.size == 0 or cols.size == 0:
         return img
-    pad = 4
-    r0 = max(rows[0] - pad, 0)
-    r1 = min(rows[-1] + pad + 1, img.shape[0])
-    c0 = max(cols[0] - pad, 0)
-    c1 = min(cols[-1] + pad + 1, img.shape[1])
-    return img[r0:r1, c0:c1]
+    pad = max(int(0.035 * max(img.shape[0], img.shape[1])), 28)
+    cropped = img[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+    ph, pw = cropped.shape[0] + 2 * pad, cropped.shape[1] + 2 * pad
+    if cropped.ndim == 3:
+        padded = np.ones((ph, pw, cropped.shape[2]), dtype=cropped.dtype)
+        if cropped.shape[2] == 4 and cropped.dtype.kind == 'u':
+            padded[:, :, 3] = 255
+        padded[pad:pad + cropped.shape[0], pad:pad + cropped.shape[1]] = cropped
+    else:
+        padded = np.ones((ph, pw), dtype=cropped.dtype)
+        padded[pad:pad + cropped.shape[0], pad:pad + cropped.shape[1]] = cropped
+    return padded
+
+
+def _auto_fit_subfigures(subfigures, fig, pad_pts=8.0, max_iters=2):
+    """Dynamically adjust subfigure margins so all axes, tick labels,
+    axis labels, and titles fit strictly inside each subfigure frame with pad_pts padding.
+    Unifies margins across all panels for clean vertical alignment.
+    """
+    from matplotlib.transforms import Bbox
+
+    if not subfigures:
+        return
+
+    for _ in range(max_iters):
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+
+        needed_lefts = []
+        needed_bottoms = []
+        needed_rights = []
+        needed_tops = []
+
+        sub_metrics = []
+        for sub in subfigures:
+            axes = [ax for ax in sub.get_axes() if ax.get_visible()]
+            if not axes:
+                continue
+
+            bboxes = []
+            for ax in axes:
+                try:
+                    bb = ax.get_tightbbox(renderer)
+                    if bb is not None and bb.width > 0 and bb.height > 0:
+                        bboxes.append(bb.transformed(sub.transSubfigure.inverted()))
+                except Exception:
+                    pass
+            if not bboxes:
+                continue
+
+            union = Bbox.union(bboxes)
+            extent = sub.get_window_extent(renderer)
+            sub_w = extent.width or 1.0
+            sub_h = extent.height or 1.0
+            pad_x = pad_pts / sub_w
+            pad_y = pad_pts / sub_h
+
+            pars = sub.subplotpars
+            cur_l = pars.left if pars.left is not None else 0.08
+            cur_r = pars.right if pars.right is not None else 0.98
+            cur_b = pars.bottom if pars.bottom is not None else 0.18
+            cur_t = pars.top if pars.top is not None else 0.88
+
+            shift_l = pad_x - union.x0
+            shift_b = pad_y - union.y0
+            shift_r = union.x1 - (1.0 - pad_x)
+            shift_t = union.y1 - (1.0 - pad_y)
+
+            req_l = max(0.04, min(0.35, cur_l + max(0.0, shift_l)))
+            req_b = max(0.04, min(0.35, cur_b + max(0.0, shift_b)))
+            req_r = min(0.99, max(req_l + 0.15, cur_r - max(0.0, shift_r)))
+            req_t = min(0.99, max(req_b + 0.15, cur_t - max(0.0, shift_t)))
+
+            needed_lefts.append(req_l)
+            needed_bottoms.append(req_b)
+            needed_rights.append(req_r)
+            needed_tops.append(req_t)
+            sub_metrics.append((sub, cur_l, cur_b, cur_r, cur_t, req_b, req_t))
+
+        if not needed_lefts:
+            break
+
+        common_left = max(needed_lefts)
+        common_right = min(needed_rights)
+        common_bottom = max(needed_bottoms)
+        common_top = min(needed_tops)
+
+        changed = False
+        for sub, cur_l, cur_b, cur_r, cur_t, req_b, req_t in sub_metrics:
+            target_l = common_left
+            target_r = common_right
+            target_b = common_bottom
+            target_t = common_top
+
+            if (abs(target_l - cur_l) > 0.003 or abs(target_r - cur_r) > 0.003 or
+                abs(target_b - cur_b) > 0.003 or abs(target_t - cur_t) > 0.003):
+                sub.subplots_adjust(left=target_l, right=target_r, bottom=target_b, top=target_t)
+                changed = True
+
+        if not changed:
+            break
 
 
 # ---- the figure ------------------------------------------------------------ #
@@ -281,6 +376,7 @@ def plot_map_comparison(sites, output_dir, title=None, caption=None,
     # panels before leader lines
     fig_w, fig_h = fig.get_size_inches()
     panel_axes = []
+    vector_subfigures = []
     fitted_boxes = []
     for i, (s, box) in enumerate(zip(sites, boxes)):
         accent = SITE_MARKS[i % len(SITE_MARKS)]
@@ -297,9 +393,10 @@ def plot_map_comparison(sites, output_dir, title=None, caption=None,
                 height_ratios=[max(1 - by - bh, eps), bh, max(by, eps)])
             sub = fig.add_subfigure(gs_slot[1, 1], facecolor="none",
                                     edgecolor=PANEL_FRAME, linewidth=0.8)
+            sub.subplots_adjust(left=0.08, right=0.98, top=0.88,
+                                bottom=0.18)
             s["draw"](sub)
-            sub.subplots_adjust(left=0.075, right=0.985, top=0.90,
-                                bottom=0.13)
+            vector_subfigures.append(sub)
             fitted_boxes.append(box)
             fig.text(bx + 0.001, by + bh + 6 / (72 * fig_h), label,
                      ha="left", va="bottom", fontsize=12.5, color=TEXT,
@@ -310,8 +407,12 @@ def plot_map_comparison(sites, output_dir, title=None, caption=None,
         # other plot types: embed the saved image (raster)
         panel = s.get("panel")
         img = None
-        if panel and Path(panel).exists():
-            img = _crop_white(plt.imread(str(panel)))
+        if panel:
+            panel_p = Path(panel)
+            if panel_p.suffix.lower() == ".svg" and panel_p.with_suffix(".png").exists():
+                panel_p = panel_p.with_suffix(".png")
+            if panel_p.exists():
+                img = _crop_white(plt.imread(str(panel_p)))
             # match the box to the image aspect
             ih, iw = img.shape[0], img.shape[1]
             bx, by, bw, bh = box
@@ -356,6 +457,9 @@ def plot_map_comparison(sites, output_dir, title=None, caption=None,
             fontsize=12.5, color=TEXT, fontfamily=LABEL_FONT,
         )
         panel_axes.append(ax)
+
+    if vector_subfigures:
+        _auto_fit_subfigures(vector_subfigures, fig, pad_pts=8.0)
 
     # equal-aspect map: transData is only final after a draw
     fig.canvas.draw()

@@ -91,6 +91,32 @@ def parse_args():
         help="Regulatory threshold value for breakthrough plots (overrides general.threshold).",
     )
     parser.add_argument(
+        "--yscale",
+        type=str,
+        default=None,
+        choices=["linear", "log", "symlog"],
+        help="Scale for breakthrough y-axis: 'linear', 'log', or 'symlog'.",
+    )
+    parser.add_argument(
+        "--linthresh",
+        type=float,
+        default=None,
+        help="Linear threshold near zero for symlog y-scale (smaller than min non-zero data).",
+    )
+    parser.add_argument(
+        "--xscale",
+        type=str,
+        default=None,
+        choices=["linear", "log", "symlog"],
+        help="Scale for time (x-axis): 'linear', 'log', or 'symlog'.",
+    )
+    parser.add_argument(
+        "--xlinthresh",
+        type=float,
+        default=None,
+        help="Linear threshold near zero for time x-axis symlog scale.",
+    )
+    parser.add_argument(
         "--map_comparison",
         action="store_true",
         default=False,
@@ -153,6 +179,10 @@ def build_reader(cfg: UQConfig, widescreen: bool = False) -> SurrogateReader:
         "dpi": cfg.dpi,
         "unit_factor": cfg.conversion_factor,
         "paper_mode": paper_mode,
+        "yscale": cfg.yscale,
+        "linthresh": cfg.linthresh,
+        "xscale": cfg.xscale,
+        "xlinthresh": cfg.xlinthresh,
     }
 
     return reader
@@ -289,19 +319,32 @@ MAP_PANEL_PLOTS = {
     "map_panel":             lambda r, c, d, m: r.plot_map_panel(
         output_dir=d, mode=m, threshold=c.threshold,
         show_stratigraphy=c.map_show_stratigraphy,
-        dpi=c.map_panel_dpi, formats=c.plot_format),
+        dpi=c.map_panel_dpi, formats=c.plot_format,
+        yscale=c.yscale, linthresh=c.linthresh,
+        xscale=c.xscale, xlinthresh=c.xlinthresh),
     "timeseries":            lambda r, c, d, m: r.plot_timeseries(
-        output_dir=d, mode=m, threshold=c.threshold),
+        output_dir=d, mode=m, threshold=c.threshold,
+        yscale=c.yscale, linthresh=c.linthresh,
+        xscale=c.xscale, xlinthresh=c.xlinthresh),
     "timeseries_grid":       lambda r, c, d, m: r.plot_timeseries_grid(
-        output_dir=d, mode=m, threshold=c.threshold),
+        output_dir=d, mode=m, threshold=c.threshold,
+        yscale=c.yscale, linthresh=c.linthresh,
+        xscale=c.xscale, xlinthresh=c.xlinthresh),
     "distribution":          lambda r, c, d, m: r.plot_distribution(
         output_dir=d, mode=m),
     "depth_profile":         lambda r, c, d, m: r.plot_depth_profile(
         output_dir=d, mode=m),
     "profile":               lambda r, c, d, m: r.plot_depth_profile(
         output_dir=d, mode=m),
+    "profile_evolution":     lambda r, c, d, m: r.plot_profile_evolution(
+        output_dir=d, mode=m,
+        xscale=c.xscale, xlinthresh=c.xlinthresh, share_ylabel=True),
+    "profile_grid":          lambda r, c, d, m: r.plot_profile_evolution(
+        output_dir=d, mode=m,
+        xscale=c.xscale, xlinthresh=c.xlinthresh, share_ylabel=True),
     "surrogate_uncertainty": lambda r, c, d, m: r.plot_surrogate_uncertainty(
-        output_dir=d),
+        output_dir=d,
+        xscale=c.xscale, xlinthresh=c.xlinthresh, share_ylabel=True),
     "sobol_ranking":         lambda r, c, d, m: r.plot_sobol_ranking(
         output_dir=d, mode="sensitivity",
         min_sensitivity=c.sobol_opts.get("min_sensitivity", 0.01)),
@@ -345,6 +388,15 @@ def render_site_panel(cfg: UQConfig, site, plot_name, mode, panel_dpi):
         )
 
     site_cfg = _site_config(cfg, site)
+    # Plots that have direct vector drawers into SubFigure do not require PNG rasterization.
+    # Only fallback raster plots that must be embedded via ax.imshow() need PNG.
+    vector_plots = {
+        "map_panel", "timeseries", "timeseries_grid", "depth_profile",
+        "profile", "profile_evolution", "profile_grid", "sobol_ranking",
+        "sobol", "surrogate_uncertainty", "scatter"
+    }
+    if plot_name.lower() not in vector_plots and "png" not in site_cfg.plot_format:
+        site_cfg.raw.setdefault("general", {})["plot_format"] = list(site_cfg.plot_format) + ["png"]
     reader = build_reader(site_cfg)
     panel_dir = Path(engine_path).parent
 
@@ -378,11 +430,8 @@ def render_site_panel(cfg: UQConfig, site, plot_name, mode, panel_dpi):
         print(f"  units : x{unit_factor:g}"
               + (f"  ->  {site_unit}" if site_unit else ""))
 
-    if plot_name.lower() == "map_panel":
+    with mpl.rc_context({"savefig.dpi": panel_dpi}):
         produced = draw(reader, site_cfg, panel_dir, mode)
-    else:
-        with mpl.rc_context({"savefig.dpi": panel_dpi}):
-            produced = draw(reader, site_cfg, panel_dir, mode)
 
     paths = [Path(p) for p in (produced or []) if p is not None]
     if not paths:
@@ -393,20 +442,50 @@ def render_site_panel(cfg: UQConfig, site, plot_name, mode, panel_dpi):
         print(f"    note: '{plot_name}' produced {len(paths)} figures; "
               f"the map shows the first ({paths[0].name}).")
 
-    # map_panel can be drawn directly into the map (stays vector)
+    # Native vector drawer dispatch into the map comparison SubFigure
     drawer = None
-    if plot_name.lower() == "map_panel":
-        from decision_support_uq.src import plots as _plots
-        thresh = site_cfg.threshold
+    p_name = plot_name.lower()
+    from decision_support_uq.src import plots as _plots
 
+    if p_name in ("map_panel", "timeseries", "timeseries_grid"):
         def drawer(target, r=reader, c=site_cfg, m=mode):
             return _plots._draw_map_panel(
                 target, r.valid_y, r.y_pred, r.t_values, r.base_config,
                 r._z_for_plot(None), r.output_qoi, t_start=r.t_start,
                 qoi_unit=r.qoi_unit, sampled_units=r.sampled_units, mode=m,
-                threshold=thresh, show_stratigraphy=c.map_show_stratigraphy)
+                threshold=c.threshold, show_stratigraphy=c.map_show_stratigraphy,
+                yscale=c.yscale, linthresh=c.linthresh,
+                xscale=c.xscale, xlinthresh=c.xlinthresh, share_ylabel=True)
+    elif p_name in ("depth_profile", "profile"):
+        def drawer(target, r=reader, c=site_cfg, m=mode):
+            ax = target.add_subplot(1, 1, 1)
+            target.subplots_adjust(left=0.12, right=0.96, top=0.92, bottom=0.18)
+            return r.plot_depth_profile(ax=ax, mode=m)
+    elif p_name in ("sobol_ranking", "sobol"):
+        def drawer(target, r=reader, c=site_cfg):
+            ax = target.add_subplot(1, 1, 1)
+            target.subplots_adjust(left=0.25, right=0.96, top=0.92, bottom=0.18)
+            return r.plot_sobol_ranking(ax=ax, mode="sensitivity",
+                                        min_sensitivity=c.sobol_opts.get("min_sensitivity", 0.01))
+    elif p_name in ("surrogate_uncertainty",):
+        def drawer(target, r=reader, c=site_cfg):
+            ax = target.add_subplot(1, 1, 1)
+            target.subplots_adjust(left=0.12, right=0.96, top=0.92, bottom=0.18)
+            return r.plot_surrogate_uncertainty(ax=ax, xscale=c.xscale, xlinthresh=c.xlinthresh)
+    elif p_name in ("scatter",):
+        def drawer(target, r=reader, c=site_cfg, m=mode):
+            ax = target.add_subplot(1, 1, 1)
+            target.subplots_adjust(left=0.12, right=0.96, top=0.92, bottom=0.18)
+            return r.plot_scatter(ax=ax, mode=m)
 
-    return paths[0], drawer
+    # Prefer raster image (png/jpg) for embedding if drawer is None (PIL cannot read svg)
+    panel_path = paths[0]
+    if drawer is None:
+        raster_paths = [p for p in paths if p.suffix.lower() in ('.png', '.jpg', '.jpeg')]
+        if raster_paths:
+            panel_path = raster_paths[0]
+
+    return panel_path, drawer
 
 
 def run_map_comparison(cfg: UQConfig, what_to_plot=None, n_samples=None):
@@ -489,6 +568,21 @@ def main():
     except (ValueError, FileNotFoundError) as exc:
         sys.exit(f"error: {exc}")
 
+    if args.threshold is not None:
+        cfg.raw.setdefault("general", {})["threshold"] = args.threshold
+    if args.yscale is not None:
+        cfg.raw.setdefault("general", {})["yscale"] = args.yscale
+        cfg.raw.setdefault("map_comparison", {})["yscale"] = args.yscale
+    if args.linthresh is not None:
+        cfg.raw.setdefault("general", {})["linthresh"] = args.linthresh
+        cfg.raw.setdefault("map_comparison", {})["linthresh"] = args.linthresh
+    if args.xscale is not None:
+        cfg.raw.setdefault("general", {})["xscale"] = args.xscale
+        cfg.raw.setdefault("map_comparison", {})["xscale"] = args.xscale
+    if args.xlinthresh is not None:
+        cfg.raw.setdefault("general", {})["xlinthresh"] = args.xlinthresh
+        cfg.raw.setdefault("map_comparison", {})["xlinthresh"] = args.xlinthresh
+
     if args.map_comparison or cfg.sites:
         run_map_comparison(cfg, args.what_to_plot, args.n_samples)
         return
@@ -507,6 +601,10 @@ def main():
             "t_interest": args.t_interest,
             "threshold": args.threshold,
             "t_start": args.t_start,
+            "yscale": args.yscale,
+            "linthresh": args.linthresh,
+            "xscale": args.xscale,
+            "xlinthresh": args.xlinthresh,
         },
         forward_uq={
             "what_to_plot": what_to_plot if args.forward_uq_only else None,

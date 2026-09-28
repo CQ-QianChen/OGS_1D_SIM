@@ -12,7 +12,7 @@ validation_data: ensemble_results_with_sample_random_size500_seed21.h5          
 surrogate:
   type: pce                          # pce | gpe | gpe_torch | pce_gpe
   output_qoi: I-129Flux                  # which QoI to build the surrogate for
-  n_init: 500                       # cap on training points; null -> use ALL
+  n_init: null                       # cap on training points; null -> use ALL
   parallel: true                     # parallelise across output nodes
   t_interest: null                   # null -> all time steps
   transform: null                    # null | div_by_max | standardize | minmax
@@ -28,7 +28,7 @@ surrogate:
     type: aPCE                       # aPCE | PCE
     reg_method: FastARDExtended      # FastARDExtended | FastARD | OLS | BRR | ARD | LARS | BCS | VBL | EBL
     q_norm: 0.6                      # hyperbolic truncation norm
-    degree: [2, 3, 4]                # polynomial degree(s) to search
+    degree: [3, 4, 5]                # polynomial degree(s) to search
     dim_red_method: no               # no | pca
     bootstrap_method: fast           # fast | normal
     n_bootstrap_itrs: 1

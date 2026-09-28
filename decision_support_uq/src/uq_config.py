@@ -205,6 +205,40 @@ class UQConfig:
         return float(val) if val is not None else None
 
     @property
+    def yscale(self):
+        mc = self.raw.get("map_comparison") or {}
+        plots = self.raw.get("plots") or {}
+        val = self.general.get("yscale") or mc.get("yscale") or plots.get("yscale", "linear")
+        if val is None:
+            return "linear"
+        s = str(val).lower()
+        return "symlog" if s in ("symlog", "log") else s
+
+    @property
+    def linthresh(self):
+        mc = self.raw.get("map_comparison") or {}
+        plots = self.raw.get("plots") or {}
+        val = self.general.get("linthresh") or mc.get("linthresh") or plots.get("linthresh")
+        return float(val) if val is not None else None
+
+    @property
+    def xscale(self):
+        mc = self.raw.get("map_comparison") or {}
+        plots = self.raw.get("plots") or {}
+        val = self.general.get("xscale") or mc.get("xscale") or plots.get("xscale", "linear")
+        if val is None:
+            return "linear"
+        s = str(val).lower()
+        return "symlog" if s in ("symlog", "log") else s
+
+    @property
+    def xlinthresh(self):
+        mc = self.raw.get("map_comparison") or {}
+        plots = self.raw.get("plots") or {}
+        val = self.general.get("xlinthresh") or mc.get("xlinthresh") or plots.get("xlinthresh")
+        return float(val) if val is not None else None
+
+    @property
     def t_start(self):
         if "t_start" in self.general:
             return self.general.get("t_start")

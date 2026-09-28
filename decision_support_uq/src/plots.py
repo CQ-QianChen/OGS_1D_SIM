@@ -16,7 +16,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import ConnectionPatch
 from matplotlib.gridspec import GridSpec
 from matplotlib.legend_handler import HandlerTuple
-from matplotlib.gridspec import GridSpec
+from matplotlib.ticker import MaxNLocator, FuncFormatter
 import seaborn as sns
 import pandas as pd
 
@@ -83,6 +83,41 @@ def _colors_for(base_config):
         layer = name.replace("_bottom", "").replace("_top", "")
         colors.setdefault(layer, LAYER_PALETTE[i % len(LAYER_PALETTE)])
     return colors
+
+
+
+def _apply_xscale(ax, xscale, xlinthresh=None, t_arr=None):
+    """Apply x-axis scaling ('linear', 'log', 'symlog')."""
+    if not xscale or str(xscale).lower() == "linear":
+        ax.set_xscale("linear")
+        if t_arr is not None and len(t_arr) > 0:
+            ax.set_xticks(np.arange(0, t_arr.max() + 1e5, 2e5))
+        return
+
+    xs = str(xscale).lower()
+    if xs in ("symlog", "log"):
+        has_zero_or_neg = t_arr is not None and np.any(t_arr <= 0)
+        if has_zero_or_neg or xs == "symlog":
+            lt = xlinthresh
+            if lt is None:
+                if t_arr is not None:
+                    pos = t_arr[t_arr > 0]
+                    if len(pos) > 0:
+                        first_pos = float(pos.min())
+                        lt = max(10.0, 10.0 ** np.floor(np.log10(first_pos)))
+                    else:
+                        lt = 100.0
+                else:
+                    lt = 100.0
+            ax.set_xscale("symlog", linthresh=lt)
+            if t_arr is not None and len(t_arr) > 0:
+                ax.set_xlim(left=-lt * 0.1, right=t_arr.max() * 1.05)
+        else:
+            ax.set_xscale("log")
+            if t_arr is not None and len(t_arr) > 0:
+                pos = t_arr[t_arr > 0]
+                if len(pos) > 0:
+                    ax.set_xlim(left=pos.min(), right=t_arr.max() * 1.05)
 
 
 def _reset_rcparams(paper_mode=True):
@@ -310,14 +345,14 @@ def _get_numeric_depth(z, base_config):
     return None
 
 
-def plot_scatter(valid_y, y_pred, val_metrics, output_qoi, n_init, output_dir,
+def plot_scatter(valid_y, y_pred, val_metrics, output_qoi, n_init, output_dir=None,
                  t_values_array=None, scatter_t=None, z_interest=None, mode=None, base_config=None,
-                 formats=('png',), dpi=300, paper_mode=True, qoi_unit=None):
+                 formats=('png',), dpi=300, paper_mode=True, qoi_unit=None, ax=None):
     """Scatter of surrogate vs OGS at one time step.
 
     scatter_t: time to plot (years); None = last time step.
     paper_mode: True -> normal paper size (Overleaf publication-ready); False -> widescreen.
-    Returns the saved file paths.
+    Returns the saved file paths or [ax].
     """
     _reset_rcparams(paper_mode=paper_mode)
     import numpy as _np
@@ -338,6 +373,32 @@ def plot_scatter(valid_y, y_pred, val_metrics, output_qoi, n_init, output_dir,
         [_get_key(z, y_pred, base_config) for z in z_interest if _get_key(z, y_pred, base_config) in y_pred]
         if z_interest is not None else list(y_pred.keys())
     )
+
+    if ax is not None:
+        for key in keys_to_plot:
+            if valid_y is not None and key in valid_y:
+                ax.scatter(valid_y[key][:, time_idx], y_pred[key][:, time_idx],
+                           alpha=0.6, edgecolors='k', linewidths=0.4)
+                v_min = min(valid_y[key][:, time_idx].min(), y_pred[key][:, time_idx].min())
+                v_max = max(valid_y[key][:, time_idx].max(), y_pred[key][:, time_idx].max())
+                ax.plot([v_min, v_max], [v_min, v_max], color='red', linestyle='--', label='1:1 line')
+                r2_t  = val_metrics['r2'][key][time_idx] if val_metrics and 'r2' in val_metrics and key in val_metrics['r2'] else 0.0
+                mse_t = val_metrics['mse'][key][time_idx] if val_metrics and 'mse' in val_metrics and key in val_metrics['mse'] else 0.0
+                unit_lbl = _resolve_qoi_label(output_qoi, qoi_unit) if qoi_unit else ""
+                if unit_lbl:
+                    ax.set_xlabel(f"OGS ref ({unit_lbl})", fontsize=7.5)
+                    ax.set_ylabel(f"Surr pred ({unit_lbl})", fontsize=7.5)
+                else:
+                    ax.set_xlabel("OGS ref", fontsize=7.5)
+                    ax.set_ylabel("Surr pred", fontsize=7.5)
+                ax.set_title(f"t={t_label} yr | z={_display_name(key)}\nR²={r2_t:.3f}  MSE={mse_t:.2e}", fontsize=8)
+                ax.legend(loc='best', fontsize=7, framealpha=0.85)
+                ax.tick_params(axis='both', labelsize=7)
+                ax.xaxis.set_major_locator(plt.MaxNLocator(5))
+                ax.yaxis.set_major_locator(plt.MaxNLocator(5))
+                ax.ticklabel_format(axis='both', style='sci', scilimits=(0, 0))
+                return [ax]
+        return [ax]
 
     saved = []
     for key in keys_to_plot:
@@ -364,7 +425,7 @@ def plot_scatter(valid_y, y_pred, val_metrics, output_qoi, n_init, output_dir,
             ax.set_title(f"t={t_label} yr  |  z={key}\nR²={r2_t:.3f}  MSE={mse_t:.2e}")
         else:
             ax.set_title(f"Scatter at t={t_label} yr  |  z={key}  |  R²={r2_t:.3f}  MSE={mse_t:.2e}")
-        ax.legend()
+        ax.legend(loc='best', framealpha=0.85)
         ax.tick_params(axis='both')
         ax.xaxis.set_major_locator(plt.MaxNLocator(6))
         ax.yaxis.set_major_locator(plt.MaxNLocator(6))
@@ -381,7 +442,8 @@ def plot_scatter(valid_y, y_pred, val_metrics, output_qoi, n_init, output_dir,
 def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
                     output_qoi, n_init, output_dir, layers_colors=None, t_start=None,
                     qoi_unit="mol/L", sampled_units=None, mode=None, threshold=None,
-                    formats=('png',), dpi=300, paper_mode=True):
+                    formats=('png',), dpi=300, paper_mode=True, yscale="linear", linthresh=None,
+                    xscale="linear", xlinthresh=None, share_ylabel=False):
     """Stratigraphic column + time series with 5-95% bands, one figure per depth.
 
     valid_y=None (forward UQ) plots the surrogate only.
@@ -423,10 +485,14 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
             p05_ogs    = np.percentile(valid_y[key][:, t_mask], 5,  axis=0)
             p95_ogs    = np.percentile(valid_y[key][:, t_mask], 95, axis=0)
 
-        figsize = (6.8, 4.2) if paper_mode else (16, 10)
-        width_ratios = [1, 2.7] if paper_mode else [1, 3]
-        rect = [0, 0, 1, 0.96] if paper_mode else [0, 0, 1, 0.97]
-        wspace = 0.28 if paper_mode else 0.35
+        if paper_mode:
+            figsize = (7.8, 4.2)
+            width_ratios = [1, 2.0]
+            wspace = 0.28
+        else:
+            figsize = (16, 10)
+            width_ratios = [1, 2.2]
+            wspace = 0.35
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=figsize,
                                         gridspec_kw={'width_ratios': width_ratios})
 
@@ -441,7 +507,8 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
             color = layers_colors.get(name, 'grey')
             z_top, z_bot = unit_z_list[i], unit_z_list[i + 1]
             ax1.fill_betweenx([z_top, z_bot], x1=-1, x2=1,  
-                              color=color, alpha=0.6, edgecolor='black', lw=0.7)
+                              color=color, alpha=0.6, edgecolor='black',
+                              lw=matplotlib.rcParams.get('axes.linewidth', 0.7))
             thick = abs(z_top - z_bot)
             rel_h = thick / z_span if z_span > 0 else 0
             display_name = _format_layer_name(name)
@@ -500,19 +567,70 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
         handles.append((band_surr, line_surr))
         labels.append('Surrogate Model (5%–95%)')
 
-        if threshold is not None:
-            thresh_val = float(threshold)
-            if 'bottom' in str(z).lower() or (median_surr.mean() < 0):
-                line_thresh = ax2.axhline(-abs(thresh_val), color='crimson', linestyle='--', label='Threshold value')
+        is_symlog = yscale and str(yscale).lower() in ("symlog", "log")
+        lo = min(p05_surr.min(), 0.0)
+        hi = max(p95_surr.max(), 0.0)
+        if has_reference:
+            lo = min(lo, p05_ogs.min())
+            hi = max(hi, p95_ogs.max())
+
+        if is_symlog:
+            panel_linthresh = linthresh
+            if panel_linthresh is None:
+                all_abs = np.abs(np.concatenate([p05_surr, p95_surr]))
+                if has_reference:
+                    all_abs = np.concatenate([all_abs, np.abs(p05_ogs), np.abs(p95_ogs)])
+                peak = np.max(all_abs) if len(all_abs) > 0 else 1.0
+                active = all_abs[all_abs > 0.005 * peak]
+                if len(active) > 0:
+                    min_active = np.min(active)
+                    panel_linthresh = 10.0 ** (np.floor(np.log10(min_active)) - 1)
+                    panel_linthresh = min(panel_linthresh, 1e-8)
+                else:
+                    panel_linthresh = 1e-8
+
+            ax2.set_yscale("symlog", linthresh=panel_linthresh)
+
+            if threshold is not None:
+                thresh_val = float(threshold)
+                signed = -abs(thresh_val) if ('bottom' in str(z).lower() or median_surr.mean() < 0) else abs(thresh_val)
+                line_thresh = ax2.axhline(signed, color='crimson', linestyle='--', label='Threshold value')
+                handles.append(line_thresh)
+                labels.append('Threshold value')
+                if signed > 0:
+                    top_lim = max(hi, signed) * 1.5
+                    bot_lim = -panel_linthresh * 0.2
+                else:
+                    bot_lim = min(lo, signed) * 1.5
+                    top_lim = panel_linthresh * 0.2
+                ax2.set_ylim(bot_lim, top_lim)
             else:
-                line_thresh = ax2.axhline(+abs(thresh_val), color='crimson', linestyle='--', label='Threshold value')
-            handles.append(line_thresh)
-            labels.append('Threshold value')
+                if hi > 0 and lo >= 0:
+                    ax2.set_ylim(-panel_linthresh * 0.2, hi * 1.5)
+                elif lo < 0 and hi <= 0:
+                    ax2.set_ylim(lo * 1.5, panel_linthresh * 0.2)
+                else:
+                    ax2.set_ylim(lo * 1.5, hi * 1.5)
+        else:
+            if threshold is not None:
+                thresh_val = float(threshold)
+                signed = -abs(thresh_val) if ('bottom' in str(z).lower() or median_surr.mean() < 0) else abs(thresh_val)
+                line_thresh = ax2.axhline(signed, color='crimson', linestyle='--', label='Threshold value')
+                handles.append(line_thresh)
+                labels.append('Threshold value')
+                if signed > 0:
+                    hi = max(hi, signed)
+                else:
+                    lo = min(lo, signed)
+
+            span = hi - lo
+            if span <= 0:
+                span = abs(hi) or 1.0
+            ax2.set_ylim(lo - 0.10 * span, hi + 0.15 * span)
 
         ax2.set_xlabel("Time [years]")
         ax2.set_ylabel(_resolve_qoi_label(output_qoi, qoi_unit))
         ax2.set_title(f"location: {_display_name(z)}")
-        ax2.tick_params(axis='both')
         ax2.legend(
             handles=handles,
             labels=labels,
@@ -520,7 +638,7 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
             loc='best',
             framealpha=0.85
         )
-        ax2.set_xticks(np.arange(0, t_yrs.max() + 1e5, 1e5))
+        _apply_xscale(ax2, xscale, xlinthresh, t_yrs)
         ax2.grid(True, alpha=0.3)
 
         # Lines from the depth on the column to the panel
@@ -537,7 +655,7 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
         else:
             fig.suptitle(f"{output_qoi} ", y=0.98)
 
-        plt.tight_layout(w_pad=1.5, rect=rect)
+        plt.tight_layout(w_pad=1.5)
         plt.subplots_adjust(wspace=wspace)
 
         prefix = f"{mode}_timeseries" if mode else "timeseries"
@@ -551,7 +669,8 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
 def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interest,
                          output_qoi, n_init, output_dir, layers_colors=None, t_start=None,
                          qoi_unit="mol/L", sampled_units=None, mode=None, threshold=None,
-                         formats=('png',), dpi=300, paper_mode=True):
+                         formats=('png',), dpi=300, paper_mode=True, yscale="linear", linthresh=None,
+                         xscale="linear", xlinthresh=None, share_ylabel=False):
     """Like plot_timeseries, but one figure: a shared column on the left and
     one panel per depth on the right.
     paper_mode: True -> normal paper size (Overleaf publication-ready); False -> widescreen.
@@ -581,16 +700,16 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
     n_depths = len(z_available)
     if paper_mode:
         fig_height = max(2.3 * n_depths, 4.2)
-        fig = plt.figure(figsize=(6.8, fig_height))
+        fig = plt.figure(figsize=(7.8, fig_height))
         wspace = 0.28
         hspace = 0.22
-        width_ratios = [1, 2.7]
+        width_ratios = [1, 2.0]
     else:
         fig_height = max(4.0 * n_depths, 8.0)
         fig = plt.figure(figsize=(16, fig_height))
         wspace = 0.35
         hspace = 0.25
-        width_ratios = [1, 3]
+        width_ratios = [1, 2.2]
 
     gs = GridSpec(n_depths, 2, figure=fig,
                   width_ratios=width_ratios, wspace=wspace, hspace=hspace)
@@ -608,7 +727,8 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
         color = layers_colors.get(name, 'grey')
         z_top, z_bot = unit_z_list[i], unit_z_list[i + 1]
         ax_strat.fill_betweenx([z_top, z_bot], x1=-1, x2=1,
-                               color=color, alpha=0.6, edgecolor='black', lw=0.7)
+                               color=color, alpha=0.6, edgecolor='black',
+                               lw=matplotlib.rcParams.get('axes.linewidth', 0.7))
         thick = abs(z_top - z_bot)
         rel_h = thick / z_span if z_span > 0 else 0
         display_name = _format_layer_name(name)
@@ -680,26 +800,79 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
         handles.append((band_surr, line_surr))
         labels.append('Surrogate Model (5%–95%)')
 
-        if threshold is not None:
-            thresh_val = float(threshold)
-            if 'bottom' in str(z).lower() or (median_surr.mean() < 0):
-                line_thresh = ax_ts.axhline(-abs(thresh_val), color='crimson', linestyle='--', label='Threshold value')
+        is_symlog = yscale and str(yscale).lower() in ("symlog", "log")
+        lo = min(p05_surr.min(), 0.0)
+        hi = max(p95_surr.max(), 0.0)
+        if has_reference:
+            lo = min(lo, p05_ogs.min())
+            hi = max(hi, p95_ogs.max())
+
+        if is_symlog:
+            panel_linthresh = linthresh
+            if panel_linthresh is None:
+                all_abs = np.abs(np.concatenate([p05_surr, p95_surr]))
+                if has_reference:
+                    all_abs = np.concatenate([all_abs, np.abs(p05_ogs), np.abs(p95_ogs)])
+                peak = np.max(all_abs) if len(all_abs) > 0 else 1.0
+                active = all_abs[all_abs > 0.005 * peak]
+                if len(active) > 0:
+                    min_active = np.min(active)
+                    panel_linthresh = 10.0 ** (np.floor(np.log10(min_active)) - 1)
+                    panel_linthresh = min(panel_linthresh, 1e-8)
+                else:
+                    panel_linthresh = 1e-8
+
+            ax_ts.set_yscale("symlog", linthresh=panel_linthresh)
+
+            if threshold is not None:
+                thresh_val = float(threshold)
+                signed = -abs(thresh_val) if ('bottom' in str(z).lower() or median_surr.mean() < 0) else abs(thresh_val)
+                line_thresh = ax_ts.axhline(signed, color='crimson', linestyle='--', label='Threshold value')
+                handles.append(line_thresh)
+                labels.append('Threshold value')
+                if signed > 0:
+                    top_lim = max(hi, signed) * 1.5
+                    bot_lim = -panel_linthresh * 0.2
+                else:
+                    bot_lim = min(lo, signed) * 1.5
+                    top_lim = panel_linthresh * 0.2
+                ax_ts.set_ylim(bot_lim, top_lim)
             else:
-                line_thresh = ax_ts.axhline(+abs(thresh_val), color='crimson', linestyle='--', label='Threshold value')
-            handles.append(line_thresh)
-            labels.append('Threshold value')
+                if hi > 0 and lo >= 0:
+                    ax_ts.set_ylim(-panel_linthresh * 0.2, hi * 1.5)
+                elif lo < 0 and hi <= 0:
+                    ax_ts.set_ylim(lo * 1.5, panel_linthresh * 0.2)
+                else:
+                    ax_ts.set_ylim(lo * 1.5, hi * 1.5)
+        else:
+            if threshold is not None:
+                thresh_val = float(threshold)
+                signed = -abs(thresh_val) if ('bottom' in str(z).lower() or median_surr.mean() < 0) else abs(thresh_val)
+                line_thresh = ax_ts.axhline(signed, color='crimson', linestyle='--', label='Threshold value')
+                handles.append(line_thresh)
+                labels.append('Threshold value')
+                if signed > 0:
+                    hi = max(hi, signed)
+                else:
+                    lo = min(lo, signed)
+
+            span = hi - lo
+            if span <= 0:
+                span = abs(hi) or 1.0
+            ax_ts.set_ylim(lo - 0.10 * span, hi + 0.15 * span)
 
         ax_ts.set_ylabel(_resolve_qoi_label(output_qoi, qoi_unit))
-        ax_ts.set_title(f"location: {_display_name(z)}")
+        ax_ts.set_title(_display_name(z))
         ax_ts.tick_params(axis='both')
-        ax_ts.legend(
-            handles=handles,
-            labels=labels,
-            handler_map={tuple: HandlerTuple(ndivide=1)},
-            loc='best',
-            framealpha=0.85
-        )
-        ax_ts.set_xticks(np.arange(0, t_arr.max() + 1e5, 1e5))
+        if row == 0:
+            ax_ts.legend(
+                handles=handles,
+                labels=labels,
+                handler_map={tuple: HandlerTuple(ndivide=1)},
+                loc='best',
+                framealpha=0.85
+            )
+        _apply_xscale(ax_ts, xscale, xlinthresh, t_arr)
         ax_ts.grid(True, alpha=0.3)
 
         if row == n_depths - 1:
@@ -715,15 +888,15 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
                     xyA=(1, z_num), xyB=corner,
                     coordsA="data", coordsB="axes fraction",
                     axesA=ax_strat, axesB=ax_ts,
-                    color="black", linestyle="--", alpha=0.5))
+                    color="black", linestyle="--", alpha=0.5,
+                    lw=matplotlib.rcParams.get('axes.linewidth', 0.8)))
 
     z_tag = "_".join(_get_tag(z) for z in z_available)
     if output_qoi == "I-129":
         fig.suptitle(f"{output_qoi} concentration", y=0.98)
     else:
         fig.suptitle(f"{output_qoi} ", y=0.98)
-    rect = [0, 0, 1, 0.97]
-    plt.tight_layout(w_pad=1.5, rect=rect)
+    plt.tight_layout(w_pad=1.5)
     plt.subplots_adjust(wspace=wspace, hspace=hspace)
 
     prefix = f"{mode}_timeseries_grid" if mode else "timeseries_grid"
@@ -885,7 +1058,9 @@ def _draw_sobol_ranking_frame(ax, indices, output_qoi, min_sensitivity=0.01,
         ax.set_xlabel("Time- & Domain-Averaged Sobol Index")
         ax.set_title(f"Global Parameter Sensitivity Ranking — {output_qoi}")
 
-    ax.legend(loc='lower right')
+    ax.set_xlim(0, 1.0)
+    ax.xaxis.set_major_locator(MaxNLocator(nbins=5))
+    ax.legend(loc='lower right', framealpha=0.85)
     ax.grid(True, alpha=0.3, axis='x')
     return True
 
@@ -910,7 +1085,7 @@ def plot_sobol_ranking(indices, output_qoi, n_init, output_dir=None, mode="forwa
 
     if paper_mode:
         fig_h = max(2.6, min(4.5, len(params) * 0.28 + 1.0))
-        fig, ax = plt.subplots(figsize=(4.8, fig_h))
+        fig, ax = plt.subplots(figsize=(5.2, fig_h))
     else:
         fig_h = max(3.2, min(5.0, len(params) * 0.35 + 1.3))
         fig, ax = plt.subplots(figsize=(6.0, fig_h))
@@ -1052,7 +1227,7 @@ def plot_sobol_heatmap(indices, z_interest, output_qoi, n_init, output_dir,
 
             # only every Nth tick label
             n_cols = len(df_filt.columns)
-            step = max(1, n_cols // 10)
+            step = max(1, n_cols // (6 if paper_mode else 10))
             ax.set_xticks(np.arange(0, n_cols, step) + 0.5)
             tick_cols = df_filt.columns[::step]
             formatted_labels = [_format_time_tick(c) for c in tick_cols]
@@ -1130,7 +1305,7 @@ def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init,
                     label='Surrogate Model', density=True)
             if "flux" not in output_qoi.lower():
                 ax.set_xlim(left=0)
-            ax.xaxis.set_major_locator(plt.MaxNLocator(6))
+            ax.xaxis.set_major_locator(plt.MaxNLocator(5))
             ax.set_xlabel(_resolve_qoi_label(output_qoi, qoi_unit))
             ax.set_ylabel("Density")
             try:
@@ -1139,7 +1314,7 @@ def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init,
                 z_label = f"location: {str(z_val).replace('_', ' ')}"
             ax.set_title(f"{z_label},  t = {t_actual:.0f} yr")
             ax.tick_params(axis='both')
-            ax.legend()
+            ax.legend(loc='best', framealpha=0.85)
             any_panel = True
 
     if not any_panel:
@@ -1297,10 +1472,10 @@ def _draw_depth_profile_frame(ax, stats, base_config, z_available,
     unit_z_list     = [u[1] for u in units_sorted]
 
     base_fs = matplotlib.rcParams.get('font.size', 8.5)
-    fs_layer = max(base_fs - 2.0, 5.5)
-    fs_source = max(base_fs - 1.5, 6.0)
+    fs_layer = max(base_fs - 2.0, 6.5)
+    fs_source = max(base_fs - 1.5, 7.0)
     lw_main = matplotlib.rcParams.get('lines.linewidth', 1.5)
-    lw_bound = max(lw_main * 0.5, 0.7)
+    lw_bound = lw_main * 0.5
 
     # layer background
     z_span = abs(unit_z_list[0] - unit_z_list[-1]) if len(unit_z_list) > 1 else (abs(depths.max() - depths.min()) if len(depths) > 1 else 1.0)
@@ -1462,15 +1637,18 @@ def plot_depth_profile_gif(valid_y, y_pred, t_values_array, base_config, z_inter
 def plot_profile_evolution(valid_y, y_pred, t_values_array, base_config, z_interest,
                            output_qoi, n_init, output_dir, t=None, layers_colors=None,
                            qoi_unit="mol/L", mode=None, scale="linear", sharex=True,
-                           z_min=None, z_max=None, formats=('png',), dpi=300, paper_mode=True):
+                           z_min=None, z_max=None, formats=('png',), dpi=300, paper_mode=True,
+                           xscale=None, xlinthresh=None):
     """Multi-timestep depth profiles in a single figure:
     Stratigraphy column on the left (Panel 1), and clean depth profiles (no background
     shading) across timesteps on the right.
 
-    scale: 'linear' (default) or 'log' (can be toggled in code).
+    scale / xscale: 'linear' (default) or 'log' (can be toggled in code/config).
     paper_mode: True -> normal paper size (Overleaf publication-ready); False -> widescreen.
     Returns list of saved file paths [path].
     """
+    if xscale is not None and (scale == "linear" or not scale):
+        scale = xscale
     _reset_rcparams(paper_mode=paper_mode)
     if qoi_unit is None or (qoi_unit == "mol/L" and "flux" in output_qoi.lower()):
         qoi_unit = "mol/(m²·year)" if "flux" in output_qoi.lower() else "mol/L"
@@ -1533,9 +1711,9 @@ def plot_profile_evolution(valid_y, y_pred, t_values_array, base_config, z_inter
         wspace = 0.22
 
     base_fs = matplotlib.rcParams.get('font.size', 8.5)
-    fs_layer = max(base_fs - 2.0, 5.5)
+    fs_layer = max(base_fs - 2.0, 6.5)
     lw_main = matplotlib.rcParams.get('lines.linewidth', 1.5)
-    lw_bound = max(lw_main * 0.5, 0.7)
+    lw_bound = lw_main * 0.5
 
     width_ratios = [0.85] + [1.2] * len(key_tact)
     gs = GridSpec(1, n_cols, figure=fig, width_ratios=width_ratios, wspace=wspace)
@@ -1553,7 +1731,8 @@ def plot_profile_evolution(valid_y, y_pred, t_values_array, base_config, z_inter
         color = layers_colors.get(name, 'grey')
         z_top, z_bot = unit_z_list[i], unit_z_list[i + 1]
         ax_strat.axhspan(z_bot, z_top, xmin=0.04, xmax=0.96,
-                         color=color, alpha=0.65, edgecolor='#333333', lw=0.8, zorder=2)
+                         color=color, alpha=0.65, edgecolor='#333333',
+                         lw=matplotlib.rcParams.get('axes.linewidth', 0.8), zorder=2)
         if z_bot < z_max and z_top > z_min:
             vis_bot = max(z_bot, z_min)
             vis_top = min(z_top, z_max)
@@ -1586,7 +1765,7 @@ def plot_profile_evolution(valid_y, y_pred, t_values_array, base_config, z_inter
     ax_strat.tick_params(axis="y")
     ax_strat.grid(axis="y", linestyle=":", color="gray", alpha=0.5)
     for spine in ax_strat.spines.values():
-        spine.set_linewidth(0.8)
+        spine.set_linewidth(matplotlib.rcParams.get('axes.linewidth', 0.8))
     ax_strat.spines["top"].set_visible(False)
     ax_strat.spines["bottom"].set_visible(False)
 
@@ -1667,7 +1846,8 @@ def plot_profile_evolution(valid_y, y_pred, t_values_array, base_config, z_inter
         if scale == "log":
             ax.tick_params(axis='x', pad=4)
         else:
-            ax.xaxis.set_major_locator(MaxNLocator(nbins=3, prune=None))
+            nb_bins = 2 if paper_mode else 3
+            ax.xaxis.set_major_locator(MaxNLocator(nbins=nb_bins, prune=None))
             def _clean_x_fmt(val, pos):
                 if abs(val) < 1e-12:
                     return "0"
@@ -1677,7 +1857,7 @@ def plot_profile_evolution(valid_y, y_pred, t_values_array, base_config, z_inter
             ax.tick_params(axis='x', pad=4)
 
         for spine in ax.spines.values():
-            spine.set_linewidth(0.8)
+            spine.set_linewidth(matplotlib.rcParams.get('axes.linewidth', 0.8))
 
     # Standardize x limits if sharex
     if sharex and prof_axes:
@@ -1712,17 +1892,45 @@ plot_profile_grid = plot_profile_evolution
 
 
 def plot_surrogate_uncertainty(y_mean, y_std, t_values_array, z_interest,
-                               output_qoi, n_init, output_dir, qoi_unit="mol/L", base_config=None,
-                               formats=('png',), dpi=300, paper_mode=True):
+                               output_qoi, n_init, output_dir=None, qoi_unit="mol/L", base_config=None,
+                               formats=('png',), dpi=300, paper_mode=True,
+                               xscale="linear", xlinthresh=None, ax=None):
     """Surrogate mean ± std over time for one input sample, per depth.
     paper_mode: True -> normal paper size (Overleaf publication-ready); False -> widescreen.
-    Returns the saved file paths.
+    Returns the saved file paths or [ax].
     """
     _reset_rcparams(paper_mode=paper_mode)
     if qoi_unit is None or (qoi_unit == "mol/L" and "flux" in output_qoi.lower()):
         qoi_unit = "mol/(m²·year)" if "flux" in output_qoi.lower() else "mol/L"
     saved = []
     z_list = [z_interest] if isinstance(z_interest, (str, int, float, np.number)) else list(z_interest)
+
+    if ax is not None:
+        for z in z_list:
+            key = _get_key(z, y_mean, base_config)
+            if key not in y_mean:
+                continue
+            mean = y_mean[key][0]   # shape (n_t,)
+            std  = y_std[key][0]    # shape (n_t,)
+            t_yrs = t_values_array
+            ax.plot(t_yrs, mean, color='black', lw=1.5, label='Surrogate mean')
+            ax.fill_between(t_yrs, mean - std, mean + std,
+                            color='black', alpha=0.15, label='Surrogate ±1σ')
+            ax.fill_between(t_yrs, mean - 2*std, mean + 2*std,
+                            color='black', alpha=0.07, label='Surrogate ±2σ')
+            ax.set_xlabel("Time [years]", fontsize=7.5)
+            ax.set_ylabel(_resolve_qoi_label(output_qoi, qoi_unit), fontsize=7.5)
+            try:
+                z_label = f"z = {float(z):.1f} m"
+            except ValueError:
+                z_label = _display_name(z)
+            ax.set_title(f"Uncertainty at {z_label}", fontsize=8.5)
+            ax.legend(loc='best', fontsize=7, framealpha=0.85)
+            ax.tick_params(axis='both', labelsize=7)
+            _apply_xscale(ax, xscale, xlinthresh=xlinthresh, t_arr=t_yrs)
+            ax.grid(True, alpha=0.3)
+            return [ax]
+        return [ax]
     for z in z_list:
         key = _get_key(z, y_mean, base_config)
         if key not in y_mean:
@@ -1744,13 +1952,13 @@ def plot_surrogate_uncertainty(y_mean, y_std, t_values_array, z_interest,
         ax.set_xlabel("Time [years]")
         ax.set_ylabel(_resolve_qoi_label(output_qoi, qoi_unit))
         try:
-            z_label = f"z={float(z):.1f} m"
+            z_label = f"z = {float(z):.1f} m"
         except ValueError:
-            z_label = f"location: {z}"
+            z_label = _display_name(z)
         ax.set_title(f"Surrogate prediction uncertainty at {z_label}  ({output_qoi})")
-        ax.legend()
+        ax.legend(loc='best', framealpha=0.85)
         ax.tick_params(axis='both')
-        ax.set_xticks(np.arange(0, t_yrs.max() + 1e5, 1e5))
+        _apply_xscale(ax, xscale, xlinthresh=xlinthresh, t_arr=t_yrs)
         ax.grid(True, alpha=0.3)
         plt.tight_layout()
 
@@ -1765,7 +1973,8 @@ def _draw_map_panel(target, valid_y, y_pred, t_values_array, base_config,
                     z_interest, output_qoi, layers_colors=None, t_start=None,
                     qoi_unit="mol/L", sampled_units=None, mode=None,
                     threshold=None, show_legend=True, show_stratigraphy=True,
-                    title=None):
+                    title=None, yscale="linear", linthresh=None,
+                    xscale="linear", xlinthresh=None, share_ylabel=False):
     """Draw one site's panel into target (Figure or SubFigure).
 
     Stratigraphic column on the left, one time series per depth on the right.
@@ -1794,8 +2003,8 @@ def _draw_map_panel(target, valid_y, y_pred, t_values_array, base_config,
                   and str(mode).lower() in ("forwarduq", "forward_uq", "predictive"))
 
     if show_stratigraphy:
-        gs = target.add_gridspec(n_depths, 2, width_ratios=[1, 3.6],
-                                 wspace=0.22, hspace=0.55)
+        gs = target.add_gridspec(n_depths, 2, width_ratios=[1, 3.2],
+                                 wspace=0.25, hspace=0.55)
         ax_strat = target.add_subplot(gs[:, 0])
         axes = [target.add_subplot(gs[r, 1]) for r in range(n_depths)]
         _draw_strat_column(ax_strat, base_config, layers_colors, z_available,
@@ -1804,6 +2013,8 @@ def _draw_map_panel(target, valid_y, y_pred, t_values_array, base_config,
         gs = target.add_gridspec(n_depths, 1, hspace=0.55)
         axes = [target.add_subplot(gs[r, 0]) for r in range(n_depths)]
         ax_strat = None
+
+    is_symlog = yscale and str(yscale).lower() in ("symlog", "log")
 
     for row, z in enumerate(z_available):
         ax = axes[row]
@@ -1819,13 +2030,13 @@ def _draw_map_panel(target, valid_y, y_pred, t_values_array, base_config,
             median_ogs = np.median(valid_y[key][:, t_mask], axis=0)
             p05_ogs = np.percentile(valid_y[key][:, t_mask], 5, axis=0)
             p95_ogs = np.percentile(valid_y[key][:, t_mask], 95, axis=0)
-            line_ogs, = ax.plot(t_arr, median_ogs, color='blue', lw=1.8, linestyle='--')
+            line_ogs, = ax.plot(t_arr, median_ogs, color='blue', lw=1.0, linestyle='--')
             band_ogs = ax.fill_between(t_arr, p05_ogs, p95_ogs,
-                                       color='lightblue', alpha=0.5)
+                                        color='lightblue', alpha=0.5)
             handles.append((band_ogs, line_ogs))
             labels.append('OGS reference (5%–95%)')
 
-        line_surr, = ax.plot(t_arr, median_surr, color='green', lw=1.8)
+        line_surr, = ax.plot(t_arr, median_surr, color='green', lw=1.0)
         band_surr = ax.fill_between(t_arr, p05_surr, p95_surr,
                                     color='lightgreen', alpha=0.5)
         handles.append((band_surr, line_surr))
@@ -1837,27 +2048,72 @@ def _draw_map_panel(target, valid_y, y_pred, t_values_array, base_config,
         if has_reference:
             lo = min(lo, p05_ogs.min())
             hi = max(hi, p95_ogs.max())
-        span = hi - lo
-        if span <= 0:
-            span = abs(hi) or 1.0
-        ax.set_ylim(lo - 0.08 * span, hi + 0.12 * span)
 
-        if threshold is not None:
-            tv = float(threshold)
-            signed = -abs(tv) if ('bottom' in str(z).lower()
-                                  or median_surr.mean() < 0) else abs(tv)
-            # draw only if inside the y range, otherwise just note it
-            if (lo - 0.08 * span) <= signed <= (hi + 0.12 * span):
+        if is_symlog:
+            # Auto-compute linthresh smaller than the minimum active value if not given
+            panel_linthresh = linthresh
+            if panel_linthresh is None:
+                all_abs = np.abs(np.concatenate([p05_surr, p95_surr]))
+                if has_reference:
+                    all_abs = np.concatenate([all_abs, np.abs(p05_ogs), np.abs(p95_ogs)])
+                peak = np.max(all_abs) if len(all_abs) > 0 else 1.0
+                active = all_abs[all_abs > 0.005 * peak]
+                if len(active) > 0:
+                    min_active = np.min(active)
+                    panel_linthresh = 10.0 ** (np.floor(np.log10(min_active)) - 1)
+                    panel_linthresh = min(panel_linthresh, 1e-8)
+                else:
+                    panel_linthresh = 1e-8
+
+            ax.set_yscale("symlog", linthresh=panel_linthresh)
+
+            signed = None
+            if threshold is not None:
+                tv = float(threshold)
+                signed = -abs(tv) if ('bottom' in str(z).lower()
+                                      or median_surr.mean() < 0) else abs(tv)
                 line_thresh = ax.axhline(signed, color='crimson',
                                          linestyle='--', linewidth=1.3)
                 handles.append(line_thresh)
                 labels.append('Threshold')
+
+                if signed > 0:
+                    top_lim = max(hi, signed) * 1.5
+                    bot_lim = -panel_linthresh * 0.2
+                else:
+                    bot_lim = min(lo, signed) * 1.5
+                    top_lim = panel_linthresh * 0.2
+                ax.set_ylim(bot_lim, top_lim)
             else:
-                ax.annotate(
-                    f"threshold {abs(tv):.0e} off scale",
-                    xy=(0.985, 0.04), xycoords="axes fraction",
-                    ha="right", va="bottom", fontsize=7.5, color="crimson",
-                    alpha=0.85)
+                if hi > 0 and lo >= 0:
+                    ax.set_ylim(-panel_linthresh * 0.2, hi * 1.5)
+                elif lo < 0 and hi <= 0:
+                    ax.set_ylim(lo * 1.5, panel_linthresh * 0.2)
+                else:
+                    ax.set_ylim(lo * 1.5, hi * 1.5)
+        else:
+            if threshold is not None:
+                tv = float(threshold)
+                signed = -abs(tv) if ('bottom' in str(z).lower()
+                                      or median_surr.mean() < 0) else abs(tv)
+                if signed > 0:
+                    hi = max(hi, signed)
+                else:
+                    lo = min(lo, signed)
+
+            span = hi - lo
+            if span <= 0:
+                span = abs(hi) or 1.0
+            ax.set_ylim(lo - 0.10 * span, hi + 0.15 * span)
+
+            if threshold is not None:
+                line_thresh = ax.axhline(signed, color='crimson',
+                                         linestyle='--', linewidth=1.3)
+                handles.append(line_thresh)
+                labels.append('Threshold')
+
+        # Apply xscale (linear, log, symlog)
+        _apply_xscale(ax, xscale, xlinthresh=xlinthresh, t_arr=t_arr)
 
         # a configured unit like "Flux ratio (1/year)" is already a full label
         if qoi_unit and "(" in str(qoi_unit):
@@ -1865,17 +2121,19 @@ def _draw_map_panel(target, valid_y, y_pred, t_values_array, base_config,
         else:
             qoi_type = "Flux" if "flux" in output_qoi.lower() else "Concentration"
             ylabel = f"{qoi_type} ({qoi_unit})"
-        ax.set_ylabel(ylabel, fontsize=7.5)
+        if not (share_ylabel and n_depths > 1):
+            ax.set_ylabel(ylabel, fontsize=7.5)
         ax.set_title(_display_name(z), fontsize=9, pad=3)
         ax.grid(True, alpha=0.3)
         ax.tick_params(labelsize=7.5)
         ax.yaxis.get_offset_text().set_fontsize(7)
 
-        # legend on the first row only
+        # legend on the first row only, placed inside the axes
         if show_legend and row == 0:
             ax.legend(handles=handles, labels=labels,
                       handler_map={tuple: HandlerTuple(ndivide=1)},
-                      loc='upper left', fontsize=7, framealpha=0.85)
+                      loc='best',
+                      fontsize=7, framealpha=0.85)
 
         # link this depth on the column to its row
         if show_stratigraphy and ax_strat is not None:
@@ -1890,7 +2148,14 @@ def _draw_map_panel(target, valid_y, y_pred, t_values_array, base_config,
         if row < n_depths - 1:
             ax.set_xticklabels([])
 
-    axes[-1].set_xlabel("Time [years]", fontsize=8)
+    axes[-1].set_xlabel("Time [years]", fontsize=8, labelpad=2)
+    if share_ylabel and n_depths > 1:
+        col_idx = 1 if show_stratigraphy else 0
+        ax_share = target.add_subplot(gs[:, col_idx], frameon=False)
+        ax_share.tick_params(left=False, right=False, top=False, bottom=False,
+                             labelleft=False, labelright=False,
+                             labeltop=False, labelbottom=False)
+        ax_share.set_ylabel(ylabel, fontsize=7.5, labelpad=28)
     if title:
         target.suptitle(title, fontsize=12, y=0.99)
 
@@ -1902,13 +2167,14 @@ def plot_map_panel(valid_y, y_pred, t_values_array, base_config, z_interest,
                    t_start=None, qoi_unit="mol/L", sampled_units=None,
                    mode=None, threshold=None, show_legend=True,
                    show_stratigraphy=True, title=None, dpi=150,
-                   formats=('png',)):
+                   formats=('png',), yscale="linear", linthresh=None,
+                   xscale="linear", xlinthresh=None, share_ylabel=False):
     """Save one site's map panel as a standalone figure. Returns the paths."""
     _reset_rcparams()
 
     n_depths = max(len([z for z in z_interest
                         if _get_key(z, y_pred, base_config) in y_pred]), 1)
-    figsize = (11.0, 2.6 * n_depths) if show_stratigraphy else (9.6, 2.5 * n_depths)
+    figsize = (10.0, 2.6 * n_depths) if show_stratigraphy else (8.5, 2.5 * n_depths)
     fig = plt.figure(figsize=figsize)
 
     z_available = _draw_map_panel(
@@ -1917,13 +2183,15 @@ def plot_map_panel(valid_y, y_pred, t_values_array, base_config, z_interest,
         qoi_unit=qoi_unit, sampled_units=sampled_units, mode=mode,
         threshold=threshold, show_legend=show_legend,
         show_stratigraphy=show_stratigraphy, title=title,
+        yscale=yscale, linthresh=linthresh,
+        xscale=xscale, xlinthresh=xlinthresh,
     )
     if not z_available:
         plt.close(fig)
         return []
 
-    fig.subplots_adjust(left=0.07, right=0.985, top=0.93 if title else 0.96,
-                        bottom=0.10)
+    fig.subplots_adjust(left=0.07, right=0.98, top=0.92 if title else 0.95,
+                        bottom=0.15)
 
     z_tag = "_".join(_get_tag(z) for z in z_available)
     prefix = f"{mode}_map_panel" if mode else "map_panel"
