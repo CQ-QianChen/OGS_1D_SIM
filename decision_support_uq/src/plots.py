@@ -2152,6 +2152,7 @@ def _draw_map_panel(target, valid_y, y_pred, t_values_array, base_config,
     if share_ylabel and n_depths > 1:
         col_idx = 1 if show_stratigraphy else 0
         ax_share = target.add_subplot(gs[:, col_idx], frameon=False)
+        ax_share.grid(False)
         ax_share.tick_params(left=False, right=False, top=False, bottom=False,
                              labelleft=False, labelright=False,
                              labeltop=False, labelbottom=False)
