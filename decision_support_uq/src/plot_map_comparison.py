@@ -309,7 +309,7 @@ def plot_map_comparison(sites, output_dir, title=None, caption=None,
         state_label  optional, overrides the printed state name
     title is ignored (kept so old calls don't break).
     """
-    from . import plots as _plots  # house style lives there
+    from . import plots as _plots
 
     _plots._reset_rcparams()
     states = load_states()

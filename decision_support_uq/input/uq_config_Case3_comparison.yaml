@@ -33,7 +33,7 @@ sites:
       target: "Flux ratio (1/year)"
       factor: 0.03           # Area 3 km² / Inventory 1e8 mol
 
-# ---- 2. Spatial, Temporal & Benchmark Scope (Single Point of Truth) ---------
+# ---- 2. Spatial, Temporal & Benchmark Scope -----------------------------
 # Shared by all sites.
 general:
   z_interest: [Host_rock_top, Host_rock_bottom]  # depths/boundaries to evaluate

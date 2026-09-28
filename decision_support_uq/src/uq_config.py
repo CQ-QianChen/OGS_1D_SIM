@@ -181,7 +181,7 @@ class UQConfig:
         p = Path(value)
         return p if p.is_absolute() else (BOX_DIR / p).resolve()
 
-    # ---- general: block (single point of truth) ----------------------------- #
+    # ---- general: block ----------------------------------------------------- #
     @property
     def general(self):
         return self.raw.get("general") or {}

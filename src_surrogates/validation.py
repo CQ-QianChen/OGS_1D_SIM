@@ -1,5 +1,4 @@
-"""File estimates validation criteria for surrogate models, and saves the results in a dictionary. 
-"""
+"""Compute surrogate validation metrics (R², RMSE, Pearson-R, NSE, etc.)."""
 
 import numpy as np
 
@@ -14,7 +13,7 @@ def validation_error(true_y, sim_y, sim_std=None, std_metrics=False):
         sim_y: dict, with an array [mc_valid, n_obs] for each output type.
             surrogate/emulator's outputs for valid_samples.
         sim_std: dict, with an array [mc_valid, n_obs] for each output type.
-            Surrogate/emulator standar deviation
+            Surrogate/emulator standard deviation
         std_metrics: bool
             True to estimate error-based validation criteria. Default is False
 

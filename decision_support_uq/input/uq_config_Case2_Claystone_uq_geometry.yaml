@@ -5,7 +5,7 @@
 # ---- 1. Surrogate Engine ----------------------------------------------------
 surrogate_file: ../output/Case2_Claystone_uq_geometry/surrogate_results/engine_v1/engine.pkl
 
-# ---- 2. Spatial, Temporal & Benchmark Scope (Single Point of Truth) ---------
+# ---- 2. Spatial, Temporal & Benchmark Scope -----------------------------
 # Unified inputs across all enabled plots.
 general:
   z_interest: [Host_rock_top, Host_rock_bottom]  # depths/boundaries to evaluate

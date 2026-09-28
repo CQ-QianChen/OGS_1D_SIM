@@ -6,7 +6,7 @@ its manifest.
     reader = SurrogateReader("output/<Case>/surrogate_results/engine_v1/engine.pkl")
     reader.load_validation("output/<Case>/model_results/<validation>.h5")
     reader.plot_scatter()
-    reader.plot_timeseries(z_interest=[-225.0])
+    reader.plot_timeseries(z_interest=['Host_rock_top'])
     reader.plot_sobol()
 """
 
@@ -446,18 +446,12 @@ class SurrogateReader:
         print(header)
         print("-" * len(header))
         for key in self.y_pred:
-            def _masked_mean(arr):
-                v = np.asarray(arr)
-                if self.t_mask is not None:
-                    v = v[self.t_mask]
-                return np.nanmean(v)
-
-            r2        = _masked_mean(self.metrics['r2'][key])
-            rmse      = _masked_mean(self.metrics['rmse'][key])
-            nse       = _masked_mean(self.metrics['nse'][key])
-            pearson_r = _masked_mean(self.metrics['pearson_r'][key])
-            mean_err  = _masked_mean(self.metrics['mean_error'][key])
-            std_err   = _masked_mean(self.metrics['std_error'][key])
+            r2        = self._masked_mean(self.metrics['r2'][key])
+            rmse      = self._masked_mean(self.metrics['rmse'][key])
+            nse       = self._masked_mean(self.metrics['nse'][key])
+            pearson_r = self._masked_mean(self.metrics['pearson_r'][key])
+            mean_err  = self._masked_mean(self.metrics['mean_error'][key])
+            std_err   = self._masked_mean(self.metrics['std_error'][key])
             print(f"{key:<20} {r2:>8.4f} {rmse:>12.4e} {pearson_r:>12.4f} "
                   f"{nse:>8.4f} {mean_err:>12.4e} {std_err:>10.4e}")
         print()

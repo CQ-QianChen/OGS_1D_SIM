@@ -14,49 +14,21 @@ Usage (from inside decision_support_uq/):
     python list_engines.py --paths         # also print each engine.pkl path
 
 Reads output/{Case}/surrogate_results/engines.json, the registry the surrogate
-box writes. Nothing here imports the surrogate box, and nothing is written.
+box writes. Nothing is written.
 """
 import argparse
 import json
-import re
+import sys
 from pathlib import Path
 
 BOX_DIR = Path(__file__).resolve().parent
 WORKFLOW_DIR = BOX_DIR.parent
 OUTPUT_DIR = WORKFLOW_DIR / "output"
 
+if str(WORKFLOW_DIR) not in sys.path:
+    sys.path.insert(0, str(WORKFLOW_DIR))
 
-# Engines record their surrogate options under `pce_opts` / `gp_opts`; those
-# registered before that layout keep them at the top level, and named the GP
-# kernel `kernel` rather than `kernel_type`. The same readers live in
-# src_surrogates/experiment.py, mirrored here so this box stays import-free.
-_SAMPLE_RE = re.compile(r"sample_(.+?)_size(\d+)_seed(\d+)")
-
-
-def _sample_info(specs, train):
-    """(method, seed, size) for an engine, from either specs layout."""
-    method, seed, size = train.get("method"), train.get("seed"), train.get("size")
-    if method is None:
-        m = _SAMPLE_RE.search(str(specs.get("training_data", "")))
-        if m:
-            method, size, seed = m.group(1), int(m.group(2)), int(m.group(3))
-    return method, seed, size
-
-
-def _opt(specs, block, key, legacy_key=None):
-    """Read a surrogate option from its block, falling back to the flat layout."""
-    blk = specs.get(block)
-    if isinstance(blk, dict) and blk.get(key) is not None:
-        return blk[key]
-    for k in (key, legacy_key):
-        if k and specs.get(k) is not None:
-            return specs[k]
-    return None
-
-
-def _cell(value, fmt=str):
-    """Table cell: '-' when a field does not apply to this surrogate family."""
-    return "-" if value is None else fmt(value)
+from src_surrogates.experiment import _cell, _opt, _sample_info
 
 
 def discover_cases():

@@ -964,7 +964,7 @@ def _clean_param_name(param: str) -> str:
             s = s[len(prefix):]
             break
 
-    # 3. Fallback backup for unprefixed nuclide strings like 'Host_rock_I-129'
+    # 3. Fallback for unprefixed nuclide strings like 'Host_rock_I-129'
     if re.search(r"[A-Za-z]+-\d+", s) and not any(
         kw in s.lower()
         for kw in ["diffusiv", "porosity", "density", "sorption", "species", "energy"]

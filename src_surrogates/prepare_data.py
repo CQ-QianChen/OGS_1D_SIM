@@ -5,14 +5,8 @@ from pathlib import Path
 import re
 import yaml
 
-# Order of the parameter groups. Each name is the key in the sampling config
-# and the folder name under output/{Case}/. Must match data_io.GROUP_ORDER.
-GROUP_ORDER = (
-    "geometry",
-    "rock_data",
-    "nuclide_sorption_data",
-    "nuclide_water_diffusivity_data",
-)
+# Order of parameter groups shared across surrogate data handling (defined in data_io)
+from .data_io import GROUP_ORDER
 
 
 
