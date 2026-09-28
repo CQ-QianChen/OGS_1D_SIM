@@ -18,41 +18,6 @@ from .data_io import load_and_extract_data
 from .bayesvalidrox import (PyLinkForwardModel, ExpDesigns, Engine)
 
 
-# Sequential design is off. It would need to run OGS from here, and the model
-# box has its own environment (different ogs/ogstools versions). If we want it
-# back, the plan is UM-Bridge with the model box as a server.
-
-def warn_if_sequential_requested(n_init_samples, n_max_samples):
-    """Warn if n_max > n_init (sequential design) and return n_init."""
-    if n_max_samples is None or n_init_samples is None:
-        return n_init_samples
-
-    if n_max_samples > n_init_samples:
-        warnings.warn(
-            f"Sequential design requested (n_init={n_init_samples}, "
-            f"n_max={n_max_samples}), but sequential design is DISABLED in this "
-            f"workflow: the surrogate box cannot call the OGS model box. "
-            f"Training with the {n_init_samples} available points instead. "
-            f"To use more points, generate a larger sample set with the sampling "
-            f"and model boxes.",
-            UserWarning,
-            stacklevel=2,
-        )
-        return n_init_samples
-
-    return n_init_samples
-
-
-def ogs_forward_model(xx, **kwargs):
-    """Placeholder model for PyLinkForwardModel. Never called; raises if it is."""
-    raise NotImplementedError(
-        "Sequential design is disabled: the surrogate box does not run OGS. "
-        "Provide pre-computed training data from the model box, or re-enable "
-        "sequential design via UM-Bridge (see the comment above "
-        "warn_if_sequential_requested)."
-    )
-
-
 def _get_unique_path(base_path):
     """base_path, or base_path with _v2, _v3, ... if it already exists."""
     base_path = Path(base_path)
@@ -139,8 +104,7 @@ def train_surrogate(
     exp_design_opts=None,
     parameters_path="sampling/input/sampling_config.yaml",
     case_dir=None,          # output/{Case}/
-    config_path=None,       # model config, only kept for the record
-    results_folder="output",
+    config_path=None,       # model config, optional
     training_path=None,
     validation_path=None,
     output_qoi="I-129",
@@ -149,7 +113,6 @@ def train_surrogate(
     n_init=500,
     sampling_method=None,  # 'user' or 'sobol'; None -> 'user' when there is training data
     parallel=False,
-    cleanup=True,
     verbose=True,
     transform=None,
     qoi_floor=None,      # numerical noise floor threshold
@@ -162,7 +125,6 @@ def train_surrogate(
     Returns the trained BayesValidRox Engine.
     """
     parameters_path = Path(parameters_path)
-    results_folder = Path(results_folder)
     if case_dir is None:
         raise ValueError(
             "case_dir is required: pass output/{Case}/, the folder holding "
@@ -173,10 +135,6 @@ def train_surrogate(
     # 1. Load the sampling config (which parameters are uncertain)
     with open(parameters_path, "r") as f:
         uncertain_parameters = yaml.safe_load(f)
-    base_config = None
-    if config_path is not None and Path(config_path).exists():
-        with open(config_path, "r") as f:
-            base_config = yaml.safe_load(f)
 
     # Parameter order from the config; X columns and marginals both follow it
     param_names = prepare_data.get_param_names_from_config(uncertain_parameters)

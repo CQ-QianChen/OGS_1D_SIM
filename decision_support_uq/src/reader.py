@@ -37,79 +37,6 @@ from src_surrogates.data_io import load_and_extract_data as _load_data
 class SurrogateReader:
     """Load a trained engine and give access to its metrics and plots."""
 
-    @staticmethod
-    def find_engines(search_dir):
-        """Print a numbered table of the engines under search_dir, grouped by
-        their first subfolder.
-
-        Specs come from each engine.pkl.manifest.json. Old engine_*.pkl files
-        without a manifest are still listed, with specs read from the filename.
-        """
-        from collections import defaultdict
-
-        search_path = Path(search_dir)
-        # engine.pkl and old engine_<desc>.pkl, no duplicates, no manifests
-        pkls = sorted({p for p in search_path.rglob("engine*.pkl")
-                       if p.suffix == ".pkl"})
-
-        if not pkls:
-            print(f"No engines found under {search_path}")
-            return []
-
-        def _specs_from_manifest(man):
-            return (man.get("type", "?"), man.get("reg_method", ""),
-                    man.get("output_qoi", "?"), man.get("n_nodes"),
-                    (man.get("train") or {}).get("size", "?"),
-                    man.get("version"))
-
-        def _specs_from_stem(stem):
-            parts = stem.split("_")
-            try:
-                assert parts[-1].endswith("TP")
-                n_tp = int(parts[-1][:-2])
-                if re.match(r'^\d+N$', parts[-2]):
-                    n_nodes, qoi = int(parts[-2][:-1]), parts[-3]
-                    reg = "_".join(parts[2:-3]) if len(parts) > 5 else ""
-                else:
-                    n_nodes, qoi = None, parts[-2]
-                    reg = "_".join(parts[2:-2]) if len(parts) > 4 else ""
-                method = parts[1]
-            except Exception:
-                method, reg, qoi, n_tp, n_nodes = stem, "", "?", "?", None
-            return method, reg, qoi, n_nodes, n_tp, None
-
-        def _specs(p):
-            from src_surrogates.manifest import read_manifest
-            man = read_manifest(p)
-            return _specs_from_manifest(man) if man else _specs_from_stem(p.stem)
-
-        # group by first subfolder
-        groups = defaultdict(list)
-        for p in pkls:
-            try:
-                group_key = p.relative_to(search_path).parts[0]
-            except ValueError:
-                group_key = "(other)"
-            groups[group_key].append((_specs(p), p))
-
-        print(f"\nAvailable surrogates under {search_path}:\n")
-        all_paths = []
-        counter = 1
-        for group_name in sorted(groups):
-            bar = "─" * max(1, 52 - len(group_name))
-            print(f"  {group_name} {bar}")
-            # show engine_v1 instead of the file name
-            for (method, reg, qoi, n_nodes, n_tp, version), p in groups[group_name]:
-                label_method = f"{method}/{reg}" if reg else method
-                nodes_str    = f"{n_nodes}N" if n_nodes is not None else "?N"
-                ver_str      = f"v{version}" if version is not None else p.parent.name
-                label = f"[{label_method} | {qoi} | {nodes_str} | {n_tp} TP]"
-                print(f"    {counter}. {ver_str:<10} {p.parent.name:<14} {label}")
-                all_paths.append(p)
-                counter += 1
-            print()
-
-        return all_paths
 
     @staticmethod
     def validate_subset(requested, available, label="depth", tol=1.0):
@@ -218,15 +145,6 @@ class SurrogateReader:
         self.scaling_config = getattr(self.engine, 'scaling_config', None)
         if self.scaling_config is not None and self.scaling_config.get('type') == 'none':
             self.scaling_config = None
-            
-        if self.scaling_config is None:
-            # older engines stored y_scaling_factor instead
-            y_scaling_factor = getattr(self.engine, 'y_scaling_factor', 1.0)
-            if y_scaling_factor != 1.0:
-                self.scaling_config = {
-                    'type': 'div_by_max',
-                    'max_val': 1.0 / y_scaling_factor
-                }
 
         # set by load_validation() or forward_uq()
         self.X_val        = None   # input samples
@@ -301,45 +219,11 @@ class SurrogateReader:
         return {}
 
     def _resolve_output_qoi(self):
-        """output_qoi from the manifest, or from the filename for old engines."""
+        """output_qoi from the manifest, or default to 'I-129'."""
         qoi = self.manifest.get("output_qoi")
         if qoi:
             return qoi
-        return self._parse_qoi_from_filename()
-
-    def _parse_qoi_from_filename(self):
-        """Old engines only: read the QoI from a name like
-        engine_aPCE_FastARDExtended_I-129_2000TP.pkl -> 'I-129'.
-        """
-        stem = self.engine_path.stem
-
-        if self.reg_method:
-            prefix = f"engine_{self.meta_model_type}_{self.reg_method}_"
-        else:
-            prefix = f"engine_{self.meta_model_type}_"
-
-        # optional tag at the end, e.g. '_q05d5'
-        qtag = r"(?:_q\d+d[\d-]+)?"
-
-        # ..._{qoi}_{N}N_{n}TP[_q..d..]
-        pattern_new = rf"^{re.escape(prefix)}(.+?)_\d+N_\d+TP{qtag}$"
-        m = re.match(pattern_new, stem)
-        if m:
-            return m.group(1)
-
-        # older: ..._{qoi}_{n}TP[_q..d..]
-        pattern = rf"^{re.escape(prefix)}(.+?)_\d+TP{qtag}$"
-        m = re.match(pattern, stem)
-        if m:
-            return m.group(1)
-
-        fallback = re.sub(r'^engine_', '', stem)
-        fallback = re.sub(r'_q\d+d[\d-]+$', '', fallback)
-        fallback = re.sub(r'_\d+N_\d+TP$', '', fallback)
-        fallback = re.sub(r'_\d+TP$', '', fallback)
-        print(f"  Warning: could not parse QOI reliably from '{stem}'. "
-              f"Using '{fallback}' — set self.output_qoi manually if wrong.")
-        return fallback
+        return "I-129"
 
     def _print_summary(self):
         """Print a short summary of the loaded engine."""
@@ -630,14 +514,8 @@ class SurrogateReader:
         return rows, mask_label
 
     def _key_depth_label(self):
-        """-225 m if the surrogate has it, else the first output."""
-        for k in self.out_names:
-            try:
-                if abs(float(k) - (-225.0)) < 1e-6:
-                    return k
-            except (ValueError, TypeError):
-                pass
-        return self.out_names[0]
+        """First output depth / boundary label."""
+        return self.out_names[0] if self.out_names else "depth"
 
     # ------------------------------------------------------------------ #
     #  Plotting wrappers                                                   #
@@ -700,7 +578,7 @@ class SurrogateReader:
         return txt_path, csv_path
 
     def plot_scatter(self, output_dir=None, t=None, z_interest=None, mode="validation", show=None,
-                     formats=None, dpi=None, paper_mode=None):
+                     formats=None, dpi=None, paper_mode=None, ax=None):
         """Scatter of surrogate vs OGS. Needs load_validation(); returns [] otherwise.
 
         t: time or list of times (one PNG each); None = plots.t_interest / plots.scatter_t, else
@@ -713,8 +591,18 @@ class SurrogateReader:
             return []
         t = t if t is not None else (self.plots.get("t_interest") or self.plots.get("scatter_t"))
         z = self._z_for_plot(z_interest)
-        d = self._resolve_output_dir(output_dir)
+        d = self._resolve_output_dir(output_dir) if ax is None else None
         pm = paper_mode if paper_mode is not None else self.plots.get("paper_mode", getattr(self, "paper_mode", True))
+
+        if ax is not None:
+            one_t = t[0] if isinstance(t, (list, tuple)) else t
+            return _plots.plot_scatter(
+                self.valid_y, self.y_pred, self.metrics,
+                self.output_qoi, self.n_train, d,
+                t_values_array=self.t_values, scatter_t=one_t,
+                z_interest=z, mode=mode, base_config=self.base_config,
+                paper_mode=pm, qoi_unit=self.qoi_unit, ax=ax
+            )
 
         # one PNG per time
         times = [float(x) for x in t] if isinstance(t, (list, tuple)) else ([float(t)] if t is not None else [None])
@@ -733,7 +621,8 @@ class SurrogateReader:
         return self._emit(saved, show=show)
 
     def plot_timeseries(self, z_interest=None, output_dir=None, mode=None, threshold=None, show=None,
-                        formats=None, dpi=None, paper_mode=None):
+                        formats=None, dpi=None, paper_mode=None, yscale=None, linthresh=None,
+                        xscale=None, xlinthresh=None):
         """Stratigraphic column + time series with bands (OGS and surrogate, or
         surrogate only after forward_uq). Needs config_path.
 
@@ -748,6 +637,10 @@ class SurrogateReader:
         self._check_plot_volume("timeseries", z_len)
         thresh = threshold if threshold is not None else self.plots.get("threshold")
         pm = paper_mode if paper_mode is not None else self.plots.get("paper_mode", getattr(self, "paper_mode", True))
+        ys = yscale if yscale is not None else self.plots.get("yscale", getattr(self, "yscale", "linear"))
+        lt = linthresh if linthresh is not None else self.plots.get("linthresh", getattr(self, "linthresh", None))
+        xs = xscale if xscale is not None else self.plots.get("xscale", getattr(self, "xscale", "linear"))
+        xlt = xlinthresh if xlinthresh is not None else self.plots.get("xlinthresh", getattr(self, "xlinthresh", None))
         # valid_y is None after forward_uq: surrogate band only
         return self._emit(_plots.plot_timeseries(
             self.valid_y, self.y_pred, self.t_values,
@@ -755,11 +648,13 @@ class SurrogateReader:
             t_start=self.t_start, qoi_unit=self.qoi_unit,
             sampled_units=self.sampled_units, mode=mode, threshold=thresh,
             formats=formats or self.plot_format, dpi=dpi or self.dpi,
-            paper_mode=pm
+            paper_mode=pm, yscale=ys, linthresh=lt,
+            xscale=xs, xlinthresh=xlt
         ), show=show)
 
     def plot_timeseries_grid(self, z_interest=None, output_dir=None, mode=None, threshold=None, show=None,
-                             formats=None, dpi=None, paper_mode=None):
+                             formats=None, dpi=None, paper_mode=None, yscale=None, linthresh=None,
+                             xscale=None, xlinthresh=None):
         """All depths in one figure: shared column on the left, one panel per
         depth on the right.
         """
@@ -770,18 +665,24 @@ class SurrogateReader:
         d = self._resolve_output_dir(output_dir)
         thresh = threshold if threshold is not None else self.plots.get("threshold")
         pm = paper_mode if paper_mode is not None else self.plots.get("paper_mode", getattr(self, "paper_mode", True))
+        ys = yscale if yscale is not None else self.plots.get("yscale", getattr(self, "yscale", "linear"))
+        lt = linthresh if linthresh is not None else self.plots.get("linthresh", getattr(self, "linthresh", None))
+        xs = xscale if xscale is not None else self.plots.get("xscale", getattr(self, "xscale", "linear"))
+        xlt = xlinthresh if xlinthresh is not None else self.plots.get("xlinthresh", getattr(self, "xlinthresh", None))
         return self._emit(_plots.plot_timeseries_grid(
             self.valid_y, self.y_pred, self.t_values,
             self.base_config, z, self.output_qoi, self.n_train, d,
             t_start=self.t_start, qoi_unit=self.qoi_unit,
             sampled_units=self.sampled_units, mode=mode, threshold=thresh,
             formats=formats or self.plot_format, dpi=dpi or self.dpi,
-            paper_mode=pm
+            paper_mode=pm, yscale=ys, linthresh=lt,
+            xscale=xs, xlinthresh=xlt
         ), show=show)
 
     def plot_map_panel(self, z_interest=None, output_dir=None, mode=None,
                        threshold=None, show=None, title=None,
-                       show_stratigraphy=True, dpi=150, formats=None):
+                       show_stratigraphy=True, dpi=150, formats=None,
+                       yscale=None, linthresh=None, xscale=None, xlinthresh=None):
         """Panel for the map comparison figure (column + time series)."""
         self._check_plots_available()
         self._require_prediction()
@@ -789,6 +690,10 @@ class SurrogateReader:
         z = self._z_for_plot(z_interest)
         d = self._resolve_output_dir(output_dir)
         thresh = threshold if threshold is not None else self.plots.get("threshold")
+        ysc = yscale if yscale is not None else self.plots.get("yscale", getattr(self, "yscale", "linear"))
+        lt = linthresh if linthresh is not None else self.plots.get("linthresh", getattr(self, "linthresh", None))
+        xs = xscale if xscale is not None else self.plots.get("xscale", getattr(self, "xscale", "linear"))
+        xlt = xlinthresh if xlinthresh is not None else self.plots.get("xlinthresh", getattr(self, "xlinthresh", None))
         return self._emit(_plots.plot_map_panel(
             self.valid_y, self.y_pred, self.t_values,
             self.base_config, z, self.output_qoi, self.n_train, d,
@@ -796,6 +701,8 @@ class SurrogateReader:
             sampled_units=self.sampled_units, mode=mode, threshold=thresh,
             show_stratigraphy=show_stratigraphy, title=title, dpi=dpi,
             formats=formats or self.plots.get("plot_format", ["png"]),
+            yscale=ysc, linthresh=lt,
+            xscale=xs, xlinthresh=xlt,
         ), show=show)
 
     def plot_sobol(self, z_interest=None, output_dir=None, mode="sensitivity", min_sensitivity=0.01,
@@ -907,13 +814,14 @@ class SurrogateReader:
 
     def plot_profile_evolution(self, t=None, z_interest=None, output_dir=None,
                                mode=None, scale="linear", sharex=True, show=None,
-                               formats=None, dpi=None, paper_mode=None):
+                               formats=None, dpi=None, paper_mode=None,
+                               xscale=None, xlinthresh=None):
         """Multi-timestep depth profiles in a single figure:
         Stratigraphy column on the left (Panel 1), and clean depth profiles (no background
         shading) across timesteps on the right.
 
         t: None = plots.t_interest / plots.profile_t, else all/representative timesteps.
-        scale: 'linear' (default) or 'log' (can be toggled in code).
+        scale / xscale: 'linear' (default) or 'log' (can be toggled in code/config).
         """
         self._check_plots_available()
         self._require_prediction()
@@ -922,12 +830,14 @@ class SurrogateReader:
         z = z_interest if z_interest is not None else self.z_interest
         d = self._resolve_output_dir(output_dir)
         pm = paper_mode if paper_mode is not None else self.plots.get("paper_mode", getattr(self, "paper_mode", True))
+        xs = xscale if xscale is not None else self.plots.get("xscale", getattr(self, "xscale", scale))
+        xlt = xlinthresh if xlinthresh is not None else self.plots.get("xlinthresh", getattr(self, "xlinthresh", None))
         return self._emit(_plots.plot_profile_evolution(
             self.valid_y, self.y_pred, self.t_values,
             self.base_config, z, self.output_qoi, self.n_train, d,
-            t=t, qoi_unit=self.qoi_unit, mode=mode, scale=scale, sharex=sharex,
+            t=t, qoi_unit=self.qoi_unit, mode=mode, scale=xs, sharex=sharex,
             formats=formats or self.plot_format, dpi=dpi or self.dpi,
-            paper_mode=pm
+            paper_mode=pm, xscale=xs, xlinthresh=xlt
         ), show=show)
 
     def plot_depth_profile_grid(self, *args, **kwargs):
@@ -965,7 +875,8 @@ class SurrogateReader:
         ), show=show)
 
     def plot_surrogate_uncertainty(self, x_sample=None, z_interest=None,
-                                   output_dir=None, show=None, formats=None, dpi=None, paper_mode=None):
+                                   output_dir=None, show=None, formats=None, dpi=None, paper_mode=None,
+                                   xscale=None, xlinthresh=None, ax=None):
         """Surrogate mean ± std over time for one input sample.
 
         x_sample: shape (n_params,) or (1, n_params). None = row
@@ -977,18 +888,23 @@ class SurrogateReader:
             idx = self.plots.get("uq_sample_index", 0)
             x_sample = self.X_val[idx]
         z = self._z_for_plot(z_interest)
-        d = self._resolve_output_dir(output_dir)
+        d = self._resolve_output_dir(output_dir) if ax is None else None
         pm = paper_mode if paper_mode is not None else self.plots.get("paper_mode", getattr(self, "paper_mode", True))
+        xs = xscale if xscale is not None else self.plots.get("xscale", getattr(self, "xscale", "linear"))
+        xlt = xlinthresh if xlinthresh is not None else self.plots.get("xlinthresh", getattr(self, "xlinthresh", None))
 
         x_2d = np.atleast_2d(x_sample)
         y_mean, y_std = self.evaluate(x_2d)
-        return self._emit(_plots.plot_surrogate_uncertainty(
+        res = _plots.plot_surrogate_uncertainty(
             y_mean, y_std, self.t_values,
             z, self.output_qoi, self.n_train, d,
             qoi_unit=self.qoi_unit, base_config=self.base_config,
             formats=formats or self.plot_format, dpi=dpi or self.dpi,
-            paper_mode=pm
-        ), show=show)
+            paper_mode=pm, xscale=xs, xlinthresh=xlt, ax=ax
+        )
+        if ax is not None:
+            return res
+        return self._emit(res, show=show)
 
     # ------------------------------------------------------------------ #
     #  Run-all orchestration                                               #
@@ -1071,7 +987,8 @@ class SurrogateReader:
             key = self._key_depth_label()
             r2_all = float(np.nanmean([r[1] for r in rows]))
             if key in r2_by_key:
-                headline.append((f"R² @ {key} m", f"{r2_by_key[key]:.3f}",
+                clean_lbl = f"{key} m" if not any(c.isalpha() for c in str(key)) else str(key).replace('_', ' ')
+                headline.append((f"R² @ {clean_lbl}", f"{r2_by_key[key]:.3f}",
                                  r2_by_key[key] >= 0.9))
             headline.append(("mean R² (all depths)", f"{r2_all:.3f}", r2_all >= 0.9))
             if 'P95' in self.metrics:

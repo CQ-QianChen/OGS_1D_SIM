@@ -338,13 +338,13 @@ MAP_PANEL_PLOTS = {
         output_dir=d, mode=m),
     "profile_evolution":     lambda r, c, d, m: r.plot_profile_evolution(
         output_dir=d, mode=m,
-        xscale=c.xscale, xlinthresh=c.xlinthresh, share_ylabel=True),
+        xscale=c.xscale, xlinthresh=c.xlinthresh),
     "profile_grid":          lambda r, c, d, m: r.plot_profile_evolution(
         output_dir=d, mode=m,
-        xscale=c.xscale, xlinthresh=c.xlinthresh, share_ylabel=True),
+        xscale=c.xscale, xlinthresh=c.xlinthresh),
     "surrogate_uncertainty": lambda r, c, d, m: r.plot_surrogate_uncertainty(
         output_dir=d,
-        xscale=c.xscale, xlinthresh=c.xlinthresh, share_ylabel=True),
+        xscale=c.xscale, xlinthresh=c.xlinthresh),
     "sobol_ranking":         lambda r, c, d, m: r.plot_sobol_ranking(
         output_dir=d, mode="sensitivity",
         min_sensitivity=c.sobol_opts.get("min_sensitivity", 0.01)),

@@ -15,61 +15,6 @@ GROUP_ORDER = (
 )
 
 
-# Input data
-def dict_to_array(param_dict, layer_list=None):
-    """Turn a dict of parameter samples into (array (n_samples, n_params), names).
-    Handles the 'units'/'material_properties' format and the old one.
-    layer_list: only keep these layers.
-    """
-    samples_array = None
-    param_names = []
-
-    # new format with 'units' / 'material_properties'
-    has_new_keys = "units" in param_dict or "material_properties" in param_dict
-
-    if has_new_keys:
-        # 1. 'units' (geometry)
-        if "units" in param_dict:
-            for layer in param_dict["units"].keys():
-                # only layers in layer_list
-                if layer_list is not None and not any(r in layer for r in layer_list):
-                    continue
-                param_names.append(f"units_{layer}")
-                param_samples = np.array(param_dict["units"][layer]).reshape(-1, 1)
-                if samples_array is None:
-                    samples_array = param_samples
-                else:
-                    samples_array = np.hstack((samples_array, param_samples))
-
-        # 2. 'material_properties'
-        if "material_properties" in param_dict:
-            for rock_unit in param_dict["material_properties"].keys():
-                # only layers in layer_list
-                if layer_list is not None and rock_unit not in layer_list:
-                    continue
-                for param in param_dict["material_properties"][rock_unit].keys():
-                    param_names.append(f"{rock_unit}_{param}")
-                    param_samples = np.array(param_dict["material_properties"][rock_unit][param]).reshape(-1, 1)
-                    if samples_array is None:
-                        samples_array = param_samples
-                    else:
-                        samples_array = np.hstack((samples_array, param_samples))
-
-    else:
-        # old format: top-level keys are rock units
-        for layer in param_dict.keys():
-            # only layers in layer_list
-            if layer_list is not None and layer not in layer_list:
-                continue
-            for param in param_dict[layer].keys():
-                param_names.append(f"{layer}_{param}")
-                param_samples = np.array(param_dict[layer][param]).reshape(-1, 1)
-                if samples_array is None:
-                    samples_array = param_samples
-                else:
-                    samples_array = np.hstack((samples_array, param_samples))
-
-    return samples_array, param_names
 
 def parse_truncnorm(spec: str):
     """Parse "truncnorm(a, b, loc=..., scale=...).rvs(...)"."""
@@ -251,35 +196,6 @@ def extract_distributions(uncertain_parameters, case_dir):
 
     return distributions
 
-# Output data is read in data_io.py
-
-def get_param_names(uncertain_parameters):
-    """Parameter names in order, from the uncertain_parameters dict."""
-    param_names = []
-    # 1. geometry (units)
-    if "units" in uncertain_parameters:
-        for layer in uncertain_parameters["units"].keys():
-            param_names.append(f"units_{layer}")
-            
-    # 2. material properties per rock unit
-    medium_props = uncertain_parameters.get("medium_properties", {})
-    nuclide_props = uncertain_parameters.get("nuclide_properties", {})
-    
-    # rock units in order
-    all_rock_units = list(dict.fromkeys(list(medium_props.keys()) + list(nuclide_props.keys())))
-    
-    for rock_unit in all_rock_units:
-        # medium properties first
-        if rock_unit in medium_props:
-            for prop in medium_props[rock_unit]:
-                param_names.append(f"{rock_unit}_{prop}")
-        # then nuclide properties
-        if rock_unit in nuclide_props:
-            for nuclide, props in nuclide_props[rock_unit].items():
-                for prop in props:
-                    param_names.append(f"{rock_unit}_{nuclide}_{prop}")
-                    
-    return param_names
 
 
 def get_output_names(z_interest=None, t_interest=None, output_qoi="I-129"):

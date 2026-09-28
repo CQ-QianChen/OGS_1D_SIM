@@ -210,32 +210,6 @@ def render_engine_index(results_root, registry, setup_label):
     return out
 
 
-# --------------------------------------------------------------------------- #
-# Sampling sets
-# --------------------------------------------------------------------------- #
-@dataclass(frozen=True)
-class SampleSet:
-    """NOT USED ANY MORE. Builds filenames from {size, method, seed}; configs
-    now give training_data / validation_data directly.
-
-        sampling box -> sample_{method}_size{N}_seed{S}.h5
-        model box    -> ensemble_results_with_{sample stem}.h5
-    """
-    size: int
-    method: str
-    seed: int
-
-    @property
-    def sample_filename(self):
-        """File the sampling box writes to output/{Case}/sampled_data/."""
-        return f"sample_{self.method}_size{self.size}_seed{self.seed}.h5"
-
-    @property
-    def filename(self):
-        """File the model box writes to output/{Case}/model_results/ (design +
-        results; this is what the surrogate trains on).
-        """
-        return f"ensemble_results_with_{Path(self.sample_filename).stem}.h5"
 
 
 # --------------------------------------------------------------------------- #
@@ -315,39 +289,6 @@ class Experiment:
         """output/{Case}/"""
         return self.workflow_dir / "output" / self.case
 
-    # ---- sampling --------------------------------------------------------- #
-    def _sample_set(self, which):
-        """NOT USED ANY MORE. Old sampling block parser."""
-        node = (self.raw.get("sampling") or {}).get(which)
-        if node is None:
-            return None
-        return SampleSet(size=int(node["size"]),
-                         method=str(node["method"]),
-                         seed=int(node["seed"]))
-
-    @property
-    def train(self):
-        """NOT USED ANY MORE."""
-        ts = self._sample_set("train")
-        if ts is None:
-            raise KeyError(f"Experiment '{self.name}' requires sampling.train")
-        return ts
-
-    @property
-    def val(self):
-        """NOT USED ANY MORE."""
-        return self._sample_set("val")
-
-    def apply_sampling_overrides(self, train=None, val=None):
-        """NOT USED ANY MORE. Use apply_data_overrides()."""
-        sampling = self.raw.setdefault("sampling", {})
-        for key, overrides in (("train", train), ("val", val)):
-            given = {k: v for k, v in (overrides or {}).items() if v is not None}
-            if not given:
-                continue
-            node = sampling.get(key) or {}
-            node.update(given)
-            sampling[key] = node
 
     def apply_data_overrides(self, training_data=None, validation_data=None):
         """Override training_data / validation_data from the CLI."""
@@ -416,8 +357,7 @@ class Experiment:
         if val is not None:
             p = Path(val)
             return p if p.is_absolute() else self.model_results_dir / p.name
-        # old configs: sampling.train
-        return self.model_results_dir / self.train.filename
+        raise KeyError(f"Experiment '{self.name}' requires 'training_data' in config")
 
     @property
     def validation_path(self):
@@ -426,8 +366,7 @@ class Experiment:
         if val is not None:
             p = Path(val)
             return p if p.is_absolute() else self.model_results_dir / p.name
-        # old configs: sampling.val
-        return None if self.val is None else self.model_results_dir / self.val.filename
+        return None
 
     # ---- surrogate -------------------------------------------------------- #
     @property
@@ -629,12 +568,7 @@ class Experiment:
     def n_init(self):
         """Number of training points to use; None = all in the file."""
         n = self.surrogate.get("n_init")
-        if n is not None:
-            return int(n)
-        try:
-            return self.train.size
-        except Exception:
-            return None
+        return int(n) if n is not None else None
 
     @property
     def surrogate_type(self):

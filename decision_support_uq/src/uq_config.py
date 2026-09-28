@@ -301,27 +301,16 @@ class UQConfig:
 
     # ---- forward_uq: block (predictive UQ) ---------------------------------- #
     @property
-    def is_legacy(self):
-        return "forward_uq" not in self.raw and "general" not in self.raw
-
-    @property
     def forward_uq(self):
-        return self.raw.get("forward_uq") or self.raw.get("uq") or {}
+        return self.raw.get("forward_uq") or {}
 
     @property
     def forward_uq_enabled(self):
-        if not self.is_legacy:
-            return bool(self.forward_uq.get("enabled", True))
-        # Legacy: forward UQ only if no validation file is given
-        return self.validation_file is None
+        return bool(self.forward_uq.get("enabled", True))
 
     @property
     def forward_uq_what_to_plot(self):
-        if not self.is_legacy:
-            return self.forward_uq.get("what_to_plot", [])
-        if self.forward_uq_enabled:
-            return self.raw.get("uq", {}).get("what_to_plot", [])
-        return []
+        return self.forward_uq.get("what_to_plot", [])
 
     @property
     def n_samples(self):
@@ -339,16 +328,6 @@ class UQConfig:
     def gif(self):
         return self.forward_uq.get("gif") or self.validation.get("gif") or {"enabled": False, "n_interp": 10, "fps": 8}
 
-    # Backward compatibility for legacy uq: block
-    @property
-    def uq(self):
-        return self.forward_uq
-
-    @property
-    def what_to_plot(self):
-        """Legacy access to what_to_plot."""
-        return self.forward_uq.get("what_to_plot", "all")
-
     # ---- validation: block --------------------------------------------------- #
     @property
     def validation(self):
@@ -356,10 +335,7 @@ class UQConfig:
 
     @property
     def validation_enabled(self):
-        if not self.is_legacy:
-            return bool(self.validation.get("enabled", True))
-        # Legacy: validation enabled if validation_file is provided
-        return self.validation_file is not None
+        return bool(self.validation.get("enabled", True))
 
     @property
     def validation_file(self):
@@ -371,38 +347,11 @@ class UQConfig:
 
     @property
     def validation_what_to_plot(self):
-        if not self.is_legacy:
-            return self.validation.get("what_to_plot", [])
-        if self.validation_enabled:
-            return self.raw.get("uq", {}).get("what_to_plot", [])
-        return []
+        return self.validation.get("what_to_plot", [])
 
-    # Legacy per-plot properties (fallback to general z_interest / t_interest)
     @property
     def scatter_t(self):
         val = self.validation.get("scatter_t", self.t_interest)
-        if val is None:
-            return None
-        if isinstance(val, (list, tuple)):
-            return [float(x) for x in val]
-        return float(val)
-
-    @property
-    def dist_z(self):
-        return self.validation.get("dist_z", self.z_interest)
-
-    @property
-    def dist_t(self):
-        val = self.validation.get("dist_t", self.t_interest)
-        if val is None:
-            return None
-        if isinstance(val, (list, tuple)):
-            return [float(x) for x in val]
-        return float(val)
-
-    @property
-    def profile_t(self):
-        val = self.validation.get("profile_t", self.t_interest)
         if val is None:
             return None
         if isinstance(val, (list, tuple)):

@@ -2,12 +2,7 @@
 """
 
 import numpy as np
-from sklearn.metrics import mean_squared_error, r2_score #, 
-try: 
-    from sklearn.metrics import root_mean_squared_error
-except: 
-    pass
-import scipy
+
 
 def validation_error(true_y, sim_y, sim_std=None, std_metrics=False):
     """
@@ -25,8 +20,6 @@ def validation_error(true_y, sim_y, sim_std=None, std_metrics=False):
 
     Returns: dict
         with validation criteria, a key for each criteria, and a subkey for each output type
-
-    ToDo: add as part of MyGeneralGPR class, and the outputs are a dictionary, with output type as a key.
     """
     criteria_dict = {'rmse': dict(),
                         'mse': dict(),
@@ -115,34 +108,3 @@ def validation_error(true_y, sim_y, sim_std=None, std_metrics=False):
             criteria_dict['DS'][key] = np.nanmean(ds_val, axis=0)
 
     return criteria_dict
-
-def save_valid_criteria(new_dict, old_dict, x_):
-    """
-    Saves the validation criteria for the current iteration (n_tp) to an existing dictionary, so we can have the
-    results for all iterations in the same file. Each dictionary has a dictionary for each validation criteria.
-    Each validation criteria has a key for each output type, which corresponds to a vector with n_loc, one value for
-    each output value.
-    Args:
-        new_dict: Dict
-            with the validation criteria for the current iteration
-        old_dict: Dict
-            With the validation criteria for all the previous iterations, including a key for N_tp, which saves
-            the number of iteration.
-        x_: int
-            number associated to the current iteration (e.g. number of TP in sequential sampling, number of KL coefficients considered)
-
-    Returns: dict, with the old dictionary, with the
-    """
-
-    if len(old_dict) == 0:
-        old_dict = dict(new_dict)
-        old_dict['X'] = [x_]
-    else:
-        for key in old_dict:
-            if key == 'X':
-                old_dict[key].append(x_)
-            else:
-                for out_type in old_dict[key]:
-                    old_dict[key][out_type] = np.vstack((old_dict[key][out_type], new_dict[key][out_type]))
-
-    return old_dict
