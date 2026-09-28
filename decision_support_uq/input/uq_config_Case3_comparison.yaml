@@ -39,11 +39,13 @@ general:
   z_interest: [Host_rock_top, Host_rock_bottom]  # depths/boundaries to evaluate
   t_interest: null                          # time snapshots in years : e.g [1.0e+06]
   t_start: null                                  # years; skip time steps before this in breakthrough plots
-  threshold: 1.0e-05                             # regulatory milestone: 1e-9 / year
-  plot_format: ["svg", "png"]                    # figure formats; svg for Overleaf
-  units:                                         # fallback if a site has no units: block
-    target: "Flux ratio (1/year)"
-    factor: 1.0
+  threshold: 1.0e-07                             # regulatory milestone: 1e-9 / year
+  plot_format: ['svg']                    # figure formats; svg for Overleaf
+  xscale: linear                                 # linear | log | symlog
+  yscale: log                                 # linear | log | symlog (ensures threshold is always visible)
+  # units:                                         # fallback if a site has no units: block
+  #   target: "Flux ratio (1/year)"
+  #   factor: 1.0
 
 # ---- 3. Map comparison figure -----------------------------------------------
 map_comparison:
@@ -57,10 +59,8 @@ map_comparison:
   # map_panel only
   show_stratigraphy: true
 
-  mode: validation        # forwardUQ (surrogate only) | validation (adds OGS reference)
-  panel_dpi: 300         # saved panel files and embedded (non-map_panel) panels
-  dpi: 300               # map figure (png)
-  figsize: [15.5, 12.0]  # inches, width x height
+  mode: forwardUQ        # forwardUQ (surrogate only) | validation (adds OGS reference)
+  figsize: [11.2, 7.8] # [15.5, 12.0]  # inches, width x height
   label_states: true     # print the state name under each marker
   english_labels: true   # false -> German names
 
