@@ -229,6 +229,74 @@ def resolve_validation_file(cfg: UQConfig, reader: SurrogateReader) -> Path | No
     return None
 
 
+def evaluate_forward_samples(
+    reader: SurrogateReader,
+    sample_path: Path | None = None,
+    n_samples: int | None = None,
+    preserve_validation: bool = False,
+    label: str | None = None,
+) -> str:
+    """Load samples from file or draw from prior, and evaluate the surrogate.
+
+    Returns the source identifier string ('prior' or the sample file stem).
+    """
+    prefix = f"[{label}] " if label else ""
+    if sample_path is not None:
+        p = Path(sample_path)
+        if not p.exists():
+            raise FileNotFoundError(f"{prefix}sample_path file not found: {p}")
+
+        # If file already contains pre-computed surrogate outputs, load directly
+        has_outputs = False
+        if p.suffix.lower() in (".h5", ".hdf5"):
+            import h5py
+            with h5py.File(p, "r") as f:
+                has_outputs = "outputs/y_pred" in f or ("outputs" in f and "y_pred" in f["outputs"])
+
+        if has_outputs:
+            print(f"  {prefix}Pre-computed surrogate evaluations loaded from: {p.name}")
+            reader.load_evaluations(p)
+            return p.stem
+
+        print(f"  {prefix}Loading pre-drawn samples from: {p.name}")
+        if p.suffix.lower() in (".h5", ".hdf5"):
+            import h5py
+            from src_surrogates.data_io import read_design
+            param_names = [m.name for m in reader.engine.exp_design.input_object.marginals]
+            with h5py.File(p, "r") as f:
+                X_sample, _ = read_design(f, param_names=param_names)
+        else:
+            import numpy as np
+            X_sample = np.load(p)
+
+        geometry_prefix = "geometry_rock_interface_"
+        param_names = [m.name for m in reader.engine.exp_design.input_object.marginals]
+        reader.sampled_units = {
+            name[len(geometry_prefix):]: X_sample[:, i]
+            for i, name in enumerate(param_names)
+            if name.startswith(geometry_prefix)
+        } or None
+
+        n_loaded = X_sample.shape[0]
+        print("\n" + "=" * 60)
+        print(f"  {prefix}Executing Forward UQ ({n_loaded} samples from {p.name})")
+        print("=" * 60)
+        reader.y_pred, reader.y_std = reader.evaluate(X_sample)
+        reader.X_val = X_sample
+        if not preserve_validation:
+            reader.valid_y = None
+        reader.metrics = None
+        return p.stem
+    else:
+        if n_samples is None:
+            raise ValueError(f"{prefix}forward_uq.n_samples must be specified when forward_uq.sample_path is not provided.")
+        print("\n" + "=" * 60)
+        print(f"  {prefix}Executing Forward UQ ({n_samples} prior samples)")
+        print("=" * 60)
+        reader.forward_uq(n=n_samples, preserve_validation=preserve_validation)
+        return "prior"
+
+
 def run_forward_uq_plots(reader: SurrogateReader, cfg: UQConfig, plots_to_run, out_dir: Path):
     """Generate predictive forward UQ plots."""
     if plots_to_run == "all" or plots_to_run == ["all"]:
@@ -439,46 +507,12 @@ def render_site_panel(cfg: UQConfig, site, plot_name, mode, panel_dpi):
             )
         reader.load_validation(str(val_file), t_start=site_cfg.t_start)
     else:
-        if site_cfg.sample_path is not None:
-            if not site_cfg.sample_path.exists():
-                raise FileNotFoundError(
-                    f"Site '{site['label']}': sample_path not found at {site_cfg.sample_path}"
-                )
-            has_outputs = False
-            if site_cfg.sample_path.suffix.lower() in (".h5", ".hdf5"):
-                import h5py
-                with h5py.File(site_cfg.sample_path, "r") as f:
-                    has_outputs = "outputs/y_pred" in f or ("outputs" in f and "y_pred" in f["outputs"])
-
-            if has_outputs:
-                print(f"  Pre-computed evaluations loaded from: {site_cfg.sample_path.name}")
-                reader.load_evaluations(site_cfg.sample_path)
-            else:
-                print(f"  Loading pre-drawn samples from: {site_cfg.sample_path.name}")
-                if site_cfg.sample_path.suffix.lower() in (".h5", ".hdf5"):
-                    import h5py
-                    from src_surrogates.data_io import read_design
-                    param_names = [m.name for m in reader.engine.exp_design.input_object.marginals]
-                    with h5py.File(site_cfg.sample_path, "r") as f:
-                        X_sample, _ = read_design(f, param_names=param_names)
-                else:
-                    import numpy as np
-                    X_sample = np.load(site_cfg.sample_path)
-
-                geometry_prefix = "geometry_rock_interface_"
-                param_names = [m.name for m in reader.engine.exp_design.input_object.marginals]
-                reader.sampled_units = {
-                    name[len(geometry_prefix):]: X_sample[:, i]
-                    for i, name in enumerate(param_names)
-                    if name.startswith(geometry_prefix)
-                } or None
-
-                reader.y_pred, reader.y_std = reader.evaluate(X_sample)
-                reader.X_val = X_sample
-                reader.valid_y = None
-                reader.metrics = None
-        else:
-            reader.forward_uq(n=site_cfg.n_samples)
+        evaluate_forward_samples(
+            reader,
+            sample_path=site_cfg.sample_path,
+            n_samples=site_cfg.n_samples,
+            label=site.get("label"),
+        )
 
     if unit_factor != 1.0:
         _scale_reader(reader, unit_factor)
@@ -723,69 +757,23 @@ def main():
             # Pre-load validation reference so forward UQ profile can display OGS reference
             reader.load_validation(str(val_file), t_start=cfg.t_start)
 
-        if cfg.sample_path is not None:
-            if not cfg.sample_path.exists():
-                sys.exit(f"error: sample_path file not found: {cfg.sample_path}")
+        source_name = evaluate_forward_samples(
+            reader,
+            sample_path=cfg.sample_path,
+            n_samples=cfg.n_samples,
+            preserve_validation=(val_file is not None),
+        )
 
-            print(f"Loading pre-drawn samples from: {cfg.sample_path}")
-            if cfg.sample_path.suffix.lower() in (".h5", ".hdf5"):
-                import h5py
-                from src_surrogates.data_io import read_design
-                param_names = [m.name for m in reader.engine.exp_design.input_object.marginals]
-                with h5py.File(cfg.sample_path, "r") as f:
-                    X_sample, _ = read_design(f, param_names=param_names)
-            else:
-                import numpy as np
-                X_sample = np.load(cfg.sample_path)
-
-            geometry_prefix = "geometry_rock_interface_"
-            param_names = [m.name for m in reader.engine.exp_design.input_object.marginals]
-            reader.sampled_units = {
-                name[len(geometry_prefix):]: X_sample[:, i]
-                for i, name in enumerate(param_names)
-                if name.startswith(geometry_prefix)
-            } or None
-
-            n_samples_loaded = X_sample.shape[0]
-            print("\n" + "=" * 60)
-            print(f"  Executing Forward UQ ({n_samples_loaded} samples from {cfg.sample_path.name})")
-            print("=" * 60)
-            reader.y_pred, reader.y_std = reader.evaluate(X_sample)
-            reader.X_val = X_sample
-            if val_file is None:
-                reader.valid_y = None
-            reader.metrics = None
-            source_name = cfg.sample_path.stem
-
-            if save_eval:
-                h5_path, eval_dir = reader.save_evaluations(mode="forward_uq", source_name=source_name)
-                fwd_out_dir = eval_dir
-            else:
-                fwd_out_dir = out_dir
-
-            fwd_plots = what_to_plot or cfg.forward_uq_what_to_plot
-            run_forward_uq_plots(reader, cfg, fwd_plots, fwd_out_dir)
-            if save_eval:
-                reader.build_report(output_dir=fwd_out_dir)
+        if save_eval:
+            h5_path, eval_dir = reader.save_evaluations(mode="forward_uq", source_name=source_name)
+            fwd_out_dir = eval_dir
         else:
-            if cfg.n_samples is None:
-                sys.exit("error: forward_uq.n_samples must be specified when forward_uq.sample_path is not provided.")
-            print("\n" + "=" * 60)
-            print(f"  Executing Forward UQ ({cfg.n_samples} prior samples)")
-            print("=" * 60)
-            reader.forward_uq(n=cfg.n_samples, preserve_validation=(val_file is not None))
-            source_name = "prior"
+            fwd_out_dir = out_dir
 
-            if save_eval:
-                h5_path, eval_dir = reader.save_evaluations(mode="forward_uq", source_name=source_name)
-                fwd_out_dir = eval_dir
-            else:
-                fwd_out_dir = out_dir
-
-            fwd_plots = what_to_plot or cfg.forward_uq_what_to_plot
-            run_forward_uq_plots(reader, cfg, fwd_plots, fwd_out_dir)
-            if save_eval:
-                reader.build_report(output_dir=fwd_out_dir)
+        fwd_plots = what_to_plot or cfg.forward_uq_what_to_plot
+        run_forward_uq_plots(reader, cfg, fwd_plots, fwd_out_dir)
+        if save_eval:
+            reader.build_report(output_dir=fwd_out_dir)
 
     # 2. Validation (against reference OGS dataset)
     if run_val:

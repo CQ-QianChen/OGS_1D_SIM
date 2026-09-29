@@ -16,7 +16,7 @@ sites:
   - label: Claystone
     state: Lower Saxony
     surrogate_file: ../output/Case3_Claystone/surrogate_results/engine_v1/engine.pkl
-    sample_path: ../output/Case3_Claystone/sampled_data/sampled_data/sample_random_size10000_seed42.h5
+    sample_path: ../output/Case3_Claystone/sampled_data/sample_random_size10000_seed42.h5
     units:
       target: "Flux ratio (1/year)"
       factor: 0.1            # Area 10 km² / Inventory 1e8 mol
@@ -24,7 +24,7 @@ sites:
   - label: Crystalline rock
     state: Baden-Württemberg
     surrogate_file: ../output/Case3_Crystalline/surrogate_results/engine_v1/engine.pkl
-    sample_path: ../output/Case3_Crystalline/sampled_data/sampled_data/sample_random_size10000_seed42.h5
+    sample_path: ../output/Case3_Crystalline/sampled_data/sample_random_size10000_seed42.h5
     units:
       target: "Flux ratio (1/year)"
       factor: 0.1            # Area 10 km² / Inventory 1e8 mol
@@ -32,7 +32,7 @@ sites:
   - label: Rock salt
     state: Saxony-Anhalt
     surrogate_file: ../output/Case3_Rocksalt/surrogate_results/engine_v1/engine.pkl
-    sample_path: ../output/Case3_Rocksalt/sampled_data/sampled_data/sample_random_size10000_seed42.h5
+    sample_path: ../output/Case3_Rocksalt/sampled_data/sample_random_size10000_seed42.h5
     units:
       target: "Flux ratio (1/year)"
       factor: 0.03           # Area 3 km² / Inventory 1e8 mol
