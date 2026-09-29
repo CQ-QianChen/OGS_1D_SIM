@@ -13,13 +13,13 @@ general:
   threshold: null                                # optional threshold line (null -> do not plot)
   plot_format: ["svg"]                    # output image formats: png, svg, pdf
   units: null                                    # null -> auto-detect (mol/L)
+  save_evaluations: true
 
 # ---- 3. Forward UQ (Predictive Uncertainty Analysis) ------------------------
 forward_uq:
   enabled: true
   n_samples: 10000
-  sample_path: null
-
+  sample_path: ../output/Case1_Claystone_Lower-Saxony/surrogate_results/sampled_data/sample_random_size10000_seed42.h5
   what_to_plot:
     - profile
     - profile_evolution

@@ -155,6 +155,11 @@ class SurrogateReader:
         self.t_mask       = None   # time steps kept (t_start)
         self.t_start      = None
         self.sampled_units = None  # per-sample boundary depths (moving boundary)
+        # marginal parameter names from input object
+        try:
+            self.param_names = [m.name for m in self.engine.exp_design.input_object.marginals]
+        except Exception:
+            self.param_names = []
 
         self._print_summary()
 
@@ -360,6 +365,11 @@ class SurrogateReader:
             vpath = Path(validation_path)
             if not vpath.exists():
                 raise FileNotFoundError(f"Validation file not found: {vpath}")
+            if vpath.suffix.lower() in (".h5", ".hdf5"):
+                import h5py
+                with h5py.File(vpath, "r") as f:
+                    if "outputs/y_pred" in f or ("outputs" in f and "y_pred" in f["outputs"]):
+                        return self.load_evaluations(vpath)
             print(f"Loading validation data from: {vpath}")
             # column order must match the engine's input space
             param_names = [m.name for m in self.engine.exp_design.input_object.marginals]
@@ -476,6 +486,215 @@ class SurrogateReader:
             self.valid_y = None
             self.metrics = None
         print("Forward UQ complete. Available plots: timeseries, Sobol heatmap, surrogate uncertainty.")
+
+    # ------------------------------------------------------------------ #
+    #  Evaluations I/O (HDF5)                                             #
+    # ------------------------------------------------------------------ #
+
+    def save_evaluations(self, output_dir=None, mode="forward_uq", source_name=None, filepath=None):
+        """Save input samples, surrogate predictions (mean and std), and coordinates to an HDF5 (.h5) file.
+
+        Creates an isolated evaluation subfolder and returns (h5_path, eval_dir).
+        """
+        import h5py
+        from datetime import datetime
+
+        if self.X_val is None or self.y_pred is None:
+            raise ValueError("No evaluations available to save. Run evaluate(), load_validation(), or forward_uq() first.")
+
+        n_samples, n_params = self.X_val.shape
+        engine_dir = self.engine_path.parent
+        engine_v = engine_dir.name  # e.g. "engine_v1"
+        eval_v = engine_v.replace("engine_", "evaluations_") if "engine_" in engine_v else f"evaluations_{engine_v}"
+
+        mode_tag = "val" if (mode and "val" in str(mode).lower()) else "fwd"
+        if source_name is None:
+            source_tag = "validation" if mode_tag == "val" else "prior"
+        else:
+            source_tag = Path(source_name).stem
+
+        eval_tag = f"eval_{mode_tag}_{source_tag}_n{n_samples}"
+
+        if filepath is not None:
+            h5_path = Path(filepath)
+            eval_dir = h5_path.parent
+        elif output_dir is not None:
+            eval_dir = Path(output_dir)
+            h5_path = eval_dir / f"{eval_tag}.h5"
+        else:
+            # Place in evaluations_v{version} / {eval_tag}
+            eval_dir = engine_dir / eval_v / eval_tag
+            h5_path = eval_dir / f"{eval_tag}.h5"
+
+        eval_dir.mkdir(parents=True, exist_ok=True)
+
+        print(f"Saving surrogate evaluations to: {h5_path}")
+        with h5py.File(h5_path, "w") as f:
+            # Root metadata (metrics are NOT saved to h5 per design)
+            f.attrs["case"] = str(self.manifest.get("case", ""))
+            f.attrs["engine_name"] = str(engine_v)
+            f.attrs["meta_model_type"] = str(self.meta_model_type)
+            f.attrs["output_qoi"] = str(self.output_qoi)
+            f.attrs["qoi_unit"] = str(self.qoi_unit)
+            f.attrs["unit_factor"] = float(self.unit_factor)
+            f.attrs["mode"] = str(mode_tag)
+            f.attrs["source_name"] = str(source_tag)
+            f.attrs["n_samples"] = int(n_samples)
+            f.attrs["n_params"] = int(n_params)
+            f.attrs["timestamp"] = datetime.now().isoformat()
+
+            # Inputs
+            grp_in = f.create_group("inputs")
+            grp_in.create_dataset("X", data=self.X_val, compression="gzip", compression_opts=4)
+            param_names = getattr(self, "param_names", None)
+            if not param_names:
+                try:
+                    param_names = [m.name for m in self.engine.exp_design.input_object.marginals]
+                except Exception:
+                    param_names = [f"param_{i}" for i in range(n_params)]
+            str_dtype = h5py.string_dtype(encoding='utf-8')
+            grp_in.create_dataset("parameter_names", data=np.array(param_names, dtype=object), dtype=str_dtype)
+
+            if getattr(self, "sampled_units", None):
+                grp_su = grp_in.create_group("sampled_units")
+                for u_name, u_arr in self.sampled_units.items():
+                    grp_su.create_dataset(str(u_name), data=np.asarray(u_arr), compression="gzip", compression_opts=4)
+
+            # Coordinates
+            grp_coord = f.create_group("coordinates")
+            if self.t_values is not None:
+                grp_coord.create_dataset("time", data=np.asarray(self.t_values))
+            if self.z_interest is not None:
+                z_strs = [str(z) for z in self.z_interest]
+                grp_coord.create_dataset("depths", data=np.array(z_strs, dtype=object), dtype=str_dtype)
+
+            # Outputs
+            grp_out = f.create_group("outputs")
+            grp_pred = grp_out.create_group("y_pred")
+            for k, arr in self.y_pred.items():
+                grp_pred.create_dataset(str(k), data=np.asarray(arr), compression="gzip", compression_opts=4)
+
+            if self.y_std is not None:
+                grp_std = grp_out.create_group("y_std")
+                for k, arr in self.y_std.items():
+                    grp_std.create_dataset(str(k), data=np.asarray(arr), compression="gzip", compression_opts=4)
+
+            first_k = next(iter(self.y_pred)) if self.y_pred else None
+            has_matching_val = (
+                self.valid_y is not None
+                and first_k is not None
+                and first_k in self.valid_y
+                and len(self.valid_y[first_k]) == len(self.y_pred[first_k])
+            )
+            if mode_tag == "val" and has_matching_val:
+                grp_val = grp_out.create_group("valid_y")
+                for k, arr in self.valid_y.items():
+                    grp_val.create_dataset(str(k), data=np.asarray(arr), compression="gzip", compression_opts=4)
+
+        print(f"Evaluations successfully saved to: {h5_path}")
+        return h5_path, eval_dir
+
+    def load_evaluations(self, filepath):
+        """Load input samples, surrogate predictions (mean and std), and coordinates
+        from a pre-saved HDF5 (.h5) evaluation file, bypassing surrogate evaluation.
+
+        If valid_y is present in the file, metrics are recomputed automatically.
+        """
+        import h5py
+        h5_path = Path(filepath)
+        if not h5_path.exists():
+            raise FileNotFoundError(f"Evaluation file not found: {h5_path}")
+
+        print(f"Loading surrogate evaluations from: {h5_path}")
+        with h5py.File(h5_path, "r") as f:
+            # Inputs
+            self.X_val = f["inputs/X"][:]
+            if "inputs/parameter_names" in f:
+                self.param_names = [
+                    n.decode('utf-8') if isinstance(n, bytes) else str(n)
+                    for n in f["inputs/parameter_names"][:]
+                ]
+
+            if "inputs/sampled_units" in f:
+                self.sampled_units = {
+                    k: f["inputs/sampled_units"][k][:]
+                    for k in f["inputs/sampled_units"]
+                }
+            else:
+                self.sampled_units = None
+
+            # Coordinates
+            if "coordinates/time" in f:
+                self.t_values = f["coordinates/time"][:]
+            if "coordinates/depths" in f:
+                raw_z = [
+                    n.decode('utf-8') if isinstance(n, bytes) else str(n)
+                    for n in f["coordinates/depths"][:]
+                ]
+                self.z_interest = []
+                for z in raw_z:
+                    try:
+                        self.z_interest.append(float(z))
+                    except ValueError:
+                        self.z_interest.append(z)
+
+            # Outputs
+            self.y_pred = {
+                k: f["outputs/y_pred"][k][:]
+                for k in f["outputs/y_pred"]
+            }
+
+            if "outputs/y_std" in f:
+                self.y_std = {
+                    k: f["outputs/y_std"][k][:]
+                    for k in f["outputs/y_std"]
+                }
+            else:
+                self.y_std = None
+
+            if "outputs/valid_y" in f:
+                self.valid_y = {
+                    k: f["outputs/valid_y"][k][:]
+                    for k in f["outputs/valid_y"]
+                }
+            else:
+                self.valid_y = None
+
+            # Attributes
+            mode = f.attrs.get("mode", "fwd")
+            if "output_qoi" in f.attrs and not getattr(self, "output_qoi", None):
+                self.output_qoi = str(f.attrs["output_qoi"])
+            if "qoi_unit" in f.attrs and not getattr(self, "qoi_unit", None):
+                self.qoi_unit = str(f.attrs["qoi_unit"])
+
+        n_samples = self.X_val.shape[0]
+        n_depths = len(self.y_pred)
+        print(f"  Loaded {n_samples} samples across {n_depths} depths (mode: {mode}).")
+
+        # If reference validation data is present and sample counts match, compute validation metrics
+        first_k = next(iter(self.y_pred)) if self.y_pred else None
+        has_matching_val = (
+            self.valid_y is not None
+            and first_k is not None
+            and first_k in self.valid_y
+            and len(self.valid_y[first_k]) == len(self.y_pred[first_k])
+        )
+        if has_matching_val:
+            print("Computing validation metrics from loaded evaluation data...")
+            self.metrics = _validation.validation_error(
+                true_y=self.valid_y, sim_y=self.y_pred, sim_std=self.y_std,
+                std_metrics=True
+            )
+            self._print_metrics()
+        else:
+            if self.valid_y is not None and first_k is not None and first_k in self.valid_y:
+                print(f"  Note: valid_y has {len(self.valid_y[first_k])} reference samples, "
+                      f"while y_pred has {len(self.y_pred[first_k])} samples (validation metrics skipped).")
+                self.valid_y = None
+            self.metrics = None
+
+        self._from_saved_eval = True
+        return mode
 
     # ------------------------------------------------------------------ #
     #  Metric helpers                                                      #

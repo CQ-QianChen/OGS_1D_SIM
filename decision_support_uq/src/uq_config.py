@@ -314,11 +314,50 @@ class UQConfig:
 
     @property
     def n_samples(self):
-        return int(self.forward_uq.get("n_samples", 10000))
+        val = self.forward_uq.get("n_samples")
+        if val is not None:
+            return int(val)
+        if self.sample_path is not None:
+            return None
+        raise ValueError(
+            "forward_uq.n_samples must be specified when forward_uq.sample_path is not provided."
+        )
 
     @property
     def sample_path(self):
-        return self._resolved_or_none(self.forward_uq.get("sample_path"))
+        raw_val = self.forward_uq.get("sample_path")
+        if not raw_val:
+            return None
+        p = Path(raw_val)
+        if p.is_absolute() and p.exists():
+            return p
+        if (BOX_DIR / p).exists():
+            return (BOX_DIR / p).resolve()
+        workflow_dir = BOX_DIR.parent
+        if (workflow_dir / p).exists():
+            return (workflow_dir / p).resolve()
+        try:
+            case_dir = self.surrogate_file.parents[2]
+            if (case_dir / "sampled_data" / p.name).exists():
+                return (case_dir / "sampled_data" / p.name).resolve()
+            if (case_dir / "model_results" / p.name).exists():
+                return (case_dir / "model_results" / p.name).resolve()
+            engine_dir = self.surrogate_file.parent
+            if (engine_dir / p.name).exists():
+                return (engine_dir / p.name).resolve()
+            for cand in engine_dir.rglob(p.name):
+                if cand.is_file():
+                    return cand.resolve()
+        except Exception:
+            pass
+        return (BOX_DIR / p).resolve()
+
+    @property
+    def save_evaluations(self):
+        val = self.general.get("save_evaluations")
+        if val is None:
+            val = self.raw.get("save_evaluations", False)
+        return bool(val)
 
     @property
     def sobol_opts(self):
@@ -379,7 +418,10 @@ class UQConfig:
         lines.append(f"Plot layout: {size_label}")
         if self.forward_uq_enabled:
             plots_fwd = self.forward_uq_what_to_plot
-            lines.append(f"Forward UQ : enabled ({self.n_samples} samples) -> plots: {plots_fwd}")
+            if self.sample_path is not None:
+                lines.append(f"Forward UQ : enabled (sample_path: {self.sample_path.name}) -> plots: {plots_fwd}")
+            else:
+                lines.append(f"Forward UQ : enabled ({self.n_samples} samples) -> plots: {plots_fwd}")
         else:
             lines.append("Forward UQ : disabled")
         if self.validation_enabled:

@@ -14,13 +14,14 @@ general:
   # threshold: 5.0e-05                             # regulatory threshold line (null -> do not plot)
   plot_format: ["pdf"]                    # output image formats: png, svg, pdf
   units: null                                    # null -> auto-detect (mol/(m²·year) for flux)
+  save_evaluations: false                        # save surrogate evaluations (.h5) and isolate plots in subfolder
 
 # ---- 3. Forward UQ (Predictive Uncertainty Analysis) ------------------------
 # Generates plots named: forwardUQ_{plot_type}_{qoi}_{detail}.png
 forward_uq:
   enabled: true
-  n_samples: 10000
-  sample_path: null
+  n_samples: 10000                               # sample count (required if sample_path is null)
+  sample_path: ../output/Case2_Claystone_uq_geometry/surrogate_results/sampled_data/sample_random_size10000_seed42.h5
 
   what_to_plot:
     - timeseries

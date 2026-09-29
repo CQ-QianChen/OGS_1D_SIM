@@ -8,13 +8,15 @@
 # ==============================================================================
 
 # ---- 1. Surrogate Engines (one per map site) --------------------------------
-#   state:     German or English name; the marker goes to the state centroid
-#   lon/lat:   optional, exact marker position (needed for two sites in one state)
-#   units:     per site, since the factor depends on area and inventory
+#   state:       German or English name; the marker goes to the state centroid
+#   lon/lat:     optional, exact marker position (needed for two sites in one state)
+#   units:       per site, since the factor depends on area and inventory
+#   sample_path: optional, path to pre-run samples (.h5/.npy) or evaluations (.h5) for this site
 sites:
   - label: Claystone
     state: Lower Saxony
     surrogate_file: ../output/Case3_Claystone/surrogate_results/engine_v1/engine.pkl
+    sample_path: ../output/Case3_Claystone/sampled_data/sampled_data/sample_random_size10000_seed42.h5
     units:
       target: "Flux ratio (1/year)"
       factor: 0.1            # Area 10 km² / Inventory 1e8 mol
@@ -22,6 +24,7 @@ sites:
   - label: Crystalline rock
     state: Baden-Württemberg
     surrogate_file: ../output/Case3_Crystalline/surrogate_results/engine_v1/engine.pkl
+    sample_path: ../output/Case3_Crystalline/sampled_data/sampled_data/sample_random_size10000_seed42.h5
     units:
       target: "Flux ratio (1/year)"
       factor: 0.1            # Area 10 km² / Inventory 1e8 mol
@@ -29,6 +32,7 @@ sites:
   - label: Rock salt
     state: Saxony-Anhalt
     surrogate_file: ../output/Case3_Rocksalt/surrogate_results/engine_v1/engine.pkl
+    sample_path: ../output/Case3_Rocksalt/sampled_data/sampled_data/sample_random_size10000_seed42.h5
     units:
       target: "Flux ratio (1/year)"
       factor: 0.03           # Area 3 km² / Inventory 1e8 mol
@@ -43,6 +47,7 @@ general:
   plot_format: ['svg']                    # figure formats; svg for Overleaf
   xscale: linear                                 # linear | log | symlog
   yscale: log                                 # linear | log | symlog (ensures threshold is always visible)
+  save_evaluations: false                        # save surrogate evaluations (.h5) and isolate plots in subfolder
   # units:                                         # fallback if a site has no units: block
   #   target: "Flux ratio (1/year)"
   #   factor: 1.0
@@ -71,8 +76,8 @@ map_comparison:
 # ---- 4. Forward UQ settings used while rendering the panels -----------------
 forward_uq:
   enabled: true
-  n_samples: 10000
-  sample_path: null
+  n_samples: 10000                               # sample count (required if sample_path is null)
+  sample_path: null                              # .h5/.npy sample file (resolves per-site if given globally, or set per site under sites:)
 
   sobol:
     min_sensitivity: 0.01

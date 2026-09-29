@@ -16,13 +16,14 @@ general:
   units:
     target: "Flux ratio (1/year)"                 # fractional release rate (1/year)
     factor: 0.03                                 # conversion factor (Area 3 km² / Inventory 1e8 mol)
+  save_evaluations: false                        # save surrogate evaluations (.h5) and isolate plots in subfolder
 
 # ---- 3. Forward UQ (Predictive Uncertainty Analysis) ------------------------
 # Generates plots named: forwardUQ_{plot_type}_{qoi}_{detail}.png
 forward_uq:
   enabled: true
-  n_samples: 10000
-  sample_path: null
+  n_samples: 10000                               # sample count (required if sample_path is null)
+  sample_path: null                              # .h5/.npy sample file (if contains outputs, re-plots; if inputs, evaluates)
 
   what_to_plot:
     - timeseries

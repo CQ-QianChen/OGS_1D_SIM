@@ -74,12 +74,15 @@ def read_design(h5file, param_names=None):
     without it the order is alphabetical, which does not match the marginals,
     and every column would get the wrong distribution without any error.
     """
-    if DESIGN_KEY not in h5file:
+    if DESIGN_KEY in h5file:
+        root = h5file[DESIGN_KEY]
+        root = root[UNCERTAIN_KEY] if UNCERTAIN_KEY in root else root
+    elif UNCERTAIN_KEY in h5file:
+        root = h5file[UNCERTAIN_KEY]
+    else:
         raise KeyError(
-            f"'{DESIGN_KEY}' not found in the file. Available: {list(h5file.keys())}"
+            f"Neither '{DESIGN_KEY}' nor '{UNCERTAIN_KEY}' found in the file. Available: {list(h5file.keys())}"
         )
-    root = h5file[DESIGN_KEY]
-    root = root[UNCERTAIN_KEY] if UNCERTAIN_KEY in root else root
 
     found = dict(_walk_design(root))
     if not found:
