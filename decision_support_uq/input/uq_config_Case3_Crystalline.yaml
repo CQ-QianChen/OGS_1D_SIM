@@ -1,48 +1,22 @@
 # ==============================================================================
-# Decision Support UQ & Validation Configuration: Case 3 Crystalline
+# Decision Support UQ Configuration: Case 3 Crystalline
 # ==============================================================================
 
 # ---- 1. Surrogate Engine ----------------------------------------------------
-surrogate_file: ../output/Case3_Crystalline/surrogate_results/engine_v2/engine.pkl
+surrogate_file: ../output/Case3_Crystalline/surrogate_results/engine_v1/engine.pkl
 
-# ---- 2. Spatial, Temporal & Benchmark Scope -----------------------------
-# Unified inputs across all enabled plots.
-general:
-  z_interest: [Host_rock_top, Host_rock_bottom]  # depths/boundaries to evaluate
-  t_interest: [1.0e+06]                          # time snapshots in years
-  t_start: null                                  # years; skip time steps before this in breakthrough plots
-  threshold: 1.0e-05                             # regulatory milestone: 1e-9 / year
-  plot_format: ["svg"]
-  units:
-    target: "Flux ratio (1/year)"                 # fractional release rate (1/year)
-    factor: 0.1                                  # conversion factor (Area 10 km² / Inventory 1e8 mol)
-  save_evaluations: false                        # save surrogate evaluations (.h5) and isolate plots in subfolder
+# ---- 2. Evaluation Output Folder --------------------------------------------
+output_folder: null
 
-# ---- 3. Forward UQ (Predictive Uncertainty Analysis) ------------------------
-# Generates plots named: forwardUQ_{plot_type}_{qoi}_{detail}.png
-forward_uq:
-  enabled: true
-  n_samples: 10000                               # sample count (required if sample_path is null)
-  sample_path: null                              # .h5/.npy sample file (if contains outputs, re-plots; if inputs, evaluates)
+# ---- 3. Mode Toggle ---------------------------------------------------------
+validation: false
 
-  what_to_plot:
-    - timeseries
-    - timeseries_grid
-    - sobol_ranking
-    - sobol
+# ---- 4. Forward UQ Settings (used when validation: false) -------------------
+n_samples: 10000
+sample_path: null
+compute_sobol: true
 
-  sobol:
-    min_sensitivity: 0.01
-
-# ---- 4. Validation (Surrogate vs. OGS Ground Truth) -------------------------
-# Generates plots named: validation_{plot_type}_{qoi}_{detail}.png
-validation:
-  enabled: true
-  validation_file: null       # null -> auto-detect from engine manifest receipt
+# ---- 5. Validation Settings (used when validation: true) --------------------
+validation_opts:
+  samples_path: null
   save_metrics: true
-
-  what_to_plot:
-    - scatter
-    - timeseries
-    - timeseries_grid
-

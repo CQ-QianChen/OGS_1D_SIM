@@ -477,9 +477,7 @@ def plot_timeseries(valid_y, y_pred, t_values_array, base_config, z_interest,
         p05_surr    = np.percentile(y_pred[key][:, t_mask], 5,  axis=0)
         p95_surr    = np.percentile(y_pred[key][:, t_mask], 95, axis=0)
 
-        # no OGS lines in forward UQ
-        is_forward = (mode is not None and str(mode).lower() in ("forwarduq", "forward_uq", "predictive"))
-        has_reference = (not is_forward) and (valid_y is not None) and (key in valid_y)
+        has_reference = (valid_y is not None) and (key in valid_y)
         if has_reference:
             median_ogs = np.median(valid_y[key][:, t_mask], axis=0)
             p05_ogs    = np.percentile(valid_y[key][:, t_mask], 5,  axis=0)
@@ -778,8 +776,7 @@ def plot_timeseries_grid(valid_y, y_pred, t_values_array, base_config, z_interes
         p05_surr    = np.percentile(y_pred[key][:, t_mask], 5,  axis=0)
         p95_surr    = np.percentile(y_pred[key][:, t_mask], 95, axis=0)
 
-        is_forward = (mode is not None and str(mode).lower() in ("forwarduq", "forward_uq", "predictive"))
-        has_reference = (not is_forward) and (valid_y is not None) and (key in valid_y)
+        has_reference = (valid_y is not None) and (key in valid_y)
         handles = []
         labels = []
         if has_reference:
@@ -1297,8 +1294,7 @@ def plot_distribution(valid_y, y_pred, t_values_array, z, t, output_qoi, n_init,
             t_idx    = int(np.argmin(np.abs(t_values_array - t_val)))
             t_actual = t_values_array[t_idx]
             ax = axes[ri][ci]
-            is_forward = (mode is not None and str(mode).lower() in ("forwarduq", "forward_uq", "predictive"))
-            if not is_forward and valid_y is not None and key in valid_y:
+            if valid_y is not None and key in valid_y:
                 ax.hist(valid_y[key][:, t_idx], bins=30, alpha=0.6, color='blue',
                         label='OGS Reference', density=True)
             ax.hist(y_pred[key][:, t_idx], bins=30, alpha=0.6, color='steelblue',
@@ -1429,8 +1425,7 @@ def _depth_profile_stats(valid_y, y_pred, z_available, t_idx, base_config, mode=
     p05_surr    = np.array([np.percentile(y_pred[_get_key(z, y_pred, base_config)][:, t_idx], 5)  for z in z_available])
     p95_surr    = np.array([np.percentile(y_pred[_get_key(z, y_pred, base_config)][:, t_idx], 95) for z in z_available])
 
-    is_forward = (mode is not None and str(mode).lower() in ("forwarduq", "forward_uq", "predictive"))
-    valid_keys = set(valid_y.keys()) if (valid_y is not None and not is_forward) else set()
+    valid_keys = set(valid_y.keys()) if valid_y is not None else set()
     ref_keys = [_get_key(z, valid_keys, base_config) for z in z_available] if valid_keys else []
     valid_indices = [i for i, k in enumerate(ref_keys) if k in valid_keys]
     has_reference = len(valid_indices) > 0
@@ -2025,7 +2020,7 @@ def _draw_map_panel(target, valid_y, y_pred, t_values_array, base_config,
         p95_surr = np.percentile(y_pred[key][:, t_mask], 95, axis=0)
 
         handles, labels = [], []
-        has_reference = (not is_forward) and (valid_y is not None) and (key in valid_y)
+        has_reference = (valid_y is not None) and (key in valid_y)
         if has_reference:
             median_ogs = np.median(valid_y[key][:, t_mask], axis=0)
             p05_ogs = np.percentile(valid_y[key][:, t_mask], 5, axis=0)

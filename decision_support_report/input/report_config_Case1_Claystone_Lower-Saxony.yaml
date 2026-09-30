@@ -1,0 +1,24 @@
+# ==============================================================================
+# Decision Support Report Configuration: Case 1 Claystone Lower Saxony
+# ==============================================================================
+
+samples: ../output/Case1_Claystone_Lower-Saxony/surrogate_results/engine_v1/evaluations/eval_fwd_sample_random_size10000_seed42_n10000/eval_fwd_sample_random_size10000_seed42_n10000.h5
+validation_file: null
+
+general:
+  z_interest: [Host_rock_bottom, Host_rock_top]
+  t_interest: [1.0e5, 5.0e5, 1.0e+06]
+  t_start: null
+  threshold: null
+  plot_format: ["svg"]
+  paper_mode: true
+  units: null
+
+what_to_plot:
+  - profile
+  - profile_evolution
+  - sobol_ranking
+  - sobol
+
+sobol:
+  min_sensitivity: 0.00

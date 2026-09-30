@@ -12,7 +12,7 @@ validation_data: ensemble_results_with_sample_random_size500_seed21.h5          
 surrogate:
   type: pce                          # pce | gpe | gpe_torch | pce_gpe
   output_qoi: I-129Flux                  # which QoI to build the surrogate for
-  n_init: null                       # cap on training points; null -> use ALL
+  n_init: 1000                       # cap on training points; null -> use ALL
   parallel: true                     # parallelise across output nodes
   t_interest: null                   # null -> all time steps
   transform: null                    # null | div_by_max | standardize | minmax

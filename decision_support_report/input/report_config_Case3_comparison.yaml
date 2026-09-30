@@ -1,0 +1,41 @@
+# ==============================================================================
+# Decision Support Report: Case 3 Map Comparison
+# ==============================================================================
+
+map_comparison:
+  enabled: true
+  what_to_plot: map_panel
+  show_stratigraphy: true
+  figsize: [11.2, 7.8]
+  label_states: true
+  english_labels: true
+  output_dir: ../output/Case3_comparison
+
+general:
+  z_interest: [Host_rock_top, Host_rock_bottom]
+  threshold: 1.0e-07
+  xscale: linear
+  yscale: log
+  plot_format: ["svg"]
+
+sites:
+  - label: Claystone
+    state: Lower Saxony
+    samples: ../output/Case3_Claystone/surrogate_results/engine_v1/evaluations/eval_fwd_prior_n10000/eval_fwd_prior_n10000.h5
+    units:
+      target: "Flux ratio (1/year)"
+      factor: 0.1
+
+  - label: Crystalline rock
+    state: Baden-Württemberg
+    samples: ../output/Case3_Crystalline/surrogate_results/engine_v1/evaluations/eval_fwd_prior_n10000/eval_fwd_prior_n10000.h5
+    units:
+      target: "Flux ratio (1/year)"
+      factor: 0.1
+
+  - label: Rock salt
+    state: Saxony-Anhalt
+    samples: ../output/Case3_Rocksalt/surrogate_results/engine_v1/evaluations/eval_fwd_prior_n10000/eval_fwd_prior_n10000.h5
+    units:
+      target: "Flux ratio (1/year)"
+      factor: 0.03

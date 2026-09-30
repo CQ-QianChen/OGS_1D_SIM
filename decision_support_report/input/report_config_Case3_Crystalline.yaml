@@ -1,0 +1,29 @@
+# ==============================================================================
+# Decision Support Report Configuration: Case 3 Crystalline
+# ==============================================================================
+
+samples: ../output/Case3_Crystalline/surrogate_results/engine_v1/evaluations/eval_fwd_prior_n10000/eval_fwd_prior_n10000.h5
+validation_file: null
+
+general:
+  z_interest: [Host_rock_top, Host_rock_bottom]
+  t_interest: [1.0e+06]
+  t_start: null
+  threshold: 1.0e-05
+  plot_format: ["svg"]
+  paper_mode: true
+  units:
+    target: "Flux ratio (1/year)"
+    factor: 0.1
+  yscale: log
+  linthresh: 1.0e-12
+  xscale: linear
+
+what_to_plot:
+  - timeseries
+  - timeseries_grid
+  - sobol_ranking
+  - sobol
+
+sobol:
+  min_sensitivity: 0.01

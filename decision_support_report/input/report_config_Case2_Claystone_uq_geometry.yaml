@@ -1,0 +1,24 @@
+# ==============================================================================
+# Decision Support Report Configuration: Case 2 Claystone Geometry
+# ==============================================================================
+
+# samples: ../output/Case2_Claystone_uq_geometry/surrogate_results/engine_v1/evaluations/eval_fwd_sample_random_seed42_n10000/eval_fwd_sample_random_seed42_n10000.h5
+samples: ../output/Case2_Claystone_uq_geometry/surrogate_results/engine_v1/evaluations/eval_val_ensemble_random_seed21_n500/eval_val_ensemble_random_seed21_n500.h5
+validation_file: null
+
+general:
+  z_interest: [Host_rock_top, Host_rock_bottom]
+  t_interest: [1.0e+06]
+  t_start: null
+  threshold: null
+  plot_format: ["svg"]
+  paper_mode: true
+  units: null
+  yscale: linear
+
+what_to_plot:
+  - timeseries
+  - timeseries_grid
+
+sobol:
+  min_sensitivity: 0.0
