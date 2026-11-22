@@ -239,7 +239,7 @@ class SurrogateEvaluator:
         # Evaluate surrogate on validation inputs
         self.y_pred, self.y_std = self.evaluate(self.X_val)
 
-        print("Computing validation error metrics (RMSE, R2, NSE, Pearson-R)...")
+        print("Computing validation error metrics (RMSE, R2, NSE, Pearson-R, quantile errors, P95 coverage)...")
         self.metrics = _validation.validation_error(
             true_y=self.valid_y, sim_y=self.y_pred, sim_std=self.y_std,
             std_metrics=True
@@ -369,37 +369,65 @@ class SurrogateEvaluator:
         print(f"Evaluations successfully saved to: {h5_path}")
         return h5_path, eval_dir
 
+    # Metrics written to the metrics files, in column order. "P95" is the
+    # fraction of reference values inside the surrogate's own 95% interval; it
+    # is only available when the surrogate returns a predictive std.
+    _METRIC_COLUMNS = ("r2", "rmse", "pearson_r", "nse", "mean_error", "std_error",
+                       "q05_error", "q50_error", "q95_error", "P95")
+
+    def _metric_values(self, name: str, key: str) -> np.ndarray:
+        """Per-time-step values of one metric for one output, NaN if not computed."""
+        values = (self.metrics.get(name) or {}).get(key)
+        if values is None:
+            return np.full(len(np.asarray(self.metrics['r2'][key])), np.nan)
+        return np.asarray(values, dtype=float)
+
     def _save_metrics_files(self, eval_dir: Path):
-        """Save human-readable validation_metrics.txt, .csv, and .json."""
+        """Save validation_metrics.txt, .csv and .json (averaged over output
+        times), and validation_metrics_per_time.csv (one row per output and time)."""
         if self.metrics is None or self.y_pred is None:
             return
 
         json_dict = {}
-        csv_lines = ["output,r2,rmse,pearson_r,nse,mean_error,std_error"]
-        header = f"{'Output':<20} {'R2':>8} {'RMSE':>12} {'Pearson-R':>12} {'NSE':>8} {'Mean Err':>12} {'Std Err':>10}"
+        csv_lines = ["output," + ",".join(self._METRIC_COLUMNS)]
+        header = (f"{'Output':<20} {'R2':>8} {'RMSE':>12} {'Pearson-R':>12} {'NSE':>8} {'Mean Err':>12} {'Std Err':>10}"
+                  f" {'Q05 Err':>10} {'Q50 Err':>10} {'Q95 Err':>10} {'P95 cov':>8}")
         txt_lines = [
             "=" * 60,
-            "  Validation Error Metrics",
+            "  Validation Error Metrics (averaged over output times)",
             "=" * 60,
             header,
             "-" * len(header),
         ]
 
-        for key in self.y_pred:
-            r2 = float(np.nanmean(self.metrics['r2'][key]))
-            rmse = float(np.nanmean(self.metrics['rmse'][key]))
-            pearson_r = float(np.nanmean(self.metrics['pearson_r'][key]))
-            nse = float(np.nanmean(self.metrics['nse'][key]))
-            mean_err = float(np.nanmean(self.metrics['mean_error'][key]))
-            std_err = float(np.nanmean(self.metrics['std_error'][key]))
+        def _mean_over_times(values: np.ndarray) -> float:
+            finite = values[~np.isnan(values)]
+            return float(finite.mean()) if finite.size else float("nan")
 
-            json_dict[key] = {
-                "r2": r2, "rmse": rmse, "pearson_r": pearson_r,
-                "nse": nse, "mean_error": mean_err, "std_error": std_err
-            }
-            csv_lines.append(f"{key},{r2:.6f},{rmse:.6e},{pearson_r:.6f},{nse:.6f},{mean_err:.6e},{std_err:.6e}")
-            txt_lines.append(f"{key:<20} {r2:>8.4f} {rmse:>12.4e} {pearson_r:>12.4f} {nse:>8.4f} {mean_err:>12.4e} {std_err:>10.4e}")
+        for key in self.y_pred:
+            means = {m: _mean_over_times(self._metric_values(m, key)) for m in self._METRIC_COLUMNS}
+
+            json_dict[key] = means
+            csv_lines.append(f"{key},{means['r2']:.6f},{means['rmse']:.6e},{means['pearson_r']:.6f},{means['nse']:.6f},"
+                             f"{means['mean_error']:.6e},{means['std_error']:.6e},{means['q05_error']:.6e},"
+                             f"{means['q50_error']:.6e},{means['q95_error']:.6e},{means['P95']:.6f}")
+            txt_lines.append(f"{key:<20} {means['r2']:>8.4f} {means['rmse']:>12.4e} {means['pearson_r']:>12.4f} "
+                             f"{means['nse']:>8.4f} {means['mean_error']:>12.4e} {means['std_error']:>10.4e} "
+                             f"{means['q05_error']:>10.4e} {means['q50_error']:>10.4e} {means['q95_error']:>10.4e} "
+                             f"{means['P95']:>8.4f}")
+
+        # The averages above hide the time at which a threshold is approached, so
+        # the metrics are also written for every output time.
+        per_time_lines = ["output,time," + ",".join(self._METRIC_COLUMNS)]
+        for key in self.y_pred:
+            columns = [self._metric_values(m, key) for m in self._METRIC_COLUMNS]
+            n_obs = len(columns[0])
+            times = (np.asarray(self.t_values) if self.t_values is not None and len(self.t_values) == n_obs
+                     else np.arange(n_obs))
+            for j in range(n_obs):
+                per_time_lines.append(f"{key},{times[j]:.6e}," + ",".join(f"{col[j]:.6e}" for col in columns))
 
         (eval_dir / "validation_metrics.txt").write_text("\n".join(txt_lines) + "\n", encoding="utf-8")
         (eval_dir / "validation_metrics.csv").write_text("\n".join(csv_lines) + "\n", encoding="utf-8")
         (eval_dir / "validation_metrics.json").write_text(json.dumps(json_dict, indent=2) + "\n", encoding="utf-8")
+        (eval_dir / "validation_metrics_per_time.csv").write_text("\n".join(per_time_lines) + "\n", encoding="utf-8")
